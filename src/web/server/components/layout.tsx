@@ -77,7 +77,8 @@ export const Layout = ({
         <link rel="stylesheet" href={assetUrl(site, entryOf(site, STYLES).file)} />
         {/* Before the first paint, so the theme never flashes. */}
         <script src={assetUrl(site, entryOf(site, "site").file)} />
-        <link rel="icon" href={`${basePath}/favicon.ico`} sizes="any" />
+        {/* 32x32, not "any": with "any", Chrome takes the ICO over the SVG. */}
+        <link rel="icon" href={`${basePath}/favicon.ico`} sizes="32x32" />
         <link rel="icon" href={`${basePath}/favicon.svg`} type="image/svg+xml" />
         <link rel="apple-touch-icon" href={`${basePath}/apple-touch-icon.png`} />
         <link rel="manifest" href={`${basePath}/manifest.webmanifest`} />

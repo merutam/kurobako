@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <title>Kurobako</title>
   <style>
-    :root { color: #18171b; --mark-accent: #8a5200; --mark-bg: #f7f7f8; --mark-top: #d8d8d9; --mark-side: #e7e7e8; }
-    @media (prefers-color-scheme: dark) { :root { color: #efeee9; --mark-accent: #e8b04f; --mark-bg: #0e0e10; --mark-top: #2e2d2e; --mark-side: #1e1e1f; } }
+    /* The page's mark (components/icons.tsx, .logo-* in styles.css) in tokens.css's colors: faces mixed 0/7/14% ink into the page. */
+    :root { color: #17141d; --mark-accent: #8a5200; --mark-bg: #f3f0e8; --mark-top: #d4d1cc; --mark-side: #e4e1da; }
+    @media (prefers-color-scheme: dark) { :root { color: #efeae0; --mark-accent: #e8b04f; --mark-bg: #14121a; --mark-top: #333036; --mark-side: #232128; } }
   </style>
   <g transform="translate(0 -4)" stroke="currentColor" stroke-width="7" stroke-linejoin="round">
     <path d="M60 62L26 45L60 28L94 45Z" fill="var(--mark-top)"/>

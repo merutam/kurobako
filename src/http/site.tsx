@@ -64,8 +64,8 @@ export const siteRoutes = (api: Api) => {
         start_url: `${base}/`,
         scope: `${base}/`,
         display: "standalone",
-        background_color: "#121211",
-        theme_color: "#121211",
+        background_color: "#14121a",
+        theme_color: "#14121a",
         icons: [
           icon("icon-192.png", 192),
           icon("icon-512.png", 512),

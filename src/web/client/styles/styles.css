@@ -61,7 +61,9 @@ body {
   padding-left: env(safe-area-inset-left);
   background: var(--bg);
   color: var(--fg);
-  font: var(--text-body) / 1.65 var(--font);
+  /* Words in a proportional face; the tool's mono is kept for code, the
+     text editor and what lines up in columns. */
+  font: var(--text-body) / 1.6 var(--font-prose);
   font-variant-ligatures: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -118,9 +120,11 @@ pre {
   font-family: var(--font);
   font-size: 1em;
 }
-/* Inline code: a chip, no border. */
+/* Inline code: a chip, no border; a step smaller than the words around it,
+   whose proportional face sets smaller than mono at the same size. */
 :not(pre) > code {
   padding: 1px 6px;
+  font-size: 0.88em;
   background: var(--chip);
   color: var(--fg);
   -webkit-box-decoration-break: clone;
@@ -225,10 +229,10 @@ hgroup.heading-2 .heading-jp {
   margin: 0;
   font-size: var(--size-small);
 }
-/* A count beside a title, in the tool's type: "Items 5/20". */
+/* A count beside a title, in the body's type: "Items 5/20". */
 h2 small {
   color: var(--muted);
-  font-family: var(--font);
+  font-family: var(--font-prose);
   font-size: var(--size-small);
   font-weight: 400;
   letter-spacing: 0;
@@ -2016,6 +2020,15 @@ dialog.image-viewer::backdrop {
 
 /* --- Long-form pages (the protocol, licenses): readable line length ----------- */
 
+/* Long reading: a pixel larger, words hyphenated rather than leaving
+   ragged gaps on a phone's narrow line. */
+.prose > :is(p, ul, ol, .intro),
+.prose .data-table :is(th, td) + td {
+  hyphens: auto;
+}
+.prose > :is(p, ul, ol, .intro) {
+  font-size: calc(var(--text-body) + 1px);
+}
 .prose > :is(p, ul, ol) {
   max-width: var(--prose-width);
 }
@@ -2025,12 +2038,14 @@ dialog.image-viewer::backdrop {
 .prose > :is(h2, hgroup.heading-2) {
   margin-top: var(--gap-section);
 }
+/* Each section starts clearly apart from the one before it. */
 .prose > h3 {
-  margin-top: var(--space-6);
+  margin-top: var(--space-7);
+  margin-bottom: var(--space-3);
 }
 /* A part's sections have their own parts (the protocol's Keys, Sealing…). */
 .prose > h4 {
-  margin: var(--space-5) 0 var(--space-2);
+  margin: var(--space-6) 0 var(--space-2);
   color: var(--fg);
   font-size: var(--text-body);
   line-height: 1.4;
@@ -2043,7 +2058,7 @@ dialog.image-viewer::backdrop {
   padding-left: 3ch;
 }
 .prose li {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 :is(.prose, .markdown-body) li::marker {
   color: var(--muted);
@@ -2106,7 +2121,7 @@ summary::before {
 }
 .license-notice h3 small {
   color: var(--muted);
-  font-family: var(--font);
+  font-family: var(--font-prose);
   font-size: var(--size-small);
 }
 .license-notice details {
