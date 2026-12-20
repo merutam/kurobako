@@ -35,8 +35,15 @@ test("production SSR respects CSP and live updates do not consume limited reads"
     ...(await page.evaluate(() => (window as unknown as { violations: string[] }).violations)),
   );
   expect(violations).toEqual([]);
-  const fill = await page.locator(".logo-front").evaluate((el) => getComputedStyle(el).fill);
+  // The home page's mark takes its faces from the stylesheet, under the CSP:
+  // the plate's own color, not the black of an unstyled SVG.
+  await page.goto(`${production}/`);
+  const [fill, plate] = await page.evaluate(() => [
+    getComputedStyle(document.querySelector(".logo-front") as Element).fill,
+    getComputedStyle(document.querySelector(".plate") as Element).backgroundColor,
+  ]);
   expect(fill).not.toBe("rgb(0, 0, 0)");
+  expect(fill).toBe(plate);
 });
 
 test("confirming a dialog with the keyboard confirms", async ({ page, request }) => {

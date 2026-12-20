@@ -4,7 +4,7 @@
 // Someone on their own VPS is welcome; a script spread over a provider's
 // addresses is what AUTOMATED_NETWORKS is for.
 
-/** Where most scripts run from; a home or a phone is never in them. */
+/** Where most scripts run from. */
 const HOSTING_NETWORKS: [provider: string, asns: number[]][] = [
   ["Amazon Web Services", [16509, 14618]],
   ["Google Cloud", [15169, 396982]],

@@ -206,7 +206,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       });
       // The page carries the item itself, so it needs no request of its own.
       expect(embeddedItem(page)).toEqual(item);
-      expect(page).toContain(`href="${url}/ls">As JSON</a>`);
+      expect(page).toContain(`href="${url}/ls">as json</a>`);
       expect(await json<Item[]>(`${url}/ls`)).toEqual([{ id: url.split("/").pop(), ...item }]);
       expect((await call(`${url}/ls?limit=0`)).status).toBe(400);
       expect(item).toMatchObject({ kind: "text", text: "just this one" });

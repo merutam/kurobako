@@ -62,7 +62,7 @@ export const createSending = ({ status, mode, config, settings, fileLimit }) => 
           waits += 1;
           await countdown(error.retryAfter, (left) =>
             status.progress(
-              `Send limit reached: going on in ${left} s${files.length > 1 ? ` · ${sent} of ${files.length} sent` : ""}`,
+              `Send limit reached: going on in ${left} s${files.length > 1 ? `, ${sent} of ${files.length} sent` : ""}`,
             ),
           );
           continue;

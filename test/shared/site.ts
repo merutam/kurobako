@@ -34,7 +34,9 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         expect((await call(`/k/assets/${defined(file, "a later file")}`)).status).toBe(200);
       }
       expect(html).toMatch(/\(build [0-9a-f]{12}\)/);
-      expect(html.match(/<input id="[a-z-]+" class="file-drop"/g)).toHaveLength(2);
+      // The send form's drop field; the restore file is chosen behind a button.
+      expect(html.match(/<input id="[a-z-]+" class="file-drop"/g)).toHaveLength(1);
+      expect(html).toContain('id="restore-file" class="visually-hidden"');
       // The limits come written: the page's script does not fill them in.
       expect(html).toContain('<option value="">Instance default (1 day)</option>');
       // Expiry is each item's: the namespace does not claim one.
@@ -50,17 +52,17 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       );
       expect(home).toContain('aria-label="Enable end-to-end encryption"');
       expect(home).toContain('id="e2ee-help"');
-      expect(home).toContain('id="e2ee-dialog" class="dialog"');
+      expect(home).toContain('id="e2ee-dialog" class="dialog e2ee-notes"');
       expect(home).toMatch(
         /href="\/k\/assets\/styles-[0-9a-f]+\.css"[\s\S]*src="\/k\/assets\/site-[0-9a-z]+\.js"/,
       );
       expect(home).toMatch(/id="random-name"[^>]*>Random name<\/button>/);
-      expect(home).toContain('href="/stats.json">Full statistics</a>');
-      expect(home).toMatch(/class="external-link"[^>]*>Source<\/a>/);
+      expect(home).toContain('href="/stats.json">full statistics</a>');
+      expect(home).toMatch(/class="external-link"[^>]*>source<\/a>/);
       expect(home).toContain('id="namespace-hint" class="hint">E2EE. Max 256 characters.</p>');
       expect(home).toContain('maxlength="256"');
       expect(home).toContain(
-        'id="theme-toggle" class="theme-toggle" type="button" data-theme-choice="auto" hidden',
+        'id="theme-toggle" class="theme-toggle tertiary" type="button" data-theme-choice="auto" hidden',
       );
       expect(home).toContain('id="stats-section" class="stack page-section"');
       expect(home).not.toContain('id="toggle-stats"');
@@ -87,9 +89,10 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       for (const path of ["/", `/${ns}`, `/${ns}/log`, "/k/protocol", "/k/licenses", "/k/share"]) {
         const html = await (await call(path)).text();
         expect(html, path).not.toContain("data-icon");
-        // Three theme states and the decorative site mark.
-        expect(html.match(/<svg/g), path).toHaveLength(4);
-        expect(html.match(/<svg[^>]*aria-hidden="true"/g), path).toHaveLength(4);
+        // No mark above the pages: only the home page's plate draws one.
+        const marks = path === "/" ? 1 : 0;
+        expect(html.match(/<svg/g) ?? [], path).toHaveLength(marks);
+        expect(html.match(/<svg[^>]*aria-hidden="true"/g) ?? [], path).toHaveLength(marks);
       }
     });
 
@@ -158,9 +161,9 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       }
       // Other pages link to it without carrying the embedded CSS.
       const home = await (await call("/")).text();
-      expect(home).toContain('href="/k/theme">Theme</a>');
+      expect(home).toContain('href="/k/theme">theme</a>');
       expect(home).not.toContain('id="theme-presets"');
-      expect(home).not.toContain("Palette: amber-terminal");
+      expect(home).not.toContain("Palette: amber-paper");
       // As written, unlike the minified styles.
       const tokens = defined(/data-tokens="([^"]+)"/.exec(page)?.[1], "the tokens' address");
       const response = await call(tokens);

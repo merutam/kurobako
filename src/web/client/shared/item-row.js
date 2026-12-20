@@ -70,12 +70,12 @@ const KIND_LABELS = {
 const kindLabel = (info) => KIND_LABELS[kindOf(info)];
 
 export const itemSummary = (item, info) =>
-  `${kindLabel(info)} · ${formatBytes(info.size ?? item.size)} · ${dateFormatter.format(new Date(item.createdAt))}`;
+  `${kindLabel(info)}, ${formatBytes(info.size ?? item.size)}, ${dateFormatter.format(new Date(item.createdAt))}`;
 
 /** The server writes the date in its own zone; the browser rewrites only that <time>. */
 export const itemMeta = (h, item, info, opened = false) => {
   const parts = [
-    `${kindLabel(info)} · ${formatBytes(info.size ?? item.size)}`,
+    `${kindLabel(info)}, ${formatBytes(info.size ?? item.size)}`,
     h(
       "time",
       { datetime: item.createdAt, "data-local-date": true },
@@ -89,7 +89,7 @@ export const itemMeta = (h, item, info, opened = false) => {
   if (!opened && item.expiresAt)
     parts.push(h("span", { "data-expires-at": item.expiresAt }, formatExpiry(item.expiresAt)));
   if (info.decrypt) parts.unshift("Encrypted");
-  return parts.flatMap((part, index) => (index ? [" · ", part] : [part]));
+  return parts.flatMap((part, index) => (index ? [", ", part] : [part]));
 };
 
 export const localizeDates = (root) => {
@@ -155,7 +155,7 @@ export const itemRow = (
   const facts = h(
     "span",
     { class: "item-facts" },
-    `${formatBytes(info.size ?? item.size)} · `,
+    `${formatBytes(info.size ?? item.size)}, `,
     h("span", { "data-created-at": item.createdAt }, formatAge(item.createdAt)),
   );
 
@@ -164,13 +164,13 @@ export const itemRow = (
       "button",
       {
         type: "button",
-        class: className ? `row-action ${className}` : "row-action",
+        class: className ? `tertiary ${className}` : "tertiary",
         title,
         "data-action": action,
       },
       label,
     );
-  const actionLink = (label, href, title) => h("a", { href, class: "row-action", title }, label);
+  const actionLink = (label, href, title) => h("a", { href, class: "tertiary", title }, label);
 
   const actions = [];
   if (unopenedBurn) {
@@ -239,19 +239,16 @@ export const itemRow = (
       h(
         "p",
         { class: "item-meta" },
-        `${kindLabel(info)} · ${formatBytes(info.size ?? item.size)} · `,
+        `${kindLabel(info)}, ${formatBytes(info.size ?? item.size)}, `,
         h(
           "time",
           { datetime: item.createdAt, "data-local-date": true },
           dateFormatter.format(new Date(item.createdAt)),
         ),
         opened
-          ? [" · ", h("span", { class: "burn-note" }, note)]
+          ? [", ", h("span", { class: "burn-note" }, note)]
           : item.expiresAt
-            ? [
-                " · ",
-                h("span", { "data-expires-at": item.expiresAt }, formatExpiry(item.expiresAt)),
-              ]
+            ? [", ", h("span", { "data-expires-at": item.expiresAt }, formatExpiry(item.expiresAt))]
             : null,
       ),
     );

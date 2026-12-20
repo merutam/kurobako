@@ -92,11 +92,7 @@ export const createComposerFiles = ({ status, limit, onChange }) => {
     }
     const total = files.reduce((sum, file) => sum + file.size, 0);
     const action = (label, name, onClick) => {
-      const button = h(
-        "button",
-        { type: "button", class: "row-action", "aria-label": name },
-        label,
-      );
+      const button = h("button", { type: "button", class: "tertiary", "aria-label": name }, label);
       button.addEventListener("click", onClick);
       return button;
     };
@@ -110,7 +106,7 @@ export const createComposerFiles = ({ status, limit, onChange }) => {
             "span",
             { class: "file-size" },
             formatBytes(file.size),
-            file.size > limit() ? " · too large" : "",
+            file.size > limit() ? ", too large" : "",
             action("remove", `Remove ${file.name}`, () => remove(index)),
           ),
         ),
@@ -118,7 +114,7 @@ export const createComposerFiles = ({ status, limit, onChange }) => {
       h(
         "li",
         { class: "file-total" },
-        h("span", {}, `Total · ${files.length === 1 ? "1 file" : `${files.length} files`}`),
+        h("span", {}, `Total: ${files.length === 1 ? "1 file" : `${files.length} files`}`),
         h(
           "span",
           { class: "file-size" },
@@ -133,7 +129,7 @@ export const createComposerFiles = ({ status, limit, onChange }) => {
     fileInput.files = fileListOf([...fileInput.files].filter((_, other) => other !== index));
     show();
     // Focus stays in the list.
-    fileList.querySelectorAll(".row-action")[Math.min(index, fileInput.files.length)]?.focus();
+    fileList.querySelectorAll(".tertiary")[Math.min(index, fileInput.files.length)]?.focus();
   };
 
   const clear = () => {

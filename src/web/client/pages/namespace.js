@@ -48,13 +48,12 @@ ignoreStrayDrops();
 
 const showPage = (mode) => {
   // An encrypted page learns its name and address from the fragment.
-  if (mode.label) {
+  if (mode.encrypted) {
     pageTitle.textContent = mode.title;
     pageLinks.replaceChildren(
       // The name stays in the fragment, so the log's Back link can return here.
-      h("a", { href: `${mode.basePath}/log${window.location.hash}` }, "Access log"),
-      " · ",
-      h("a", { href: `${mode.basePath}/ls` }, "As JSON"),
+      h("a", { href: `${mode.basePath}/log${window.location.hash}` }, "access log"),
+      h("a", { href: `${mode.basePath}/ls` }, "as json"),
     );
     document.title = `${mode.title} · Kurobako`;
   }
@@ -120,7 +119,7 @@ try {
       basePath: mode.basePath,
       url: mode.shareUrl,
       // Shown on the lock screen: an encrypted namespace's title is its secret name.
-      title: mode.label ? "Encrypted namespace" : mode.title,
+      title: mode.encrypted ? "Encrypted namespace" : mode.title,
       publicKey: config.push.publicKey,
     };
     const followed = await following(mode.pushKey).catch(() => ({ on: false, skipId: null }));
@@ -141,7 +140,9 @@ try {
       }
     });
   }
-  if (access.canWrite()) rememberNamespace({ url: mode.shareUrl, title: mode.title });
+  if (access.canWrite() && !mode.encrypted) {
+    rememberNamespace({ url: mode.shareUrl, title: mode.title });
+  }
   const shareId = new URLSearchParams(window.location.search).get("share");
   if (shareId) {
     // Off the address, so a reload does not bring it back.

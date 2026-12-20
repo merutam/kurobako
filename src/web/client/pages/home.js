@@ -3,12 +3,13 @@
 
 import { normalizeSecretName, secretNameProblem } from "../../../sdk/k.mjs";
 import { element, readConfig, SITE, setupNamespaceField } from "../lib/common.js";
+import { forgetNamespace, recentNamespaces } from "../lib/recent.js";
 import { createStatus } from "../lib/status.js";
+import { h } from "../shared/dom.js";
+import { formatAge } from "../shared/format.js";
 
 const form = element("#namespace-form");
 const input = element("#namespace");
-const prefix = element("#namespace-prefix");
-const pageTitle = element("#page-title");
 const hint = element("#namespace-hint");
 const strength = element("#name-strength");
 const encrypted = element("#encrypted");
@@ -64,7 +65,6 @@ let config = null;
 let rules = null;
 
 const modeChanged = () => {
-  pageTitle.textContent = prefix.textContent;
   status.clear();
   showStrength();
 };
@@ -118,3 +118,30 @@ try {
   form.querySelector("button[type=submit]").disabled = true;
   status.error(`Could not load settings: ${error.message}`);
 }
+
+/** Plain namespaces opened here before; this device only, each can be forgotten. */
+const showRecent = () => {
+  const recent = recentNamespaces();
+  element("#recent-section").hidden = recent.length === 0;
+  element("#recent").replaceChildren(
+    ...recent.map(({ url, title, at }) => {
+      const forget = h(
+        "button",
+        { type: "button", class: "tertiary", "aria-label": `Forget ${title}` },
+        "forget",
+      );
+      forget.addEventListener("click", () => {
+        forgetNamespace(url);
+        showRecent();
+      });
+      return h(
+        "li",
+        {},
+        h("a", { href: url }, title),
+        h("span", { class: "recent-age" }, at ? formatAge(new Date(at).toISOString()) : ""),
+        forget,
+      );
+    }),
+  );
+};
+showRecent();

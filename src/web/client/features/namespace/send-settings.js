@@ -15,7 +15,7 @@ export const createSendSettings = () => {
       burnInput.checked && "once",
       expiresInput.value && expiresInput.selectedOptions[0]?.textContent,
     ].filter(Boolean);
-    settingsState.textContent = changed.join(" · ");
+    settingsState.textContent = changed.join(", ");
   };
   burnInput.addEventListener("change", show);
   expiresInput.addEventListener("change", show);

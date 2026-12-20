@@ -14,9 +14,15 @@ export const createPageTools = ({ status, mode, writeHeaders, refreshUnlessLive 
     window.location.assign(`${mode().basePath}/tar`),
   );
 
+  const restore = element("#restore-form");
+  const restoreFile = element("#restore-file");
+  // No Restore button: choosing the file is the decision.
+  restoreFile.addEventListener("change", () => {
+    if (restoreFile.files?.length) restore.requestSubmit();
+  });
   restoreForm({
-    form: element("#restore-form"),
-    input: element("#restore-file"),
+    form: restore,
+    input: restoreFile,
     status,
     send: async (file) =>
       (

@@ -78,11 +78,11 @@ export const createLive = ({ status, renderItems, isItemsShown, onReady, onError
       viewersLabel.replaceChildren();
       return;
     }
-    viewersLabel.textContent = `· ${numberFormatter.format(count)} connected`;
+    viewersLabel.textContent = `(${numberFormatter.format(count)} connected)`;
   };
 
   const setLive = (live) => {
-    liveStatus.textContent = live ? "· live" : pausedWhileHidden ? "· paused" : "· offline";
+    liveStatus.textContent = live ? "live" : pausedWhileHidden ? "paused" : "offline";
     if (!live) showViewers(0);
     liveStatus.classList.toggle("offline", !live && !pausedWhileHidden);
   };

@@ -24,7 +24,7 @@ export const Choices = ({
     {choices.map(([value, text]) => (
       <button
         type="button"
-        class="row-action"
+        class="tertiary"
         data-choice={value}
         aria-pressed={String(value === current)}
       >

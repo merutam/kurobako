@@ -84,8 +84,8 @@ const renderServers = () => {
 const ago = (time) => `${formatDuration(Math.max(0, (Date.now() - Date.parse(time)) / 1000))} ago`;
 
 const renderOverview = (overview) => {
-  const where = servers > 1 ? ` · server ${server} of ${servers}` : "";
-  summary.textContent = `${overview.version} · ${overview.deployedAt ? `deployed ${ago(overview.deployedAt)}` : "local"}${where}`;
+  const where = servers > 1 ? `, server ${server} of ${servers}` : "";
+  summary.textContent = `${overview.version}, ${overview.deployedAt ? `deployed ${ago(overview.deployedAt)}` : "local"}${where}`;
   // A self-hosted server writes them to standard output.
   logsSection.hidden = !overview.logsUrl && !overview.logsHint;
   logsLink.replaceChildren(
@@ -135,7 +135,6 @@ const renderNamespaces = (namespaces) => {
               "span",
               { class: "links" },
               h("a", { href: `${SITE}/${encodeURIComponent(name)}` }, "Open"),
-              " · ",
               h("a", { href: `${SITE}/${encodeURIComponent(name)}/log` }, "Access log"),
             ),
           ),

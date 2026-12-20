@@ -20,7 +20,7 @@ export const createAccess = () => {
     restore.hidden = readOnly;
     burnInput.disabled = readOnly;
     expiresInput.disabled = readOnly;
-    modeLabel.textContent = [mode.label, readOnly && "Read-only"].filter(Boolean).join(" · ");
+    modeLabel.textContent = [mode.label, readOnly && "read-only"].filter(Boolean).join(", ");
   };
 
   return {

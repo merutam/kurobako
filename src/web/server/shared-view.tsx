@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { E2eeNotes } from "./components/e2ee-notes";
 import { firstMediaId, ItemsSection, type ListedItem, viewRows } from "./components/items";
-import { Layout, type SiteView } from "./components/layout";
+import { Heading, Layout, type SiteView } from "./components/layout";
 import { MediaFeed } from "./components/media-feed";
 
 type ViewPageData = {
@@ -12,7 +13,9 @@ type ViewPageData = {
 /** Deleted with its namespace, or never made. */
 export const GoneViewPage = ({ site }: { site: SiteView }) => (
   <Layout site={site} title="Shared view · Kurobako" scripts={[]} noIndex>
-    <h1>Shared view</h1>
+    <Heading level={1} jp="共有ビュー">
+      Shared view
+    </Heading>
     <p class="intro">This shared view is gone, or the link is mistyped.</p>
   </Layout>
 );
@@ -37,11 +40,15 @@ export const SharedViewPage = ({
       noIndex
       decrypting={sealed ? "Decrypting shared view…" : undefined}
     >
-      <h1>Shared view</h1>
+      <Heading level={1} jp="共有ビュー">
+        Shared view
+      </Heading>
       <p class="intro">
-        Read-only. New items appear here while this view is active; existing items stay live after
-        it freezes.{" · "}
-        <a href={`${url}/ls`}>As JSON</a>
+        New items appear here while this view is active; existing items stay live after it freezes.
+      </p>
+      <p class="intro page-meta">
+        <span>read-only</span>
+        <a href={`${url}/ls`}>as json</a>
       </p>
       <p id="view-status" class="status" role="status" aria-live="polite" />
       <MediaFeed />
@@ -60,7 +67,9 @@ export const SharedViewPage = ({
         known={!sealed}
       />
       <section class="page-section" aria-labelledby="clone-title">
-        <h2 id="clone-title">Clone into a new namespace</h2>
+        <Heading id="clone-title" jp="複製する">
+          Clone into a new namespace
+        </Heading>
         <p class="hint">
           Copies the items available now. The copy will not follow future changes; interrupted
           copies may be partial.
@@ -90,6 +99,7 @@ export const SharedViewPage = ({
                 aria-describedby="clone-hint"
               />
               <button
+                class="tertiary"
                 type="button"
                 aria-haspopup="dialog"
                 command="show-modal"
@@ -113,20 +123,7 @@ export const SharedViewPage = ({
             </button>
           </p>
         </form>
-        <dialog id="clone-e2ee-dialog" class="dialog" aria-labelledby="clone-e2ee-title">
-          <h2 id="clone-e2ee-title">End-to-end encryption</h2>
-          <p>
-            Your browser encrypts items before sending them. The server stores ciphertext and cannot
-            read their contents.
-          </p>
-          <p>
-            The secret name after <code>#</code> stays in the browser. Anyone with the full link can
-            read the items; without that name, they cannot be recovered.
-          </p>
-          <form method="dialog" class="dialog-actions">
-            <button type="submit">Close</button>
-          </form>
-        </dialog>
+        <E2eeNotes id="clone-e2ee-dialog" titleId="clone-e2ee-title" />
       </section>
     </Layout>
   );

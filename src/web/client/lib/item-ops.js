@@ -6,11 +6,10 @@ import { copyText } from "./common.js";
 import { copyImage } from "./items.js";
 
 /** `content`: text or an image Blob (or a promise of one), copied with a status line. */
-export const copyWithStatus = async (status, content) => {
+export const copyWithStatus = async (status, content, kind) => {
   try {
-    const value = await content;
-    if (typeof value === "string") await copyText(value);
-    else await copyImage(value);
+    if (kind === "text") await copyText(content);
+    else await copyImage(await content);
     status.success("Copied.");
   } catch (error) {
     status.error(error.message);

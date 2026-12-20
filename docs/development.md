@@ -69,20 +69,78 @@ listing of views (`/p`) is on hold.
 
 ## Design
 
-Kurobako reads like a terminal: one monospaced typeface, 1 px borders, one
-accent. Values live in `src/web/client/styles/tokens.css`; the `/k/theme`
-presets only change those tokens on a visitor's device.
+Kurobako follows the mugens identity: warm paper and ink, thin rules, titles
+in a serif and one accent, amber. Every value lives in
+`src/web/client/styles/tokens.css`: colors, the lines made of them
+(`--line-thin`, `--line-strong`, `--line-field`, `--focus`), type sizes,
+spacing, control sizes (`--hit`, `--control`, `--check`) and the few colors
+fixed across themes (media on black, the QR code's paper).
+`styles.css` writes no color and almost no size of its own, so a theme, or
+the `/k/theme` presets on a visitor's device, changes everything at once.
 
-- The accent marks only what is clickable or selected, and heading prefixes
-  (`#`, `##`, hidden from screen readers). `ok` and `err` mark states.
-- Boxes only for blocks with their own header; lists are rows, never cards.
-- Buttons by weight: one primary per screen; bordered secondary buttons for
-  complete actions; bracketed words (`[copy]`) for a row's or a field's.
-  Choices read `open: one [several] [all]`. Words, not icons; no emoji.
+In `styles.css`, element defaults (buttons, fields) sit in `:where()`, weightless,
+so a component's class wins without repeating them for `:hover`; one rule
+each draws a ruled list (`.items`, `.recent-list`, `.file-list`, `.ruled-rows`,
+`.log-list`, tables), a small button, a word in brackets that acts, and the
+small muted line (`.hint`, `.page-meta`, `.back-link`). Sections run from base
+to components, in ascending specificity, then the stack rhythm and the phone
+layout last.
+
+- One column, no header bar and no sidebar: each page starts with its title.
+  The way home is the footer's *kurobako*, after the `≡| |≡` signature, with
+  the version and the theme toggle under it; the links sit on the right in
+  short columns, every footer line the same height.
+- Titles (h1, h2, h3) in Newsreader 400 (`--font-display`), self-hosted as
+  one static instance (opsz 36) cut to ASCII and a few punctuation marks,
+  12 kB, since every title is in English: the build names the font by its contents, as the CSP allows no other
+  font source. Everything else stays mono. Under an h1 and beside an h2, the
+  title in Japanese, smaller and muted (`Heading` in `layout.tsx`): outside the
+  heading, so scripts that rename it keep the line, and hidden from screen
+  readers. Every page's h1 and section h2 has one, the documents' too (written
+  out in their HTML), except where the title carries its own small print
+  (Items 5/20).
+- One kind of link: the surrounding text's color, a faint underline in it, the
+  accent on hover. One way back: `BackLink` (`← /name`) above the title. A page's counts and links under its title (`page-meta`,
+  `namespace-intro`) are small and muted; no `*` or `#` prefixes anywhere.
+- Lists and tables are rows between a strong rule at each end and thin rules
+  between: no boxes, no cards. Rules are continuous, never dashed.
+- The accent marks action, selection and the open row's position; `ok` and
+  `err` mark states.
+- Four kinds of button, by what they do, and no other:
+  - primary (`.primary`): the main action, one per screen, filled in the accent;
+  - secondary (no class): a complete action, bordered by the strong line;
+  - navigation: a link (`a`), underlined, to another page, never dressed as
+    a button;
+  - tertiary (`.tertiary`): a lowercase word in muted brackets, `[settings]`,
+    no frame or fill, for what acts beside the work: a row's actions, what
+    opens a popup or toggles, a choice among a few options
+    (`open: [one] [several] [all]`). Pressed or chosen, it is set in the
+    accent; one that deletes is red. A link that acts (a download, the media
+    view) takes it too.
+
+  Not buttons in looks: a row's title, a picked file's name, a preview, tabs,
+  and the `×` that dismisses a status or closes a tab. Words, not icons; no
+  emoji.
+- Rules are square whatever the theme's `--radius`: corners are for boxes.
+- Tabs are words on a thin line: the chosen one in ink over a 2px accent
+  line, the others muted, underlined under the pointer; `[+]` adds one.
+- The composer is one frame (`.composer`): its tabs on top, the text (or the
+  files) in the middle, and the text's bar at the foot, thin rules between
+  and no frame of their own inside it. The bar holds the syntax and
+  `[preview]` on the left, the size and the caret's place on the right. Under
+  the frame, `[settings]` (its popup opens above it) on the left and Send on
+  the right: the options sit beside the action they change.
+- The mark on its plate is the one illustration, on the home page only: the
+  plate in the theme's `--chip`, the mark in its ink and accent, so every
+  theme redraws it.
 - Instant: no animation, spinner or skeleton (the Top button's scroll, which
   respects reduced motion, is the one motion). No shadows, gradients or blur.
-- Clickable things are at least 44 × 44 px, focus shows in the accent, body
-  text keeps 4.5:1 contrast, and reading works without JavaScript.
+- Clickable things are at least 44 × 44 px (`--hit`; `--control`, for the
+  smaller buttons, is the same), focus shows in the accent, body text keeps
+  4.5:1 contrast, and reading works without JavaScript.
+- Recent namespaces (home and share pages) are plain ones only: an encrypted
+  namespace's address holds its secret name, the key to its items, and it is
+  never written to storage. Entries older versions kept are dropped on read.
 
 ## Checks
 

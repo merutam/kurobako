@@ -272,7 +272,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         "two",
       ]);
       expect((await call(`${created.url}/ls?limit=0`)).status).toBe(400);
-      expect(page).toContain(`href="${created.url}/ls">As JSON</a>`);
+      expect(page).toContain(`href="${created.url}/ls">as json</a>`);
       expect(page).toContain('id="view-data"');
       expect(page).toContain('id="clone-field" class="namespace-input"');
       expect(page).toContain('id="clone-encrypted"');

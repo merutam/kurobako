@@ -2,7 +2,10 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { type AccessLogEntry, locationOf } from "../../domain/visits";
-import { Layout, type SiteView } from "./components/layout";
+import { BackLink, Heading, Layout, type SiteView } from "./components/layout";
+
+/** "2026-12-13T07:18:01.746Z" as "2026-12-13 07:18": the page says the zone once. */
+const minuteOf = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
 const LogContent = ({
   title,
@@ -16,52 +19,48 @@ const LogContent = ({
   entries: AccessLogEntry[];
 }) => (
   <>
-    <p id={backHref ? undefined : "log-back-row"} hidden={backHref ? undefined : true}>
-      <a id={backHref ? undefined : "log-back"} href={backHref ?? "#"}>
-        Back to namespace
-      </a>
-    </p>
-    <h1>
-      Access log · <span id="log-title">{title}</span>
-    </h1>
-    <p class="intro">
-      {entries.length} IP{entries.length === 1 ? "" : "s"} · <a href={jsonHref}>As JSON</a>
+    {/* Back to the namespace, by its name: an encrypted one's comes from the fragment. */}
+    <BackLink
+      href={backHref ?? "#"}
+      id={backHref ? undefined : "log-back"}
+      rowId={backHref ? undefined : "log-back-row"}
+      hidden={backHref ? undefined : true}
+    >
+      <span id="log-title">{title}</span>
+    </BackLink>
+    <Heading level={1} jp="アクセス記録">
+      Access log
+    </Heading>
+    <p class="intro page-meta">
+      <span>
+        {entries.length} IP{entries.length === 1 ? "" : "s"}, times in UTC
+      </span>
+      <a href={jsonHref}>as json</a>
     </p>
     {entries.length ? (
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>IP</th>
-              <th>Last seen (UTC)</th>
-              <th>Requests</th>
-              <th>Last route</th>
-              <th>User agent</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry) => (
-              <tr>
-                <td>
-                  <code>{entry.ip}</code>
-                  {locationOf(entry) ? <small>{locationOf(entry)}</small> : null}
-                </td>
-                <td>
-                  <time datetime={entry.lastSeenAt}>{entry.lastSeenAt}</time>
-                </td>
-                <td>{entry.hits}</td>
-                <td class="route">
-                  <small>{entry.lastMethod}</small>
-                  <code title={entry.lastPath}>{entry.lastPath}</code>
-                </td>
-                <td class="agent">
-                  <span title={entry.userAgent}>{entry.userAgent || "—"}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ol class="log-list">
+        {entries.map((entry) => (
+          <li class="log-entry">
+            <p class="log-line">
+              <code class="log-ip">{entry.ip}</code>
+              {locationOf(entry) ? <span class="log-where">{locationOf(entry)}</span> : null}
+              <span class="log-seen">
+                <span class="log-hits">{entry.hits}</span> request{entry.hits === 1 ? "" : "s"},{" "}
+                <time datetime={entry.lastSeenAt}>{minuteOf(entry.lastSeenAt)}</time>
+              </span>
+            </p>
+            <p class="log-line log-last">
+              <span class="log-method">{entry.lastMethod}</span>
+              <code class="log-path" title={entry.lastPath}>
+                {entry.lastPath}
+              </code>
+              <span class="log-agent" title={entry.userAgent}>
+                {entry.userAgent || "—"}
+              </span>
+            </p>
+          </li>
+        ))}
+      </ol>
     ) : (
       <p class="empty">No entries.</p>
     )}

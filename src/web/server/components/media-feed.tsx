@@ -2,16 +2,17 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { Choices } from "./choices";
+import { BackLink, Heading } from "./layout";
 
 export const MediaFeed = () => (
   <section id="media-feed" class="media-feed" aria-labelledby="media-feed-title" hidden>
-    <p>
-      <a id="media-feed-back" href=".">
-        Back to items
-      </a>
-    </p>
+    <BackLink id="media-feed-back" href=".">
+      items
+    </BackLink>
     <div class="media-feed-heading">
-      <h1 id="media-feed-title">Media</h1>
+      <Heading level={1} id="media-feed-title" jp="写真と動画">
+        Media
+      </Heading>
       <span class="media-feed-options">
         <Choices
           id="media-view"

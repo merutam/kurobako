@@ -112,24 +112,49 @@ export const button = (label, onClick, className) => {
 };
 
 /**
- * The Clipboard API exists only on HTTPS and localhost; plain-http home servers need the old way.
+ * A promised text is written during the click, before loading it can lose the
+ * browser's user activation. Plain HTTP and denied writes use the old way.
  */
 export const copyText = async (text) => {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+  try {
+    if (
+      typeof text !== "string" &&
+      navigator.clipboard?.write &&
+      typeof ClipboardItem !== "undefined"
+    ) {
+      const data = Promise.resolve(text).then((value) => new Blob([value], { type: "text/plain" }));
+      // A rejected write may never consume its promised data; the fallback
+      // below still reports a failure to load the original text.
+      data.catch(() => {});
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": data })]);
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      // Keep a string's write in the original click handler too.
+      await navigator.clipboard.writeText(typeof text === "string" ? text : await text);
+      return;
+    }
+  } catch {
+    // Some installed apps expose the API but reject its writes.
   }
 
+  const value = typeof text === "string" ? text : await text;
+  const active = document.activeElement;
   const fallback = document.createElement("textarea");
-  fallback.value = text;
+  fallback.value = value;
   fallback.className = "clipboard-fallback";
   document.body.append(fallback);
   fallback.select();
   // Deprecated, yet the only copy a page without HTTPS has. Through Reflect so
   // editors do not flag this deliberate use.
   const execCommand = Reflect.get(document, "execCommand");
-  const copied = execCommand.call(document, "copy");
-  fallback.remove();
+  let copied = false;
+  try {
+    copied = execCommand.call(document, "copy");
+  } finally {
+    fallback.remove();
+    active?.focus({ preventScroll: true });
+  }
   if (!copied) throw new Error("The browser blocked clipboard access.");
 };
 

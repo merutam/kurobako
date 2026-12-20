@@ -55,7 +55,7 @@ const showRecent = () => {
       pick.addEventListener("click", () => open(new URL(url)));
       const forget = h(
         "button",
-        { type: "button", class: "row-action", "aria-label": `Forget ${title}` },
+        { type: "button", class: "tertiary", "aria-label": `Forget ${title}` },
         "×",
       );
       forget.addEventListener("click", () => {

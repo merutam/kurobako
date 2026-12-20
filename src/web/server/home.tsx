@@ -2,8 +2,11 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { AppConfig } from "../../config";
+import { ADMIN_PATH } from "../../domain/routing";
 import { formatBytes, formatDuration } from "../client/shared/format.js";
-import { Layout, type SiteView } from "./components/layout";
+import { E2eeNotes } from "./components/e2ee-notes";
+import { KurobakoPlate } from "./components/icons";
+import { Heading, Layout, type SiteView } from "./components/layout";
 
 const number = new Intl.NumberFormat("en-US");
 
@@ -18,13 +21,30 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
     ["max-text-size", "Maximum text size", formatBytes(config.maxTextBytes)],
     ["sends-per-minute", "Sends per client per minute", number.format(config.sendsPerMinute)],
   ] as const;
+  const items = number.format(config.maxItems);
+  const ttl = config.itemTtlMs / 1000;
+  const keeps = ttl
+    ? `${items} items, ${formatDuration(ttl)} each.`
+    : `${items} items, kept until deleted.`;
   return (
     <Layout site={site} title="Kurobako" scripts={["home"]} config>
-      <h1 id="page-title">/e#</h1>
-      <p class="intro">Share text and files between devices.</p>
+      <div class="home-hero">
+        <div>
+          <Heading level={1} id="page-title" jp="黒い箱">
+            Kurobako
+          </Heading>
+          <p class="intro">
+            A box for text and files between your devices. Open the same name on the phone and on
+            the computer. <em class="intro-aside">{keeps}</em>
+          </p>
+        </div>
+        <KurobakoPlate />
+      </div>
 
       <section class="stack" aria-labelledby="namespace-title">
-        <h2 id="namespace-title">Namespace</h2>
+        <Heading id="namespace-title" jp="名前で開く">
+          Open a namespace
+        </Heading>
         <form id="namespace-form">
           <fieldset>
             <div id="namespace-field" class="namespace-input">
@@ -52,6 +72,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
                   checked
                 />
                 <button
+                  class="tertiary"
                   id="e2ee-help"
                   type="button"
                   aria-haspopup="dialog"
@@ -80,23 +101,20 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
           </fieldset>
         </form>
       </section>
-      <dialog id="e2ee-dialog" class="dialog" aria-labelledby="e2ee-title">
-        <h2 id="e2ee-title">End-to-end encryption</h2>
-        <p>
-          Your browser encrypts items before sending them. The server stores ciphertext and cannot
-          read their contents.
-        </p>
-        <p>
-          The secret name after <code>#</code> stays in the browser. Anyone with the full link can
-          read the items; without that name, they cannot be recovered.
-        </p>
-        <form method="dialog" class="dialog-actions">
-          <button type="submit">Close</button>
-        </form>
-      </dialog>
+      <E2eeNotes id="e2ee-dialog" titleId="e2ee-title" />
+
+      {/* Plain namespaces only, filled by the script: an encrypted one's name is its key. */}
+      <section id="recent-section" class="stack page-section" aria-labelledby="recent-title" hidden>
+        <Heading id="recent-title" jp="最近">
+          Recent
+        </Heading>
+        <ol id="recent" class="recent-list" />
+      </section>
 
       <section id="stats-section" class="stack page-section" aria-labelledby="about-title">
-        <h2 id="about-title">Stats</h2>
+        <Heading id="about-title" jp="この箱について">
+          This instance
+        </Heading>
         <div class="table-scroll">
           <table class="data-table">
             <tbody>
@@ -109,8 +127,10 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
             </tbody>
           </table>
         </div>
-        <p>
-          <a href={`${site.basePath}/stats.json`}>Full statistics</a>
+        <p class="page-meta">
+          <a href={`${site.basePath}/stats.json`}>full statistics</a>
+          {/* Only where an admin key is set: otherwise there is no dashboard. */}
+          {config.adminKey ? <a href={`${site.basePath}${ADMIN_PATH}`}>admin</a> : null}
         </p>
       </section>
     </Layout>

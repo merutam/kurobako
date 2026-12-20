@@ -5,7 +5,7 @@ import { readLimitedItem, type StoredItem, sharedItem } from "../../domain/model
 import { describePlain, kindOf } from "../client/shared/item-row.js";
 import { h } from "./components/html";
 import { ItemsSection, sharedItemRow, titleOf } from "./components/items";
-import { Layout, type SiteView } from "./components/layout";
+import { Heading, Layout, type SiteView } from "./components/layout";
 import { MediaFeed } from "./components/media-feed";
 
 type PlainItem = Exclude<StoredItem, { kind: "sealed" }>;
@@ -37,9 +37,11 @@ const SharedItemContent = ({
   const token = url.split("/").pop() ?? "";
   return (
     <>
-      <h1 id="item-title">Shared item</h1>
-      <p class="intro">
-        <a href={`${url}/ls`}>As JSON</a>
+      <Heading level={1} id="item-title" jp="共有アイテム">
+        Shared item
+      </Heading>
+      <p class="intro page-meta">
+        <a href={`${url}/ls`}>as json</a>
       </p>
       <p id="status" class="status" role="status" aria-live="polite" />
       <MediaFeed />
@@ -87,10 +89,12 @@ export const SharedItemPage = ({
       <SharedItemContent item={item} text={text} url={url} />
     ) : (
       <>
-        <h1 id="item-title">Shared item</h1>
-        <p class="intro">
+        <Heading level={1} id="item-title" jp="共有アイテム">
+          Shared item
+        </Heading>
+        <p class={item ? "intro page-meta" : "intro"}>
           {item ? (
-            <a href={`${url}/ls`}>As JSON</a>
+            <a href={`${url}/ls`}>as json</a>
           ) : (
             "This shared item is gone: deleted, expired or already read."
           )}

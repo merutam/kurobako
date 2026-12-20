@@ -3,9 +3,29 @@
  * Copyright (C) 2026 Kurobako contributors
  */
 /* The site's styles, after tokens.css in the file the build makes of both.
-   Interaction shows by color and brackets; themes may round corners. */
+   Paper and ink: a serif for titles, mono for the tool, rules between rows,
+   one accent. Every color, line and size comes from tokens.css, so a theme
+   changes them all at once; what is written here is how the parts relate.
+
+   Order: base, type, layout, shared patterns (ruled lists, buttons, words,
+   fields), then each component, then phones. Element defaults are wrapped
+   in :where(), weightless, so a component's class wins without repeating
+   them for :hover. */
 
 /* --- Base ----------------------------------------------------------------- */
+
+/* Titles only (--font-display), which are all in English: one static
+   instance (opsz 36, regular) cut to ASCII and a few punctuation marks,
+   12 kB instead of the 57 kB variable Latin file. Any other character falls
+   back to Georgia. The build names it by contents. */
+@font-face {
+  font-family: Newsreader;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/newsreader-latin.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00D7, U+2013-2014, U+2018-201D, U+2026, U+2190, U+2192;
+}
 
 * {
   box-sizing: border-box;
@@ -14,7 +34,7 @@
 }
 
 /* A namespace page known, before its first paint, to be a reader's (see
-   access.js): no send forms to show and then hide. features/namespace/access.js takes over. */
+   features/namespace/access.js, which takes over): no send forms to show and then hide. */
 :root[data-read-link] :is(#send-section, #restore-form) {
   display: none;
 }
@@ -23,46 +43,6 @@
 [hidden] {
   /* biome-ignore lint/complexity/noImportantStyles: the attribute must win over every component's display. */
   display: none !important;
-}
-main[data-loading] > :not(.site-header, #page-loading, noscript) {
-  display: none;
-}
-/* Without scripts nothing decrypts: the noscript notice says what to use instead. */
-@media (scripting: none) {
-  #page-loading {
-    display: none;
-  }
-}
-.noscript {
-  padding: var(--space-2) var(--gap);
-  border: 1px solid var(--border);
-}
-/* Keep the footer below the viewport until the first complete render. */
-main[data-loading] {
-  display: flex;
-  min-height: 100dvh;
-  flex-direction: column;
-}
-/* No spinner: lines of output, one under the other, in the middle:
-   "* Decrypting…", or an error with what to do next (see unlocking.js). */
-.page-loading {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  padding: 0 var(--page-gutter);
-  color: var(--muted);
-  font-size: var(--text-small);
-  text-align: center;
-}
-.page-loading > * {
-  margin: 0;
-}
-.page-loading > :first-child::before {
-  content: "* " / "";
 }
 
 body {
@@ -79,24 +59,27 @@ body {
   text-size-adjust: 100%;
 }
 
+/* One column, nothing above it: the page starts with its title. */
 main {
   max-width: calc(var(--col) + 2 * var(--page-gutter));
   margin: 0 auto;
-  padding: 0 var(--page-gutter);
+  padding: var(--gap-section) var(--page-gutter) 0;
 }
 
+/* One kind of link everywhere: the text's own color, a faint underline in
+   that color, the accent on hover. The accent itself is kept for actions. */
 a {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+  color: inherit;
+  text-decoration: underline var(--line) var(--underline);
+  text-underline-offset: 0.3em;
 }
 a:hover {
-  color: var(--accent-hover);
+  color: var(--accent);
+  text-decoration-color: currentColor;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus);
   outline-offset: 2px;
 }
 
@@ -115,15 +98,6 @@ a:hover {
   white-space: nowrap;
 }
 
-/* The theme button draws the choice's icon: auto, sun or moon. */
-.theme-toggle > svg {
-  display: none;
-}
-.theme-toggle[data-theme-choice="auto"] > svg:nth-of-type(1),
-.theme-toggle[data-theme-choice="light"] > svg:nth-of-type(2),
-.theme-toggle[data-theme-choice="dark"] > svg:nth-of-type(3) {
-  display: block;
-}
 /* A link to another site, marked as such: an arrow after its words. */
 .external-link::after {
   content: " ↗" / "";
@@ -143,52 +117,115 @@ pre {
   color: var(--fg);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+  /* A long token (a MIME type, a header) breaks rather than widening the
+     page on a phone; in a table it still scrolls with its row. */
+  overflow-wrap: break-word;
+}
+
+/* --- Loading ---------------------------------------------------------------- */
+
+main[data-loading] > :not(#page-loading, noscript) {
+  display: none;
+}
+/* Keep the footer below the viewport until the first complete render. */
+main[data-loading] {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+/* No spinner: lines of output, one under the other, in the middle:
+   "Decrypting…", or an error with what to do next (see unlocking.js). */
+.page-loading {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: 0 var(--page-gutter);
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-align: center;
+}
+.page-loading > * {
+  margin: 0;
+}
+/* Without scripts nothing decrypts: the noscript notice says what to use instead. */
+@media (scripting: none) {
+  #page-loading {
+    display: none;
+  }
+}
+.noscript {
+  padding: var(--space-2) var(--gap);
+  border: var(--line-field);
 }
 
 /* --- Type ----------------------------------------------------------------- */
 
+/* Titles in the serif, regular weight, tracked in. */
 h1,
 h2,
 h3 {
   margin: 0;
   color: var(--fg);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-wrap: balance;
 }
 h1 {
   margin-bottom: var(--space-3);
   font-size: var(--text-h1);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  letter-spacing: -0.035em;
+  line-height: 1;
   overflow-wrap: anywhere;
 }
 h2 {
   margin-bottom: var(--gap);
   font-size: var(--text-h2);
-  line-height: 1.3;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 h3 {
   margin-bottom: var(--space-2);
   font-size: var(--text-h3);
-  line-height: 1.4;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
-/* Markdown's marks, in the accent: decoration, so not read out. */
-h1::before {
-  content: "# " / "";
-  color: var(--accent);
+/* A title and, under or beside it, the same in Japanese: smaller, muted
+   (Heading in components/layout.tsx). */
+hgroup {
+  margin-bottom: var(--gap);
 }
-h2::before {
-  content: "## " / "";
-  color: var(--accent);
+hgroup > :is(h1, h2) {
+  margin: 0;
 }
-.prose h3::before {
-  content: "### " / "";
-  color: var(--accent);
+.heading-jp {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font: 500 var(--text-body) / 1.4 var(--font-secondary);
+  letter-spacing: 0.04em;
 }
+hgroup.heading-2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+}
+hgroup.heading-2 .heading-jp {
+  margin: 0;
+  font-size: var(--text-small);
+}
+/* A count beside a title, in the tool's type: "Items 5/20". */
 h2 small {
   color: var(--muted);
+  font-family: var(--font);
   font-size: var(--text-small);
   font-weight: 400;
+  letter-spacing: 0;
 }
+
 p {
   margin: 0 0 var(--space-3);
 }
@@ -197,11 +234,43 @@ p {
   margin-bottom: var(--space-6);
   color: var(--dim);
 }
-/* Small print under a field or a heading. */
-.hint {
-  margin: var(--space-2) 0 var(--space-3);
+/* The home intro's last words: what an instance keeps, and for how long. */
+.intro-aside {
+  font-family: var(--font-display);
+  font-size: 1.1em;
+}
+
+/* Small and muted: print under a field, what a page counts under its title,
+   the way back above it, a list's empty state. */
+.hint,
+.page-meta,
+.back-link,
+.empty {
   color: var(--muted);
   font-size: var(--text-small);
+}
+.hint {
+  margin: var(--space-2) 0 var(--space-3);
+}
+/* Its parts side by side, spaced instead of dotted apart. */
+.page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+/* An admin row's links, the same way. */
+.links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+/* A sentence and its meta line read as one block. */
+.intro:has(+ .page-meta) {
+  margin-bottom: var(--space-3);
+}
+/* Above a title, the page it came from: "← /name" (BackLink in layout.tsx). */
+.back-link {
+  margin: 0 0 var(--space-4);
 }
 /* The text's size, under it: red once past the limit. */
 .hint.over {
@@ -209,7 +278,7 @@ p {
 }
 /* A name's strength, as a state: weak, fair or strong. */
 .hint[data-level]::before {
-  content: "* strength: " / "";
+  content: "strength: " / "";
   color: var(--muted);
 }
 .hint[data-level="weak"] {
@@ -221,24 +290,22 @@ p {
 .hint[data-level="strong"] {
   color: var(--ok);
 }
-.empty {
-  color: var(--muted);
-}
-.empty::before {
-  content: "* " / "";
-}
 
 /* --- Layout --------------------------------------------------------------- */
 
 /* Sections stand apart from one another. */
-.page-section {
+.page-section,
+#stats-section,
+#dashboard > section + section {
   margin-top: var(--gap-section);
 }
 
 /* A row of controls that wraps on narrow screens. */
 .actions,
 .toolbar,
-.pagination {
+.pagination,
+.editor-toolbar,
+.form-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -257,62 +324,101 @@ p {
 :where(#namespace-form) .actions > .primary {
   margin-left: 0;
 }
+/* Below a form: what it holds at the left, its action at the right. */
+.form-footer {
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+.form-footer > :first-child:not(:last-child) {
+  margin-right: auto;
+}
+:is(.editor-toolbar, .form-footer) .hint {
+  margin: 0;
+}
 
-/* --- Header and footer ---------------------------------------------------- */
-
-.site-header {
+/* A section's heading with its controls on the right. */
+.section-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-5) 0;
-  margin-bottom: var(--space-6);
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--gap);
 }
-.site-name {
+.section-heading :is(h2, hgroup) {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
 }
-.site-name a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--hit);
-  color: var(--fg);
-  text-decoration: none;
+.section-heading .actions {
+  justify-content: flex-end;
 }
-.site-name a:hover {
-  color: var(--accent);
-}
-/* K3 follows the text color; its marked edge follows the theme's accent. */
+
+/* --- Footer ---------------------------------------------------- */
+
+/* The mark, wherever it is drawn: in the text's color, its faces tinted
+   from what it sits on (--logo-ground), its cursor in the accent. */
 .site-logo {
   flex: none;
-  width: 32px;
-  height: 32px;
 }
-.theme-toggle {
-  font-size: var(--text-small);
+.logo-top {
+  fill: color-mix(in srgb, currentColor 14%, var(--logo-ground, var(--bg)));
 }
-/* As wide for "auto" and "dark" as for "light": the button keeps its size. */
-#theme-name {
-  display: inline-block;
-  width: 5ch;
-  text-align: left;
+.logo-front {
+  fill: var(--logo-ground, var(--bg));
+}
+.logo-side {
+  fill: color-mix(in srgb, currentColor 7%, var(--logo-ground, var(--bg)));
+}
+.logo-cursor {
+  stroke: var(--accent);
 }
 
 .site-footer {
-  /* The column's width, inside the page's gutter on narrower screens. */
+  /* The column's width, inside the page's gutter on narrower screens: the
+     name, version and theme on the left, the links in short columns on the
+     right. Every line the same height, the toggle's included, so the lines
+     of all the columns meet. */
+  --footer-line: 2.25em;
+  --tertiary-hit: var(--footer-line);
+  --tertiary-pad: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-5) var(--space-7);
   width: min(var(--col), 100% - 2 * var(--page-gutter));
   margin: var(--gap-section) auto 0;
-  padding: var(--space-5) 0 var(--space-7);
-  border-top: 1px dashed var(--border);
+  padding: var(--space-5) 0 var(--space-6);
+  border-top: var(--line-thin);
   color: var(--muted);
   font-size: var(--text-small);
-  text-align: center;
 }
-.site-footer p {
-  margin: 0 0 var(--space-2);
+.site-footer p,
+.site-footer ul {
+  margin: 0;
+  padding: 0;
+}
+.footer-brand {
+  /* The version is long: it wraps rather than pushing the links down. */
+  min-width: 0;
+}
+.footer-version {
+  overflow-wrap: anywhere;
+}
+.footer-links {
+  display: flex;
+  gap: var(--space-7);
+}
+.footer-links ul {
+  min-width: 10ch;
+  list-style: none;
+}
+.footer-brand > p,
+.footer-links li {
+  line-height: var(--footer-line);
+}
+/* Its words keep their spaces, as a flex box would not. */
+.theme-toggle {
+  white-space: pre;
 }
 #scroll-top {
   position: fixed;
@@ -322,56 +428,69 @@ p {
   background: var(--bg);
 }
 
-/* The files about to be sent: name and size, the total last. */
-.file-list {
-  margin: 0 0 var(--space-2);
+/* --- Ruled lists ------------------------------------------------------------ */
+
+/* Every list is rows between a strong rule at each end and thin rules
+   between: the items, recent namespaces, picked files, the backup, the
+   settings, the access log, tables. No boxes, no cards. */
+:where(
+  .items,
+  .recent-list,
+  .file-list,
+  .ruled-rows,
+  .theme-presets,
+  .log-list,
+  .table-scroll,
+  .data-table
+),
+.media-feed-list[data-view="details"] {
+  border-top: var(--line-strong);
+  border-bottom: var(--line-strong);
+  /* Rules, not boxes: square at their ends, whatever the theme's corners. */
+  border-radius: 0;
+}
+:is(.items, .recent-list, .file-list, .ruled-rows, .theme-presets, .log-list) > * + * {
+  border-top: var(--line-thin);
+  border-radius: 0;
+}
+:where(.items, .recent-list, .file-list, .theme-presets, .log-list) {
+  margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--border);
+}
+.items:empty {
+  display: none;
+}
+
+/* A sentence and its controls in a row: the backup, a setting. */
+.ruled-rows {
   font-size: var(--text-small);
 }
-.file-list li {
+.ruled-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 6px var(--space-3);
-  border-bottom: 1px dashed var(--rule);
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: var(--row-pad) 0;
 }
-.file-list .file-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.file-list .file-size {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
+.ruled-row > p {
+  flex: 1 1 15rem;
+  margin: 0;
   color: var(--dim);
-}
-.file-list .too-large,
-.file-list .too-large .file-size {
-  color: var(--err);
-}
-.file-list .file-total {
-  border-bottom: 0;
-  color: var(--muted);
 }
 
 /* --- Buttons -------------------------------------------------------------- */
 
-/* Secondary by default: a frame and the text. */
-button,
-a.button {
+/* Secondary by default: the strong line around the text. */
+:where(button, a.button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--hit);
   padding: 0 var(--space-4);
-  border: 1px solid var(--border);
+  border: var(--line-strong);
   background: transparent;
   color: var(--fg);
   font: inherit;
@@ -380,32 +499,19 @@ a.button {
   text-decoration: none;
   cursor: pointer;
 }
-button:hover,
-a.button:hover {
+:where(button, a.button):hover {
   border-color: var(--accent);
-  color: var(--fg);
-}
-button:disabled,
-button:disabled:hover {
-  border-style: dashed;
-  border-color: var(--border);
-  background: transparent;
-  color: var(--muted);
-  cursor: not-allowed;
 }
 /* One per screen, for the main action. */
-button.primary,
-a.button.primary {
+:is(button, a.button).primary {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
 }
-button.primary:hover,
-a.button.primary:hover {
+:is(button, a.button).primary:hover {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
-  color: var(--on-accent);
 }
 button.destructive:hover {
   border-color: var(--err);
@@ -417,7 +523,128 @@ button.primary.destructive:hover {
   border-color: var(--err);
   background: var(--err);
   color: var(--on-accent);
-  font-weight: 700;
+}
+/* Not now: muted, the line thin, whatever kind of button. */
+button:disabled,
+button:disabled:hover {
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* Smaller, beside a sentence or in a row: save zip, choose file…, create
+   shared view, and a label dressed as one (.file-button). */
+:is(.ruled-row, .device-section) button,
+.file-button {
+  min-height: var(--control);
+  font-size: var(--text-small);
+}
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 var(--space-4);
+  border: var(--line-strong);
+  color: var(--fg);
+  cursor: pointer;
+}
+.file-button:hover {
+  border-color: var(--accent);
+}
+.file-button:focus-within {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+/* Four kinds of button, by what they do:
+   - primary (.primary): the one main action of a screen, filled in the accent;
+   - secondary (no class): a complete action, the strong line around it;
+   - navigation: not a button at all, a link (a), underlined, to another page;
+   - tertiary (.tertiary): a word in brackets, [settings], for what acts
+     beside the work: a row's actions, what opens a popup or toggles, a
+     choice among a few options. No frame and no fill: the brackets say it
+     is a button (muted, and silent to screen readers). Its box still reaches
+     the hit size, unseen. Under the pointer the word takes the accent;
+     pressed or chosen, the brackets do too. A link can be one, when it acts
+     (a download, the media view). */
+.tertiary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  /* A block of them (the footer) may set its own line, bracket flush. */
+  min-height: var(--tertiary-hit, var(--hit));
+  padding: 0 var(--tertiary-pad, var(--space-1));
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-small);
+  text-decoration: none;
+}
+.tertiary::before {
+  content: "[" / "";
+  color: var(--muted);
+}
+.tertiary::after {
+  content: "]" / "";
+  color: var(--muted);
+}
+.tertiary:hover {
+  color: var(--accent);
+}
+.tertiary[aria-pressed="true"],
+.tertiary[aria-pressed="true"]::before,
+.tertiary[aria-pressed="true"]::after {
+  color: var(--accent);
+}
+.tertiary.destructive,
+.tertiary.destructive:hover,
+.file-list .tertiary:hover {
+  color: var(--err);
+}
+.tertiary.burn-action {
+  color: var(--accent);
+}
+.tertiary:disabled {
+  color: var(--muted);
+}
+
+/* Not buttons in looks: a row's title, a picked file's name, a preview, a
+   tab, the handle, the dismiss and close marks. Their own rules below say
+   which color and size; this takes the frame away. */
+:where(
+  .status-dismiss,
+  .item-toggle,
+  .recent-open,
+  .file-list button.file-name,
+  button.media-preview,
+  .text-resize-handle,
+  .tabs [role="tab"],
+  .tab-add,
+  .tab-close
+) {
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* A choice among a few options (components/choices.tsx): "open: [one]
+   [several] [all]", the chosen one in the accent. */
+fieldset.choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+}
+.choices-label {
+  margin-right: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.choices .tertiary[aria-pressed="true"] {
+  cursor: default;
 }
 
 /* --- Forms ---------------------------------------------------------------- */
@@ -430,7 +657,6 @@ fieldset {
   padding: 0;
   border: 0;
 }
-/* Labels read like a list's marks, "* name": a ">" would look like it opens. */
 legend,
 label {
   display: block;
@@ -438,10 +664,6 @@ label {
   padding: 0;
   color: var(--muted);
   font-size: var(--text-small);
-}
-legend::before,
-label:not(.checkbox-label)::before {
-  content: "* " / "";
 }
 form + form {
   margin-top: var(--space-6);
@@ -457,33 +679,34 @@ label.checkbox-label {
   font-size: var(--text-list);
   cursor: pointer;
 }
-input[type="checkbox"],
-input[type="radio"] {
-  accent-color: var(--accent);
-}
 /* In a toolbar, the toolbar sets its place: centered with what is beside it. */
 .editor-toolbar label.checkbox-label {
   margin: 0;
 }
-.checkbox-label input {
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+:is(.checkbox-label, .e2ee-control, .setting-row) input[type="checkbox"] {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--check);
+  height: var(--check);
   margin: 0;
 }
 
 /* Text fields: the same box wherever they are. */
-textarea,
-select,
-input[type="text"],
-input[type="password"],
-input[type="search"],
-.rename-input,
-.copy-link input {
+:where(
+  textarea,
+  select,
+  input[type="text"],
+  input[type="password"],
+  input[type="search"],
+  .rename-input
+) {
   width: 100%;
   min-height: var(--hit);
   padding: 10px var(--space-3);
-  border: 1px solid var(--border);
+  border: var(--line-field);
   background: var(--panel);
   color: var(--fg);
   font: inherit;
@@ -492,20 +715,32 @@ input[type="search"],
   color: var(--muted);
   opacity: 1;
 }
-textarea {
+:where(textarea) {
   min-height: 10rem;
   resize: vertical;
 }
-select {
+:where(select) {
   width: auto;
   max-width: 100%;
   padding: 0 var(--space-3);
   font-size: var(--text-list);
   cursor: pointer;
 }
-:is(textarea, select, input[type="text"], input[type="password"], input[type="search"]):focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+/* A field's focus is drawn over its frame. */
+:is(textarea, select, input[type="text"], input[type="password"], input[type="search"]):focus,
+.namespace-input:focus-within,
+.text-editor:focus-within {
+  outline: var(--focus);
+  outline-offset: calc(-1 * var(--line));
+}
+/* A small select, beside a sentence: syntax, expiry. */
+:is(.editor-toolbar, .setting-row) select {
+  min-width: 0;
+  min-height: var(--control);
+  max-width: 16rem;
+  padding: 0 var(--space-2);
+  background: var(--bg);
+  font-size: var(--text-small);
 }
 
 /* A field with a prefix glued to its left: /e#, or the search's $ grep. */
@@ -514,17 +749,11 @@ select {
   align-items: stretch;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: var(--line-field);
   background: var(--panel);
 }
-.namespace-input:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-.namespace-input input[type="text"],
-.namespace-input input[type="text"]:focus,
-.namespace-input input[type="search"],
-.namespace-input input[type="search"]:focus {
+.namespace-input :is(input[type="text"], input[type="search"]),
+.namespace-input :is(input[type="text"], input[type="search"]):focus {
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -544,48 +773,173 @@ select {
   background: var(--chip);
   color: var(--muted);
 }
+/* The encryption switch, and the word that opens its notes. */
 .e2ee-control {
   display: flex;
   align-items: center;
   flex: none;
   gap: var(--space-1);
   padding: 0 var(--space-2) 0 var(--space-3);
-  border-left: 1px solid var(--border);
+  border-left: var(--line-field);
 }
-.e2ee-control input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
+
+/* Where files drop: as a zone, the browser's own input lies unseen over
+   "Drop files here, or choose", so a drop anywhere on it lands in the input
+   (components/file-field.tsx). Alone (the admin's restore), it is that input,
+   framed like a field. Required, so it is :valid once something is picked. */
+.drop-zone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0 0 var(--space-2);
+  padding: 40px var(--space-4);
+  border: var(--line-strong);
+  background: var(--panel);
+  color: var(--fg);
+  font-size: var(--text-list);
+  text-align: center;
+  cursor: pointer;
 }
-.e2ee-control button,
-.e2ee-control button:hover {
-  min-height: var(--hit);
-  padding: 0 var(--space-1);
-  border: 0;
-  background: none;
+.drop-zone:hover,
+.drop-zone:has(.file-drop:focus-visible) {
+  border-color: var(--accent);
+}
+.drop-zone:has(.file-drop:focus-visible) {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+.drop-zone:has(.file-drop:disabled) {
+  border-color: var(--rule);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.drop-zone-choose {
   color: var(--accent);
-  font-size: var(--text-small);
-  font-weight: 400;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 0.3em;
 }
+.file-drop {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  border: var(--line-field);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.file-drop:hover {
+  border-color: var(--accent);
+}
+.file-drop:valid {
+  color: var(--fg);
+}
+.file-drop:disabled {
+  border-color: var(--rule);
+  cursor: not-allowed;
+}
+.file-drop::file-selector-button {
+  min-height: var(--control);
+  margin-right: var(--space-3);
+  padding: 0 var(--space-4);
+  border: var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.file-drop:hover::file-selector-button {
+  border-color: var(--accent);
+}
+/* In a zone, the input covers it: clicks and drops reach it. */
+.drop-zone .file-drop {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+/* The files about to be sent: name and size, the total last. */
+.file-list {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-small);
+}
+.file-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+.file-list .file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A picked file's name copies its path: it reads as the name, not a button. */
+.file-list button.file-name {
+  display: block;
+  min-height: 0;
+  color: var(--fg);
+  text-align: left;
+  cursor: copy;
+}
+.file-list button.file-name:hover {
+  color: var(--accent);
+}
+/* A picked file's folder in a bundle, shown so a text knows how to refer to it. */
+.file-folder {
+  color: var(--muted);
+}
+.file-list .file-size {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--dim);
+}
+.file-list .too-large,
+.file-list .too-large .file-size {
+  color: var(--err);
+}
+.file-list .file-total {
+  color: var(--muted);
+}
+
+/* --- Dialogs and the settings panel --------------------------------------- */
+
 /* The page's dialogs: the encryption notes, and confirmations (lib/dialog.js). */
 .dialog {
   width: min(36rem, calc(100% - 2 * var(--page-gutter)));
   max-height: calc(100dvh - 2 * var(--page-gutter));
   padding: var(--space-5);
-  border: 1px solid var(--border);
-  background: var(--bg);
+  border: var(--line-strong);
+  background: var(--panel);
   color: var(--fg);
 }
 .dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
-}
-.dialog h2 {
-  margin-top: 0;
+  background: var(--backdrop);
 }
 .dialog p {
+  color: var(--dim);
+}
+/* The encryption notes: what each part knows, as rows (components/e2ee-notes.tsx). */
+.e2ee-notes .ruled-row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  align-items: baseline;
+}
+.e2ee-notes dt {
+  color: var(--fg);
+}
+.e2ee-notes dd {
+  margin: 0;
   color: var(--dim);
 }
 /* The item's own words, apart from the fixed message: literal text, as names show. */
@@ -607,61 +961,64 @@ select {
   margin: var(--space-5) 0 0;
 }
 
-/* The browser's own file input, shown as a drop zone (see file-field.tsx).
-   Required, so it is :valid once something is picked. */
-.file-drop {
-  display: block;
-  width: 100%;
-  margin-bottom: var(--space-2);
-  padding: var(--space-5) var(--space-4);
-  border: 1px dashed var(--border);
+/* Send settings: a panel under its button, the page left as it is (no
+   backdrop). Where anchoring is unknown, the popover stays centered. Only
+   open may it set display. */
+#send-settings {
+  anchor-name: --send-settings;
+}
+#settings-state {
+  color: var(--fg);
+}
+#settings-state:not(:empty)::before {
+  content: ":\00a0";
+  color: var(--muted);
+}
+.settings-popup {
+  width: min(30rem, calc(100% - 2 * var(--page-gutter)));
+  padding: var(--space-4) var(--space-5);
+  border: var(--line-strong);
   background: var(--panel);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-list);
-  cursor: pointer;
-}
-.file-drop:hover {
-  border-color: var(--accent);
-}
-.file-drop:valid {
-  border-style: solid;
   color: var(--fg);
 }
-.file-drop:disabled {
-  border-style: dashed;
-  color: var(--muted);
-  cursor: not-allowed;
+@supports (position-anchor: --send-settings) {
+  .settings-popup {
+    position-anchor: --send-settings;
+    inset: auto;
+    /* Above its button, at the composer's foot; under it when no room. */
+    bottom: anchor(top);
+    left: anchor(left);
+    margin: 0 0 var(--space-2);
+    position-try-fallbacks: flip-block;
+  }
 }
-.file-drop::file-selector-button {
-  min-height: var(--hit);
-  margin-right: var(--space-3);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
+.settings-popup:popover-open {
+  display: grid;
+  gap: var(--space-3);
 }
-.file-drop:hover::file-selector-button {
-  border-color: var(--accent);
-}
-
-/* A section's heading with its controls on the right. */
-.section-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--gap);
-}
-.section-heading h2 {
+.settings-popup hgroup,
+.settings-popup .dialog-actions {
   margin: 0;
 }
-.section-heading .actions {
-  justify-content: flex-end;
+.settings-popup h2,
+.dialog h2 {
+  font-size: var(--text-h4);
+}
+/* A setting is a row: its name and why at the left, its control at the right. */
+.setting-name {
+  flex: 1 1 8rem;
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+.setting-why {
+  display: block;
+  color: var(--muted);
+}
+.setting-row:has(:disabled) .setting-name {
+  color: var(--muted);
+  cursor: not-allowed;
 }
 
 /* --- Status messages ------------------------------------------------------ */
@@ -671,7 +1028,7 @@ select {
 }
 /* The page's status floats over it, at the top, out of the flow: showing
    and leaving (see status.js) moves nothing on the page. It reads like a
-   line of output: "* ok: copied". */
+   line of output: "ok: copied". */
 .status {
   position: fixed;
   top: var(--space-3);
@@ -685,15 +1042,10 @@ select {
   margin: 0;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   transform: translateX(-50%);
-  border: 1px solid var(--border);
+  border: var(--line-field);
   background: var(--panel);
   color: var(--fg);
   font-size: var(--text-list);
-}
-.status::before {
-  content: "* " / "";
-  flex: none;
-  color: var(--muted);
 }
 .status[data-kind="success"] {
   border-color: var(--ok);
@@ -714,15 +1066,11 @@ select {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.status-dismiss,
-.status-dismiss:hover {
+.status-dismiss {
   flex: none;
   width: var(--hit);
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--muted);
-  font-size: 18px;
+  font-size: 1.25em;
 }
 .status-dismiss:hover {
   color: var(--fg);
@@ -735,16 +1083,196 @@ fieldset .status {
   transform: none;
 }
 
-/* --- Contents: code and images --------------------------------------------- */
+/* --- Namespace page --------------------------------------------------------- */
 
-/* A text shown whole, or a block of code. */
-.item pre,
-.prose pre {
+/* Under a namespace's title, in one wrapped row: what it is, its links, and
+   its notifications on this device (lib/push.js). */
+.namespace-intro,
+#page-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}
+.namespace-intro {
+  max-width: none;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+#page-links:empty {
+  display: none;
+}
+/* Small links in a muted line: their box reaches past the text, unseen, so
+   a finger finds them (the line keeps its height). */
+:is(.namespace-intro, .page-meta) a {
+  display: inline-block;
+  margin-block: calc(-1 * var(--space-3));
+  padding-block: var(--space-3);
+}
+
+/* Open on another device: the code at the left, its heading and link beside it. */
+.device-section {
+  display: grid;
+  grid-template-columns: var(--qr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5) var(--space-6);
+}
+.qr-code {
+  display: block;
+  width: var(--qr);
+  height: var(--qr);
+  padding: 6px;
+  /* QR codes must stay dark-on-light to scan, even in dark mode. */
+  background: var(--qr-bg);
+  image-rendering: pixelated;
+}
+/* The field and its button in one frame. */
+.copy-link {
+  display: flex;
+  border: var(--line-strong);
+}
+/* Looks like a field, not a link: clicking copies instead of navigating. */
+.copy-link input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control);
+  border: 0;
+  font-size: var(--text-small);
+  cursor: copy;
+}
+.copy-link input:focus {
+  outline-offset: 0;
+}
+.copy-link button {
+  border: 0;
+  border-left: var(--line-strong);
+}
+.copy-link button:hover {
+  color: var(--accent);
+}
+
+/* --- Item list ------------------------------------------------------------ */
+
+/* Rows, as `ls` prints them: position, what it is, name, size and age,
+   actions as words. A row's contents open under it. On narrow screens the
+   actions go to a second line. */
+.items {
+  font-size: var(--text-list);
+}
+.item-row {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: var(--hit);
+  padding: var(--space-1) 0;
+}
+.item-position {
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-align: right;
+}
+/* Open: its position in the accent, as a selection. */
+.item.open > .item-row .item-position {
+  color: var(--accent);
+}
+.item-toggle,
+.rename-input {
+  grid-column: 2;
+}
+/* The name opens the item: it looks like the link it acts as. */
+.item-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--fg);
+  text-align: left;
+}
+.item-kind {
+  flex: none;
+  width: 6ch;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.item.burn .item-kind {
+  color: var(--err);
+}
+.item-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-toggle:hover .item-title {
+  color: var(--accent);
+}
+.item.burn span.item-title {
+  color: var(--muted);
+}
+.item-facts {
+  color: var(--muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+.item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+.item-body {
+  padding: 0 0 var(--space-4) calc(2ch + var(--space-3));
+}
+.item-meta {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.burn-note {
+  color: var(--err);
+}
+/* Renaming an item in place, where its name was. */
+.rename-input {
+  margin: var(--space-1) 0;
+  padding: var(--space-1) var(--space-2);
+  border-color: var(--accent);
+}
+/* Live is the normal state, said only to screen readers; a lost connection
+   shows, in red. */
+.live-status:not(.offline) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.live-status.offline {
+  color: var(--err);
+}
+/* The text being copied without the Clipboard API (see copyText), out of sight. */
+.clipboard-fallback {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+}
+
+/* --- Contents: texts, code and media ---------------------------------------- */
+
+/* A text shown whole, or a block of code: framed like a field. */
+:is(.item, .prose, .markdown-body) pre,
+.numbered-text,
+.markdown-preview,
+.shared-text {
+  border: var(--line-field);
+  background: var(--panel);
+}
+:is(.item, .prose, .markdown-body) pre {
   overflow: auto;
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  background: var(--panel);
   font-size: var(--text-list);
   line-height: 1.6;
 }
@@ -757,8 +1285,9 @@ fieldset .status {
   display: flex;
   max-height: 24rem;
   overflow: auto;
-  border: 1px solid var(--border);
-  background: var(--panel);
+}
+.item .numbered-text {
+  margin: var(--space-1) 0 0;
 }
 .numbered-text pre {
   flex: none;
@@ -778,7 +1307,7 @@ fieldset .status {
   left: 0;
   min-width: calc(3ch + 2 * var(--space-3));
   padding: var(--space-3);
-  border-right: 1px solid var(--rule);
+  border-right: var(--line-thin);
   background: var(--panel);
   color: var(--muted);
   text-align: right;
@@ -788,6 +1317,7 @@ fieldset .status {
   flex: 1 0 auto;
   padding-left: var(--space-3);
 }
+
 /* Highlighting stays within the palette: the accent for keywords, the
    state colors only for strings and removals. */
 .hljs {
@@ -808,9 +1338,8 @@ fieldset .status {
 /* An address in the editor's colored copy: Ctrl or Cmd and a click open it. */
 .text-link {
   color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+  text-decoration: underline var(--line);
+  text-underline-offset: 0.3em;
 }
 .hljs-string,
 .hljs-addition {
@@ -842,11 +1371,12 @@ fieldset .status {
 .hljs-strong {
   font-weight: 700;
 }
+
 .item video {
   display: block;
   max-width: 100%;
   max-height: 30rem;
-  background: #000;
+  background: var(--media-bg);
 }
 .item audio {
   display: block;
@@ -855,27 +1385,30 @@ fieldset .status {
 .item img {
   display: block;
   max-width: 100%;
+  max-height: 30rem;
   height: auto;
-  border: 1px solid var(--border);
+  margin: var(--space-1) 0 0;
+  border: var(--line-field);
 }
-
 /* An image preview is a real button, while still looking only like its image. */
-button.media-preview,
-button.media-preview:hover {
+button.media-preview {
   display: block;
   max-width: 100%;
   min-height: 0;
   margin: var(--space-1) 0 0;
-  padding: 0;
-  border: 0;
-  background: none;
   cursor: zoom-in;
+}
+button.media-preview img {
+  margin: 0;
+}
+button.media-preview:hover img {
+  border-color: var(--accent);
 }
 
 /* --- Media feed ----------------------------------------------------------- */
 
 /* A scrollable page of native images and videos. */
-main.media-feed-open > :not(.site-header, #media-feed) {
+main.media-feed-open > :not(#media-feed) {
   display: none;
 }
 .media-feed-heading {
@@ -884,10 +1417,15 @@ main.media-feed-open > :not(.site-header, #media-feed) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-4);
-  margin: var(--space-4) 0 var(--space-5);
+  margin: 0 0 var(--space-5);
 }
-.media-feed-heading h1 {
+.media-feed-heading :is(h1, hgroup) {
   margin: 0;
+}
+.media-feed-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
 }
 .media-feed-item {
   margin: 0 0 var(--space-6);
@@ -897,15 +1435,18 @@ main.media-feed-open > :not(.site-header, #media-feed) {
   min-height: 12rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border);
-  background: #000;
-  color: #fff;
+  background: var(--media-bg);
+  color: var(--media-fg);
 }
 .media-feed-slot :where(img, video) {
   display: block;
   max-width: 100%;
   max-height: 95dvh;
   height: auto;
+}
+/* A picture opens on the whole screen (lib/image-viewer.js). */
+.media-feed-picture {
+  cursor: zoom-in;
 }
 /* An audio file: its cover, when it has one, over the browser's player. */
 .audio-player {
@@ -927,27 +1468,6 @@ main.media-feed-open > :not(.site-header, #media-feed) {
 }
 .media-feed-slot .audio-player {
   margin: var(--space-4);
-}
-/* In a tile, the cover fills it and the player sits at its foot. */
-.media-feed-list[data-view="grid"] .media-feed-slot .audio-player {
-  position: relative;
-  justify-content: flex-end;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-}
-.media-feed-list[data-view="grid"] .audio-cover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.media-feed-list[data-view="grid"] .audio-player audio {
-  position: relative;
-}
-/* The details list stays compact: the player alone. */
-.media-feed-list[data-view="details"] .audio-cover {
-  display: none;
 }
 .media-feed-item figcaption {
   padding: var(--space-2) 0;
@@ -988,8 +1508,39 @@ main.media-feed-open > :not(.site-header, #media-feed) {
   max-height: none;
   object-fit: cover;
 }
-.media-feed-list[data-view="details"] {
-  border: 1px solid var(--border);
+/* In a tile, the cover fills it and the player sits at its foot. */
+.media-feed-list[data-view="grid"] .media-feed-slot .audio-player {
+  position: relative;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.media-feed-list[data-view="grid"] .audio-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.media-feed-list[data-view="grid"] .audio-player audio {
+  position: relative;
+}
+/* Details: a ruled list, a thumbnail and the facts beside it. */
+.media-feed-list[data-view="details"] .media-feed-item {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-2) 0;
+}
+.media-feed-list[data-view="details"] .media-feed-item + .media-feed-item {
+  border-top: var(--line-thin);
+}
+.media-feed-list[data-view="details"] .media-feed-slot {
+  width: 6rem;
+  height: 6rem;
+  min-height: 0;
 }
 .media-feed-list[data-view="details"] .media-feed-slot :where(img, video) {
   width: 100%;
@@ -997,25 +1548,12 @@ main.media-feed-open > :not(.site-header, #media-feed) {
   max-height: none;
   object-fit: contain;
 }
-.media-feed-list[data-view="details"] .media-feed-item {
-  display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px dashed var(--rule);
-}
-.media-feed-list[data-view="details"] .media-feed-item:last-child {
-  border-bottom: 0;
-}
-.media-feed-list[data-view="details"] .media-feed-slot {
-  width: 6rem;
-  height: 6rem;
-  min-height: 0;
-}
 .media-feed-list[data-view="details"] .media-feed-slot video {
   pointer-events: none;
+}
+/* The details list stays compact: the player alone. */
+.media-feed-list[data-view="details"] .audio-cover {
+  display: none;
 }
 .media-feed-list[data-view="details"] .media-feed-item:has(audio) {
   grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
@@ -1023,7 +1561,6 @@ main.media-feed-open > :not(.site-header, #media-feed) {
 .media-feed-list[data-view="details"] .media-feed-item:has(audio) .media-feed-slot {
   width: 100%;
   height: auto;
-  border: 0;
   background: none;
 }
 .media-feed-list[data-view="details"] figcaption {
@@ -1035,304 +1572,236 @@ main.media-feed-open > :not(.site-header, #media-feed) {
 }
 .media-feed-list[data-view="details"] .media-feed-title {
   color: var(--fg);
-  font-weight: 700;
 }
 .media-feed-list[data-view="details"] .media-feed-meta {
   display: inline-flex;
   color: var(--muted);
 }
 
-/* --- Item list ------------------------------------------------------------ */
-
-/* A box of rows, as `ls` prints them: position, what it is, name, size and
-   age, actions in brackets. A row's contents open under it. On narrow
-   screens the actions go to a second line. */
-.items {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border);
-  font-size: var(--text-list);
+/* A picture on the whole screen: the browser's full screen, or a dialog
+   where it allows none (lib/image-viewer.js). */
+.image-viewer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--media-bg);
+  cursor: zoom-out;
 }
-.items:empty {
+/* Shown only once full screen: until then it waits, unseen, at the page's end. */
+div.image-viewer:not(:fullscreen) {
   display: none;
 }
-.item {
-  border-bottom: 1px dashed var(--rule);
-}
-.item:last-child {
-  border-bottom: 0;
-}
-.item-row {
-  display: grid;
-  grid-template-columns: 2ch minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: var(--space-3);
-  min-height: var(--hit);
-  padding: 0 var(--space-2) 0 var(--space-3);
-}
-.item-position {
-  color: var(--muted);
-  font-size: var(--text-small);
-  text-align: right;
-}
-.item-toggle,
-.rename-input {
-  grid-column: 2;
-}
-/* The name opens the item: it looks like the link it acts as. */
-.item-toggle,
-button.item-toggle:hover {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-  min-height: var(--hit);
+dialog.image-viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
   padding: 0;
   border: 0;
-  background: none;
-  color: var(--fg);
-  font-size: inherit;
-  text-align: left;
 }
-.item-kind {
-  flex: none;
-  width: 6ch;
-  color: var(--dim);
+dialog.image-viewer::backdrop {
+  background: var(--media-bg);
 }
-.item.burn .item-kind {
-  color: var(--err);
+.image-viewer-picture {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
-.item-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-button.item-toggle .item-title {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-}
-button.item-toggle:hover .item-title {
-  color: var(--accent-hover);
-}
-.item.burn span.item-title {
-  color: var(--muted);
-}
-/* Open: the name turns to plain text, as the current page does in the nav. */
-.item.open > .item-row .item-title {
-  color: var(--fg);
-  text-decoration: none;
-}
-.item-facts {
-  color: var(--dim);
-  font-size: var(--text-small);
-  white-space: nowrap;
-}
-.item-actions {
+
+/* --- The composer: tabs, the text editor, bundles ----------------------------- */
+
+/* Tabs: words on a thin line, square whatever the theme's corners. The
+   others are muted and underline under the pointer; the chosen one is in
+   ink, a 2px accent line under it. A tab is a button alone, or a text tab:
+   its button and its close button. The add button is a bracketed word. */
+.tabs {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  border-bottom: var(--line-thin);
+  border-radius: 0;
 }
-/* An action is a word in brackets: "[copy]". */
-.row-action,
-.row-action:hover {
-  gap: 0;
-  min-height: var(--hit);
-  padding: 0 var(--space-1);
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font-size: var(--text-small);
-  text-decoration: none;
-}
-a.row-action {
+:is(.tabs, .text-tabs) > [role="tab"],
+.text-tab,
+.tab-add {
   display: inline-flex;
   align-items: center;
+  min-height: var(--hit);
+  margin-bottom: calc(-1 * var(--line));
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-list);
 }
-.row-action::before {
+:is(.tabs, .text-tabs) > [role="tab"] {
+  padding: 0 var(--space-2);
+}
+:is(.tabs, .text-tabs) > [role="tab"]:hover,
+.text-tab > [role="tab"]:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.3em;
+}
+:is(.tabs, .text-tabs) > [role="tab"][aria-selected="true"],
+.text-tab:has([aria-selected="true"]) {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+}
+:is(.tabs, .text-tabs) > [role="tab"][aria-selected="true"]:hover,
+.text-tab > [aria-selected="true"]:hover {
+  text-decoration: none;
+}
+.text-tabs {
+  display: contents;
+}
+.text-tab > [role="tab"] {
+  min-height: 0;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.tab-add {
+  gap: 0;
+  padding: 0 var(--space-1);
+  color: var(--fg);
+}
+.tab-add::before {
   content: "[" / "";
   color: var(--muted);
 }
-.row-action::after {
+.tab-add::after {
   content: "]" / "";
   color: var(--muted);
 }
-.row-action:hover {
-  color: var(--accent-hover);
+.tab-add:hover {
+  color: var(--accent);
 }
-.row-action.destructive:hover {
-  color: var(--err);
+/* The files tab ends the row, apart from the texts. */
+#files-tab {
+  margin-left: auto;
 }
-.row-action.burn-action {
-  color: var(--err);
-}
-.item-body {
-  padding: 0 var(--space-3) var(--space-4) calc(2ch + 2 * var(--space-3));
-}
-.item-meta {
-  margin: var(--space-2) 0 0;
+.tab-close {
+  min-height: 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
   color: var(--muted);
-  font-size: var(--text-small);
 }
-.item .numbered-text {
-  margin: var(--space-1) 0 0;
-}
-.item img {
-  max-height: 30rem;
-  margin: var(--space-1) 0 0;
-}
-button.media-preview img {
-  margin: 0;
-}
-button.media-preview:hover img {
-  border-color: var(--accent);
-}
-.burn-note {
+.tab-close:hover {
   color: var(--err);
 }
-@media (max-width: 640px) {
-  .item-row {
-    grid-template-columns: 2ch minmax(0, 1fr) auto;
-    padding-right: var(--space-1);
-  }
-  .item-toggle,
-  .rename-input {
-    grid-column: 2 / -1;
-  }
-  .item-facts,
-  .item-actions {
-    grid-column: 2 / -1;
-  }
-  .item-actions {
-    justify-content: flex-start;
-    margin: calc(-1 * var(--space-2)) 0 0 calc(-1 * var(--space-1));
-  }
-  .item-body {
-    padding-left: var(--space-3);
-  }
-}
-
-/* Renaming an item in place, where its name was. */
-.rename-input {
-  min-height: var(--hit);
-  margin: var(--space-1) 0;
-  padding: 4px var(--space-2);
+.tabs input.tab-rename {
+  width: auto;
+  min-height: 0;
+  align-self: center;
+  margin: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border-color: var(--accent);
+  font-size: var(--text-list);
+}
+#send-form .form-footer {
+  margin-top: var(--space-4);
+}
+#send-summary:empty {
+  display: none;
 }
 
-/* The text being copied without the Clipboard API (see copyText), out of sight. */
-.clipboard-fallback {
-  position: fixed;
-  top: 0;
-  left: -9999px;
+/* The ready-made themes (/k/theme): a ruled list, each a swatch of its
+   paper, ink and accent, light then dark, its name, try and copy. */
+.theme-presets .ruled-row {
+  flex-wrap: nowrap;
 }
-
-.live-status {
-  color: var(--ok);
+.theme-swatch {
+  flex: none;
+  outline: var(--line-thin);
 }
-.live-status.offline {
-  color: var(--err);
-}
-
-/* --- Editors -------------------------------------------------------------- */
-
-.theme-preset-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-3) 0 var(--space-5);
-}
-
-.editor-toolbar,
-.form-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-.editor-toolbar select {
+.theme-name {
+  flex: 1;
   min-width: 0;
-  flex: 0 1 auto;
-  max-width: 16rem;
+  color: var(--fg);
+  font-size: var(--text-list);
 }
-.editor-toolbar .hint,
-.form-footer .hint {
-  margin: 0;
+.theme-actions {
+  display: flex;
+  gap: var(--space-2);
 }
-.form-footer {
-  justify-content: flex-end;
-}
-.form-footer > :first-child:not(:last-child) {
-  margin-right: auto;
-}
+
+/* The editor: a textarea over its colored copy, numbers in a gutter. */
 .text-editor {
   position: relative;
   height: min(45dvh, 30rem);
   min-height: 18rem;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: var(--line-field);
   background: var(--panel);
   resize: vertical;
   /* `--line-number-width` is set here in ch: measure it in the gutter's font. */
   font-family: var(--font);
   font-size: var(--text-list);
-  --gutter-size: calc(var(--line-number-width, 3ch) + 2 * var(--space-2) + 1px);
+  --gutter-size: calc(var(--line-number-width, 3ch) + 2 * var(--space-2) + var(--line));
+  --editor-pad: 6px var(--space-2);
 }
-.text-editor > textarea,
-.text-editor > pre.text-editor-highlight {
+.text-editor > :is(textarea, pre.text-editor-highlight, pre.text-editor-lines) {
   position: absolute;
+  margin: 0;
+  padding: var(--editor-pad);
+  border: 0;
+  /* The wrapper clips these adjoining layers to one shared radius. */
+  border-radius: 0;
+  font-family: var(--font);
+  font-size: var(--text-list);
+  line-height: 1.6;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+.text-editor > :is(textarea, pre.text-editor-highlight) {
   inset: 0 0 0 var(--gutter-size);
   width: calc(100% - var(--gutter-size));
   height: 100%;
   min-height: 0;
   max-height: none;
-  margin: 0;
-  padding: 6px var(--space-2);
   overflow: auto;
-  border: 0;
-  font-family: var(--font);
-  font-size: var(--text-list);
-  line-height: 1.6;
-  overflow-wrap: normal;
   tab-size: 2;
-  white-space: pre;
-}
-.text-editor > textarea:focus {
-  outline: 0;
-}
-.text-editor:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 .text-editor > pre.text-editor-lines {
-  position: absolute;
   inset: 0 auto 0 0;
   width: var(--gutter-size);
-  margin: 0;
-  padding: 6px var(--space-2);
   overflow: hidden;
-  border: 0;
-  border-right: 1px solid var(--rule);
+  border-right: var(--line-thin);
   background: var(--panel);
   color: var(--muted);
-  font-family: var(--font);
-  font-size: var(--text-list);
-  line-height: 1.6;
-  white-space: pre;
-  overflow-wrap: normal;
   text-align: right;
   user-select: none;
 }
 .text-editor > pre.text-editor-highlight {
-  background: var(--panel);
   overflow: hidden;
+  background: var(--panel);
   pointer-events: none;
+}
+.text-editor > textarea {
+  z-index: 1;
+  resize: none;
+  background: transparent;
+  caret-color: var(--accent);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+/* The wrapper shows the focus, once: not the textarea inside it too. */
+.text-editor > textarea:focus {
+  outline: 0;
+}
+.text-editor > textarea::selection {
+  background: var(--accent-soft);
+  color: transparent;
 }
 .text-editor-highlight code,
 .text-editor-lines > span,
@@ -1349,22 +1818,6 @@ button.media-preview:hover img {
   font: inherit;
   white-space: inherit;
 }
-.text-editor > textarea {
-  z-index: 1;
-  resize: none;
-  background: transparent;
-  caret-color: var(--accent);
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-.text-editor > :is(textarea, pre.text-editor-highlight, pre.text-editor-lines) {
-  /* The wrapper clips these adjoining editor layers to one shared radius. */
-  border-radius: 0;
-}
-.text-editor > textarea::selection {
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
-  color: transparent;
-}
 .text-editor-selection {
   position: absolute;
   inset: 0 0 0 var(--gutter-size);
@@ -1377,7 +1830,7 @@ button.media-preview:hover img {
 .text-editor-selected-empty-line {
   position: absolute;
   width: 1ch;
-  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
 }
 /* The caret's line and column, below the text with the form's details. */
 .text-editor-position {
@@ -1385,89 +1838,175 @@ button.media-preview:hover img {
   flex: none;
   margin-left: auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-tiny);
   white-space: nowrap;
 }
 /* While a phone's keyboard composes a word, the textarea shows its own
    letters (see createTextEditor). */
-.text-editor.composing > textarea {
+.text-editor.composing > textarea,
+.text-editor.large-text > textarea,
+.text-editor.large-text > textarea::selection {
   color: var(--fg);
   -webkit-text-fill-color: currentcolor;
 }
-.text-editor.composing > pre.text-editor-highlight {
+.text-editor.composing > pre.text-editor-highlight,
+.text-editor.large-text > pre.text-editor-highlight {
   visibility: hidden;
 }
-
+.text-editor.large-text:not(.markdown) > pre.text-editor-highlight {
+  display: none;
+}
 .text-resize-handle {
   display: none;
 }
-@media (max-width: 799px) {
-  .text-editor {
-    height: 16rem;
-    min-height: 12rem;
-    resize: none;
-  }
-  .text-editor > :is(textarea, pre.text-editor-highlight, pre.text-editor-lines) {
-    padding-bottom: var(--hit);
-  }
-  .text-resize-handle,
-  .text-resize-handle:hover {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    z-index: 3;
-    display: inline-flex;
-    width: var(--hit);
-    height: var(--hit);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    cursor: ns-resize;
-    touch-action: none;
-    user-select: none;
-  }
-  .text-resize-handle:active {
-    color: var(--fg);
-  }
-}
 
-/* --- Open on another device ----------------------------------------------- */
-
-.qr-code {
-  display: block;
-  width: 160px;
-  height: 160px;
-  border: 1px solid var(--border);
-  /* QR codes must stay dark-on-light to scan, even in dark mode. */
-  background: #ffffff;
-  image-rendering: pixelated;
+/* The composer: one frame around its tabs, the text or the files, and the
+   text's bar. Inside it the parts lose their own frames: thin rules divide
+   them, as rows are divided. */
+.composer {
+  border: var(--line-field);
+  background: var(--panel);
 }
-.copy-link {
-  display: flex;
-  gap: var(--space-2);
-  max-width: 40rem;
+.composer:focus-within {
+  border-color: var(--rule-strong);
 }
-/* Looks like a field, not a link: clicking copies instead of navigating. */
-.copy-link input {
-  flex: 1;
-  min-width: 0;
-  color: var(--dim);
+.composer > .tabs {
+  margin: 0;
+  padding: 0 var(--space-2);
+  background: var(--bg);
+}
+.composer :is(.text-editor, .markdown-preview) {
+  border: 0;
+}
+.composer .text-editor:focus-within {
+  outline: 0;
+}
+#files-panel {
+  padding: var(--space-3);
+}
+/* The text's bar: what it is on the left, how big and where the caret is on
+   the right, small, under a thin rule. */
+.composer .editor-toolbar {
+  flex-wrap: nowrap;
+  gap: var(--space-3);
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border-top: var(--line-thin);
+  color: var(--muted);
   font-size: var(--text-small);
-  cursor: copy;
+}
+.composer .editor-toolbar select {
+  /* Never cut: "Markdown (.md)" whole, the counts give way. */
+  flex: none;
+  min-height: var(--control);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+}
+.composer .editor-toolbar select:focus {
+  outline-offset: 2px;
+}
+.composer #text-limit {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.composer .text-editor-position {
+  margin-left: 0;
+  font-size: var(--text-small);
 }
 
-/* --- Long-form pages (the protocol): readable line length ------------------- */
+/* Markdown, rendered: the page's own type, a document's rhythm. */
+.markdown-preview {
+  min-height: 18rem;
+  padding: var(--space-3) var(--space-4);
+}
+.markdown-body {
+  max-width: var(--prose-width);
+  overflow-wrap: anywhere;
+}
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--space-5) 0 var(--space-2);
+  line-height: 1.2;
+}
+.markdown-body h1 {
+  font-size: var(--text-h2);
+}
+.markdown-body h2 {
+  font-size: var(--text-h4);
+}
+.markdown-body :is(h3, h4, h5, h6) {
+  font-size: var(--text-h3);
+}
+.markdown-body :is(p, ul, ol, blockquote, pre, .table-scroll) {
+  margin: 0 0 var(--space-3);
+}
+.markdown-body :is(ul, ol) {
+  padding-left: 3ch;
+}
+.markdown-body li.task {
+  list-style: none;
+}
+.markdown-body li.task input {
+  margin: 0 1ch 0 -3ch;
+}
+.markdown-body blockquote {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border);
+  color: var(--dim);
+}
+.markdown-body hr {
+  margin: var(--space-5) 0;
+  border: 0;
+  border-top: var(--line-thin);
+}
+/* biome-ignore lint/style/noDescendingSpecificity: a document's images, unrelated to the media preview's. */
+.markdown-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: var(--space-2) 0;
+  border: var(--line-field);
+}
+.markdown-body pre {
+  white-space: pre;
+}
+.markdown-body del,
+.markdown-missing {
+  color: var(--muted);
+}
+.markdown-body [data-align="center"] {
+  text-align: center;
+}
+.markdown-body [data-align="right"] {
+  text-align: right;
+}
 
-.prose > p,
-.prose > ul,
-.prose > ol {
+/* A bundle in a list or on its own page: its tabs, then the tab's text. */
+.bundle .tabs {
+  margin-top: var(--space-1);
+}
+.bundle-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
+.bundle-files a.file-name {
+  color: var(--fg);
+}
+
+/* --- Long-form pages (the protocol, licenses): readable line length ----------- */
+
+.prose > :is(p, ul, ol) {
   max-width: var(--prose-width);
 }
 .prose > p {
   margin-bottom: var(--gap);
 }
-.prose > h2 {
+.prose > :is(h2, hgroup.heading-2) {
   margin-top: var(--gap-section);
 }
 .prose > h3 {
@@ -1480,57 +2019,31 @@ button.media-preview:hover img {
   font-size: var(--text-body);
   line-height: 1.4;
 }
-.prose h4::before {
-  content: "#### " / "";
-  color: var(--accent);
-}
 /* The parts of a long page, linked at its top. */
 .prose > .page-parts {
   margin: 0 0 var(--gap);
-  font-weight: 700;
 }
-.prose ul,
-.prose ol {
+.prose :is(ul, ol) {
   padding-left: 3ch;
 }
 .prose li {
   margin-bottom: var(--space-2);
 }
-.prose li::marker {
+:is(.prose, .markdown-body) li::marker {
   color: var(--muted);
 }
 .prose pre {
   margin: 0 0 var(--gap);
 }
-.prose pre code {
+:is(.prose, .markdown-body) pre code {
   padding: 0;
   background: none;
 }
 
-/* Each third-party notice stays distinct, and its full legal text is there
-   without making the page long until someone asks to read it. */
-.license-notice {
-  max-width: var(--col);
-  margin: var(--space-6) 0;
-  padding-top: var(--gap);
-  border-top: 1px dashed var(--rule);
-}
-.license-notice h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-}
-.license-notice h3 small {
-  color: var(--muted);
-  font-size: var(--text-small);
-  font-weight: 400;
-}
-/* Native details, in a box: the summary is the line that opens it. Kept
-   weak (:where), so a component's own details style wins whatever the order. */
+/* Native details, framed: the summary is the line that opens it. Kept weak
+   (:where), so a component's own details style wins whatever the order. */
 details {
-  border: 1px solid var(--border);
+  border: var(--line-field);
 }
 summary {
   display: flex;
@@ -1553,11 +2066,32 @@ summary::before {
   content: "▾" / "";
 }
 :where(details[open]) > summary {
-  border-bottom: 1px dashed var(--rule);
+  border-bottom: var(--line-thin);
 }
 :where(details) > :where(:not(summary)) {
   margin: var(--space-3);
   color: var(--dim);
+}
+
+/* Each third-party notice stays distinct, and its full legal text is there
+   without making the page long until someone asks to read it. */
+.license-notice {
+  max-width: var(--col);
+  margin: var(--space-6) 0;
+  padding-top: var(--gap);
+  border-top: var(--line-thin);
+}
+.license-notice h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.license-notice h3 small {
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: var(--text-small);
 }
 .license-notice details {
   overflow: hidden;
@@ -1573,14 +2107,12 @@ summary::before {
 
 /* --- Tables --------------------------------------------------------------- */
 
-/* Wide tables scroll inside their box: the page never does. */
+/* Wide tables scroll inside their rules: the page never does. */
 .table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--border);
 }
 .data-table {
   margin: 0;
-  border: 1px solid var(--border);
   border-collapse: collapse;
   font-size: var(--text-list);
 }
@@ -1588,10 +2120,9 @@ summary::before {
   min-width: 100%;
   border: 0;
 }
-.data-table th,
-.data-table td {
-  padding: 10px var(--space-3);
-  border-bottom: 1px dashed var(--rule);
+.data-table :is(th, td) {
+  padding: var(--row-pad) var(--space-3) var(--row-pad) 0;
+  border-bottom: var(--line-thin);
   text-align: left;
   vertical-align: top;
 }
@@ -1599,13 +2130,13 @@ summary::before {
   border-bottom: 0;
 }
 .data-table thead th {
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--line-strong);
   color: var(--muted);
   font-size: var(--text-small);
   font-weight: 400;
 }
 .data-table tbody th {
-  color: var(--dim);
+  color: var(--muted);
   font-weight: 400;
 }
 .data-table td code {
@@ -1614,12 +2145,15 @@ summary::before {
 .data-table td:nth-child(-n + 2) {
   white-space: nowrap;
 }
+.data-table td small {
+  display: block;
+  color: var(--muted);
+}
 /* A table inside a step of a list, on text pages. */
 .prose .table-scroll {
   margin-bottom: var(--gap);
 }
-.prose li > .data-table,
-.prose li > .table-scroll {
+.prose li > :is(.data-table, .table-scroll) {
   margin-top: var(--space-2);
 }
 /* On text pages only the first column (a command or a route) stays on one
@@ -1634,30 +2168,160 @@ summary::before {
 :where(.prose) .data-table td:nth-child(2) code {
   white-space: nowrap;
 }
-.data-table td small {
-  display: block;
-  color: var(--muted);
+
+/* --- The editor: Markdown wraps -------------------------------------------- */
+
+/* Markdown source wraps visually; the textarea still stores its original newlines. */
+.text-editor.markdown > :is(textarea, pre.text-editor-highlight),
+.text-editor.markdown .text-editor-highlight code,
+.text-editor.markdown .text-editor-line-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-/* Method above, path below on one line; long paths end in "…" (full path on hover). */
-.data-table td.route code {
-  display: block;
-  max-width: 20rem;
+/* `--text-width` is the textarea's, less its scrollbar (see createTextEditor):
+   the colored copy and the gutter's hidden copies wrap where it does. */
+.text-editor.markdown .text-editor-highlight code {
+  width: var(--text-width);
+}
+.text-editor.markdown > pre.text-editor-lines {
+  overflow: visible clip;
+}
+.text-editor.markdown .text-editor-line {
+  display: grid;
+  grid-template-columns: 100% var(--text-width);
+  /* The copy starts where the textarea's text does, past its left padding. */
+  column-gap: calc(2 * var(--space-2) + var(--line));
+}
+/* --- Home page ---------------------------------------------------------------- */
+
+/* The title, and the mark on its plate beside it. */
+.home-hero {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5) var(--space-6);
+  margin-bottom: var(--gap-section);
+}
+.home-hero > div {
+  flex: 1 1 20rem;
+}
+.home-hero .intro {
+  margin: var(--space-4) 0 0;
+}
+/* The plate, in the theme's chip color with the mark in its ink and accent,
+   a line of Japanese down its edge. */
+.plate {
+  --logo-ground: var(--chip);
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 168px;
+  height: 196px;
+  margin: 0;
+  background: var(--logo-ground);
+  color: var(--fg);
+}
+.plate-text {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-2);
+  color: var(--muted);
+  font: 600 11px var(--font-secondary);
+  letter-spacing: 0.2em;
+  writing-mode: vertical-rl;
+}
+
+/* Recent namespaces: the name, how long ago, and forget. On the share page
+   the list is a file list's, its name a button that picks it. */
+.recent-list {
+  font-size: var(--text-list);
+}
+:where(#recent-section) .recent-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--hit);
+}
+:where(#recent-section) .recent-list a {
+  overflow: hidden;
+  color: var(--fg);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-age {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.recent-list button.recent-open {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* The share page (src/web/server/share.tsx): what was shared, and where it goes. */
+.shared-text {
+  max-height: 14rem;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* --- The access log: one entry in two lines, who and what ------------------ */
+
+.log-entry {
+  padding: var(--row-pad) 0;
+}
+.log-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+.log-ip,
+.log-path {
+  padding: 0;
+  background: none;
+}
+.log-ip,
+.log-hits {
+  color: var(--fg);
+}
+.log-where,
+.log-seen,
+.log-agent {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.log-seen {
+  margin-left: auto;
+}
+.log-last {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  font-size: var(--text-small);
+}
+.log-method {
+  flex: none;
+  color: var(--accent);
+}
+.log-path {
+  flex: none;
+  max-width: 50%;
+  color: var(--dim);
+}
+.log-path,
+.log-agent {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  overflow-wrap: normal;
-}
-.data-table td.agent {
-  min-width: 20rem;
-  color: var(--dim);
-}
-.data-table td.agent span {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
 }
 
 /* --- Admin dashboard and logins ------------------------------------------- */
@@ -1681,9 +2345,6 @@ summary::before {
 }
 .toolbar.namespace-input input[type="search"] {
   min-width: 0;
-}
-#dashboard > section + section {
-  margin-top: var(--gap-section);
 }
 .stats-table {
   width: 100%;
@@ -1709,9 +2370,9 @@ summary::before {
 
 /* A section's blocks, one under the other with the same rhythm everywhere:
    a small gap between text and rows of buttons, a larger one before a form,
-   a table or a box. The heading keeps its own spacing. Last in this file, so
-   it wins over the blocks' own margins. */
-.stack > :not(h1, h2) {
+   a table or a list. The heading keeps its own spacing. Last but
+   for the screen sizes, so it wins over the blocks' own margins. */
+.stack > :not(h1, h2, hgroup) {
   margin-bottom: 0;
 }
 .stack > * + * {
@@ -1720,379 +2381,95 @@ summary::before {
 .stack > * + :is(form, fieldset, .table-scroll, .data-table, .copy-link, .items) {
   margin-top: var(--gap);
 }
-.stack > :is(h1, h2, .section-heading) + * {
+.stack > :is(h1, h2, hgroup, .section-heading) + * {
   margin-top: 0;
 }
-/* A QR code and the link it encodes belong together. */
-.stack > .qr-code + .copy-link {
-  margin-top: var(--space-2);
-}
 
-/* --- Settings ------------------------------------------------------------- */
+/* --- Smaller screens ---------------------------------------------------------- */
 
-.expiry-setting {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.expiry-setting label {
-  margin: 0;
-  white-space: nowrap;
-}
-#expires-in {
-  width: fit-content;
-  max-width: 100%;
-}
-.setting-check:has(input:disabled) {
-  color: var(--muted);
-  cursor: not-allowed;
-}
-#stats-section {
-  margin-top: var(--gap-section);
-}
-
-/* Markdown source wraps visually; the textarea still stores its original newlines. */
-.text-editor.markdown > :is(textarea, pre.text-editor-highlight),
-.text-editor.markdown .text-editor-highlight code,
-.text-editor.markdown .text-editor-line-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-/* `--text-width` is the textarea's, less its scrollbar (see createTextEditor):
-   the colored copy and the gutter's hidden copies wrap where it does. */
-.text-editor.markdown .text-editor-highlight code {
-  width: var(--text-width);
-}
-.text-editor.markdown > pre.text-editor-lines {
-  overflow: visible clip;
-}
-.text-editor.markdown .text-editor-line {
-  display: grid;
-  grid-template-columns: 100% var(--text-width);
-  /* The copy starts where the textarea's text does, past its left padding. */
-  column-gap: calc(2 * var(--space-2) + 1px);
-}
-
-/* --- Tabs, the composer and bundles ------------------------------------------ */
-
-/* Tabs: muted words over a line; the chosen one in the text's color, its
-   line in the accent (docs/development.md, "Design"). */
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  margin-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border);
-}
-.tabs [role="tab"],
-.tabs [role="tab"]:hover,
-.tab-add,
-.tab-add:hover {
-  min-height: var(--hit);
-  margin-bottom: -1px;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--muted);
-  font-size: var(--text-list);
-}
-.tabs [role="tab"]:hover,
-.tab-add:hover {
-  color: var(--fg);
-}
-.tabs [role="tab"][aria-selected="true"] {
-  border-bottom-color: var(--accent);
-  color: var(--fg);
-}
-.text-tabs {
-  display: contents;
-}
-.tab-add {
-  color: var(--accent);
-}
-/* The files tab ends the row, apart from the texts. */
-#files-tab {
-  margin-left: auto;
-}
-/* A text tab with its close button, and its name being edited in place. */
-.text-tab {
-  display: inline-flex;
-  align-items: stretch;
-}
-.tab-close,
-.tab-close:hover {
-  min-height: var(--hit);
-  margin-bottom: -1px;
-  padding: 0 var(--space-2) 0 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--muted);
-}
-.tab-close:hover {
-  color: var(--err);
-}
-.text-tab:has([aria-selected="true"]) .tab-close {
-  border-bottom-color: var(--accent);
-}
-.tabs input.tab-rename,
-.tabs input.tab-rename:focus {
-  width: auto;
-  min-height: 0;
-  align-self: center;
-  margin: 0 var(--space-2);
-  padding: 4px var(--space-2);
-  border-color: var(--accent);
-  font-size: var(--text-list);
-}
-#send-form .form-footer {
-  margin-top: var(--space-4);
-}
-#send-summary:empty {
-  display: none;
-}
-
-/* Markdown, rendered: the page's own type, a document's rhythm. */
-.markdown-body {
-  max-width: var(--prose-width);
-  overflow-wrap: anywhere;
-}
-.markdown-body > :first-child {
-  margin-top: 0;
-}
-.markdown-body :is(h1, h2, h3, h4, h5, h6) {
-  margin: var(--space-5) 0 var(--space-2);
-  letter-spacing: 0;
-  line-height: 1.3;
-}
-.markdown-body h1 {
-  font-size: 26px;
-}
-.markdown-body h2 {
-  font-size: 20px;
-}
-.markdown-body :is(h3, h4, h5, h6) {
-  font-size: var(--text-h3);
-}
-.markdown-body h3::before {
-  content: "### " / "";
-  color: var(--accent);
-}
-.markdown-body :is(p, ul, ol, blockquote, pre, .table-scroll) {
-  margin: 0 0 var(--space-3);
-}
-.markdown-body :is(ul, ol) {
-  padding-left: 3ch;
-}
-.markdown-body li::marker {
-  color: var(--muted);
-}
-.markdown-body li.task {
-  list-style: none;
-}
-.markdown-body li.task input {
-  margin: 0 1ch 0 -3ch;
-}
-.markdown-body blockquote {
-  padding-left: var(--space-3);
-  border-left: 2px solid var(--border);
-  color: var(--dim);
-}
-.markdown-body hr {
-  margin: var(--space-5) 0;
-  border: 0;
-  border-top: 1px dashed var(--border);
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a document's images, unrelated to the media preview's. */
-.markdown-body img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  margin: var(--space-2) 0;
-  border: 1px solid var(--border);
-}
-.markdown-body pre {
-  overflow: auto;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  background: var(--panel);
-  font-size: var(--text-list);
-  white-space: pre;
-}
-/* biome-ignore lint/style/noDescendingSpecificity: a document's code, unrelated to the editor's. */
-.markdown-body pre code {
-  padding: 0;
-  background: none;
-}
-.markdown-body del {
-  color: var(--muted);
-}
-.markdown-missing {
-  color: var(--muted);
-}
-.markdown-body [data-align="center"] {
-  text-align: center;
-}
-.markdown-body [data-align="right"] {
-  text-align: right;
-}
-.markdown-preview {
-  min-height: 18rem;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  background: var(--panel);
-}
-
-/* A bundle in a list or on its own page: its tabs, then the tab's text. */
-.bundle .tabs {
-  margin-top: var(--space-1);
-}
-.bundle-tools {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0;
-}
-.bundle-files a.file-name {
-  color: var(--accent);
-}
-
-/* A picked file's [remove], and the list's [clear]: red on hover. */
-.file-list .row-action:hover {
-  color: var(--err);
-}
-
-#settings-state {
-  color: var(--fg);
-}
-#settings-state:not(:empty)::before {
-  content: "\00a0·\00a0";
-  color: var(--muted);
-}
-/* A popover, centered like the other dialogs; only open may it set display. */
-.settings-popup {
-  width: min(24rem, calc(100% - 2 * var(--page-gutter)));
-}
-.settings-popup:popover-open {
-  display: grid;
-  gap: var(--space-3);
-}
-.settings-popup .dialog-actions {
-  margin: 0;
-}
-.settings-popup label.checkbox-label {
-  margin: 0;
-}
-
-/* A choice among a few options (components/choices.tsx): "open: one
-   [several] [all]". The chosen one reads as plain text, as the current
-   page does in a navigation; the others are bracketed actions. */
-fieldset.choices {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-1);
-}
-.choices-label {
-  margin-right: var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-small);
-}
-.choices .row-action[aria-pressed="true"] {
-  color: var(--fg);
-  cursor: default;
-}
-.choices .row-action[aria-pressed="true"]::before,
-.choices .row-action[aria-pressed="true"]::after {
-  content: none;
-}
-.media-feed-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-5);
-}
-
-/* On a phone, a row's five actions fit on one line with less room between. */
-@media (max-width: 640px) {
-  .item-actions .row-action {
-    padding: 0 1px;
+/* Below the column's width, the editor's height is the finger's: a handle
+   to drag it, room left under the text for that handle. */
+@media (max-width: 799px) {
+  /* A row's facts and actions go under its name, which keeps the width. */
+  .item-row {
+    grid-template-columns: 2ch minmax(0, 1fr) auto;
+  }
+  .item-toggle,
+  .rename-input,
+  .item-facts,
+  .item-actions {
+    grid-column: 2 / -1;
+  }
+  .item-actions {
+    justify-content: flex-start;
+    margin: calc(-1 * var(--space-2)) 0 0 calc(-1 * var(--space-1));
+  }
+  .text-editor {
+    height: 16rem;
+    min-height: 12rem;
+    resize: none;
+  }
+  .text-editor > :is(textarea, pre.text-editor-highlight, pre.text-editor-lines) {
+    padding-bottom: var(--hit);
+  }
+  .text-resize-handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    display: inline-flex;
+    width: var(--hit);
+    height: var(--hit);
+    color: var(--muted);
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+  }
+  .text-resize-handle:active {
+    color: var(--fg);
   }
 }
 
-/* A picked file's folder in a bundle, shown so a text knows how to refer to it. */
-.file-folder {
-  color: var(--muted);
-}
-
-/* A picked file's name copies its path: it reads as the name, not a button. */
-.file-list button.file-name,
-.file-list button.file-name:hover {
-  display: block;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font-size: inherit;
-  text-align: left;
-  cursor: copy;
-}
-.file-list button.file-name:hover {
-  color: var(--accent);
-}
-
-/* A namespace's mode and links, " · " between the parts there are. */
-.namespace-intro #mode-label:not(:empty) + #page-links:not(:empty)::before {
-  content: " · " / "";
-  /* Its spaces too: at the start of a flex item, they would collapse. */
-  white-space: pre;
-}
-
-/* The share page (src/web/server/share.tsx): what was shared, and where it goes. */
-.shared-text {
-  max-height: 14rem;
-  margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  background: var(--panel);
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.recent-list button.recent-open {
-  flex: 1;
-  justify-content: flex-start;
-  min-height: var(--hit);
-  padding: 0;
-  border: 0;
-  font-size: inherit;
-  text-align: left;
-}
-.recent-list button.recent-open:hover {
-  color: var(--accent);
-}
-
-/* Beside the namespace's links: its notifications on this device (lib/push.js). */
-/* The whole width, so the toggle sits at the right, apart from the links. */
-.namespace-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  max-width: none;
-}
-.namespace-intro #notify-toggle {
-  margin-left: auto;
-}
-
-.logo-top {
-  fill: color-mix(in srgb, currentColor 14%, var(--bg));
-}
-.logo-front {
-  fill: var(--bg);
-}
-.logo-side {
-  fill: color-mix(in srgb, currentColor 7%, var(--bg));
+/* Phones. */
+@media (max-width: 640px) {
+  /* The row's actions take its whole width, under the position too, so
+     the five fit on one line at 360px; less room between them. */
+  .item-actions {
+    grid-column: 1 / -1;
+    margin-left: calc(-1 * var(--space-1));
+  }
+  .item-actions .tertiary {
+    padding: 0 3px;
+  }
+  .item-body {
+    padding-left: 0;
+  }
+  /* The link first, at the full width; the code under it, for the other
+     device to scan (this one is usually the phone). */
+  .device-section {
+    --qr: 120px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .qr-code {
+    order: 1;
+    padding: var(--space-1);
+  }
+  /* The text's bar wraps: the syntax and [preview] first, the size under
+     them at the right; the caret's place is for a keyboard. */
+  .composer .editor-toolbar {
+    flex-wrap: wrap;
+    column-gap: var(--space-3);
+  }
+  .composer .text-editor-position {
+    display: none;
+  }
+  .plate {
+    display: none;
+  }
+  /* The encryption notes: what, then what it does, one under the other. */
+  .e2ee-notes .ruled-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }

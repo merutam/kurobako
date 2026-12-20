@@ -17,12 +17,20 @@ const previewToggle = element("#theme-preview");
 const state = element("#theme-state");
 const presets = JSON.parse(element("#theme-presets").textContent);
 
+// Try: into the editor, previewed here, not saved. Copy: as it is, to keep elsewhere.
 element("#theme-preset-list").addEventListener("click", async (event) => {
-  const button = event.target.closest("button[data-preset]");
-  if (!button) return;
+  const tried = event.target.closest("button[data-preset]");
+  const copied = event.target.closest("button[data-copy-preset]");
+  if (tried) {
+    previewToggle.checked = true;
+    show(presets[tried.dataset.preset]);
+    status.success(`${tried.dataset.preset} in the editor, previewed here. Save to keep it.`);
+    return;
+  }
+  if (!copied) return;
   try {
-    await copyText(presets[button.dataset.preset]);
-    status.success(`${button.dataset.preset} copied.`);
+    await copyText(presets[copied.dataset.copyPreset]);
+    status.success(`${copied.dataset.copyPreset} copied.`);
   } catch (error) {
     status.error(error.message);
   }

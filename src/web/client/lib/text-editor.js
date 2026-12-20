@@ -35,14 +35,15 @@ const languageOptions = (selected) => {
   for (const language of hljs?.listLanguages() ?? []) {
     const details = hljs.getLanguage(language);
     const extension = PREFERRED_EXTENSIONS[language] ?? language;
-    options.push(h("option", { value: extension }, `${details?.name ?? language} · .${extension}`));
+    options.push(h("option", { value: extension }, `${details?.name ?? language} (.${extension})`));
   }
   if (selected && !options.some((option) => option.value === selected)) {
-    const details = hljs?.getLanguage(selected);
+    // Before the highlighter loads, the server's own name for the default.
+    const name = hljs?.getLanguage(selected)?.name ?? (selected === "md" ? "Markdown" : null);
     options.splice(
       1,
       0,
-      h("option", { value: selected }, `${details?.name ?? selected} · .${selected}`),
+      h("option", { value: selected }, name ? `${name} (.${selected})` : `.${selected}`),
     );
   }
   return options;
@@ -127,9 +128,13 @@ export const createTextEditor = (textarea, { title = () => "" } = {}) => {
   let lineStarts = [0];
   let wrapping = false;
   let gutterWrapped = false;
+  let large = false;
+  let mirroredText = null;
+  let visibleStart = 0;
+  let visibleEnd = 0;
   let colorTimer = null;
   let frame = null;
-  /** Large texts color only when typing pauses. */
+  /** Expensive coloring waits until typing pauses. */
   let slow = false;
   // The contents, not their <pre>: its scrollTop would clamp before the textarea's.
   const syncScroll = () => {
@@ -138,6 +143,7 @@ export const createTextEditor = (textarea, { title = () => "" } = {}) => {
     gutterText.style.transform = `translateY(${-y}px)`;
     const code = highlight.firstElementChild;
     if (code) code.style.transform = `translate(${-x}px, ${-y}px)`;
+    if (large) renderVisibleGutter();
   };
   const updateWrapping = () => {
     wrapping = /\.(?:md|markdown)$/i.test(title());
@@ -170,8 +176,65 @@ export const createTextEditor = (textarea, { title = () => "" } = {}) => {
     editor.style.setProperty("--text-width", `${width}px`);
   };
 
+  // Large documents use the textarea's own letters. Only visible line numbers
+  // need nodes; one plain text node measures Markdown's actual wrapped heights.
+  const measureLines = (lineHeight) => {
+    if (!wrapping) return (row) => row * lineHeight;
+    const text = highlight.firstElementChild.firstChild;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 1);
+    // Text rectangles start at the glyphs, below the top of the line box.
+    const origin = range.getBoundingClientRect().top;
+    return (row) => {
+      const start = lineStarts[row];
+      range.setStart(text, start);
+      range.setEnd(text, Math.min(start + 1, text.length));
+      return range.getBoundingClientRect().top - origin;
+    };
+  };
+  const renderVisibleGutter = () => {
+    const code = highlight.firstElementChild;
+    if (wrapping && (!code || mirroredText !== textarea.value)) return;
+    const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight);
+    const lineTop = measureLines(lineHeight);
+    const y = textarea.scrollTop;
+    let low = 0;
+    let high = lineStarts.length;
+    while (low + 1 < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (lineTop(middle) <= y) low = middle;
+      else high = middle;
+    }
+    const top = lineTop(low);
+    visibleStart = low;
+    const rows = [];
+    for (let row = low, at = top; row < lineStarts.length; row += 1) {
+      if (at > y + textarea.clientHeight) break;
+      const next = row + 1 < lineStarts.length ? lineTop(row + 1) : at + lineHeight;
+      const number = h("span", { class: "text-editor-line" }, String(row + 1));
+      number.style.height = `${next - at}px`;
+      rows.push(number);
+      visibleEnd = row;
+      at = next;
+    }
+    gutterText.style.paddingTop = `${top}px`;
+    gutterText.replaceChildren(...rows);
+  };
+
   const paint = (colored) => {
     const text = textarea.value;
+    if (large) {
+      if (wrapping && mirroredText !== text) {
+        highlight.replaceChildren(h("code", {}, text + (text.endsWith("\n") ? " " : "")));
+      } else if (!wrapping) {
+        highlight.replaceChildren();
+      }
+      mirroredText = wrapping ? text : null;
+      syncScroll();
+      return;
+    }
+    mirroredText = null;
     const source = title();
     const small = text.length <= MAX_HIGHLIGHT_CHARACTERS;
     let code;
@@ -190,28 +253,34 @@ export const createTextEditor = (textarea, { title = () => "" } = {}) => {
   };
 
   const refresh = ({ immediate = false } = {}) => {
+    const text = textarea.value;
+    const wasLarge = large;
     updateWrapping();
     const starts = [0];
-    for (
-      let at = textarea.value.indexOf("\n");
-      at !== -1;
-      at = textarea.value.indexOf("\n", at + 1)
-    ) {
+    for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) {
       starts.push(at + 1);
     }
     lineStarts = starts;
+    large = text.length > MAX_HIGHLIGHT_CHARACTERS;
+    editor.classList.toggle("large-text", large);
     const count = starts.length;
     if (count !== lineCount) {
       lineCount = count;
       editor.style.setProperty("--line-number-width", `${Math.max(3, String(count).length)}ch`);
     }
     if (wrapping) measureTextWidth();
-    if (wrapping || gutterWrapped || gutterText.childElementCount !== count) {
+    if (
+      !large &&
+      (wasLarge || wrapping || gutterWrapped || gutterText.childElementCount !== count)
+    ) {
+      gutterText.style.paddingTop = "";
       renderGutter();
       syncScroll();
     }
     clearTimeout(colorTimer);
     if (immediate) {
+      cancelAnimationFrame(frame);
+      frame = null;
       paint(true);
       updatePosition();
       return;
@@ -248,6 +317,7 @@ export const createTextEditor = (textarea, { title = () => "" } = {}) => {
       emptySelection.replaceChildren();
       return;
     }
+    if (large && wrapping && mirroredText !== textarea.value) return;
     const style = getComputedStyle(textarea);
     const lineHeight = Number.parseFloat(style.lineHeight);
     const topOffset = Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.paddingTop);
@@ -257,11 +327,17 @@ export const createTextEditor = (textarea, { title = () => "" } = {}) => {
       textarea.scrollLeft;
     const rows = gutterText.children;
     const markers = [];
-    for (let row = lineAt(start); row <= Math.min(lineAt(end), lineStarts.length - 2); row += 1) {
+    const lineTop = large ? measureLines(lineHeight) : null;
+    const first = Math.max(lineAt(start), large ? visibleStart : 0);
+    const last = Math.min(lineAt(end), lineStarts.length - 2, large ? visibleEnd : Infinity);
+    for (let row = first; row <= last; row += 1) {
       const newline = lineStarts[row];
       if (lineStarts[row + 1] !== newline + 1 || newline < start || newline >= end) continue;
       // Rows stand in the gutter as tall as their wrapped lines.
-      const top = topOffset + rows[row].offsetTop - rows[0].offsetTop - textarea.scrollTop;
+      const top =
+        topOffset +
+        (large ? lineTop(row) : rows[row].offsetTop - rows[0].offsetTop) -
+        textarea.scrollTop;
       if (top + lineHeight < 0 || top > textarea.clientHeight) continue;
       const marker = h("span", { class: "text-editor-selected-empty-line" });
       marker.style.top = `${top}px`;
@@ -296,6 +372,7 @@ export const createTextEditor = (textarea, { title = () => "" } = {}) => {
   // A new width rewraps every line, and the scrollbar coming or going changes it.
   new ResizeObserver(() => {
     if (wrapping) refresh();
+    else if (large) syncScroll();
   }).observe(textarea);
   textarea.addEventListener("scroll", () => {
     syncScroll();

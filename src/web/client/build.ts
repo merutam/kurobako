@@ -120,13 +120,24 @@ export const bundle = async (): Promise<Bundle> => {
   const styles = await Bun.build({
     entrypoints: [join(CLIENT_DIR, "styles", "site.css")],
     minify: true,
-    // Keep public image URLs stable rather than bundling or renaming them.
-    external: ["*.png"],
+    // Keep public image URLs stable rather than bundling or renaming them. Fonts
+    // are named by contents below: inlined, the CSP (font-src 'self') refuses them.
+    external: ["*.png", "*.woff2"],
   });
   if (!styles.success) throw new AggregateError(styles.logs, "The styles did not build.");
   const built = styles.outputs.find((output) => output.path.endsWith(".css"));
   if (!built) throw new Error("The styles built into no stylesheet.");
-  const css = await built.text();
+  let css = await built.text();
+  const fontsDir = join(CLIENT_DIR, "styles", "fonts");
+  for (const name of readdirSync(fontsDir).filter((name) => name.endsWith(".woff2"))) {
+    const body = await Bun.file(join(fontsDir, name)).bytes();
+    const file = `${name.replace(/\.woff2$/, "")}-${contentHash(body)}.woff2`;
+    const reference = `fonts/${name}`;
+    if (!css.includes(reference)) throw new Error(`The styles do not use ${reference}.`);
+    // Beside the stylesheet in /k/assets: relative, so a base path changes nothing.
+    css = css.replaceAll(`./${reference}`, file).replaceAll(reference, file);
+    files.set(file, { body, type: "font/woff2" });
+  }
   const cssFile = `styles-${contentHash(css)}.css`;
   files.set(cssFile, { body: new TextEncoder().encode(css), type: "text/css;charset=utf-8" });
   manifest.files[STYLES] = { file: cssFile, kind: "style", preload: [] };

@@ -30,13 +30,19 @@ export const sealedFileLimit = (maxFileBytes) =>
 
 export const fileLimitText = (count, bytes) =>
   count > 1
-    ? `Any files, up to ${count} at once · max ${formatBytes(bytes)} each`
-    : `Any file · max ${formatBytes(bytes)}`;
+    ? `Any files, up to ${count} at once, max ${formatBytes(bytes)} each`
+    : `Any file, max ${formatBytes(bytes)}`;
 
 export const textSizeText = (bytes, maxBytes, paused = false) =>
-  `${formatBytes(bytes)} / ${formatBytes(maxBytes)}${paused ? " · no colors" : ""}`;
+  `${formatBytes(bytes)} / ${formatBytes(maxBytes)}${paused ? " (no colors)" : ""}`;
 
 export const backupHint = (encrypted) =>
   encrypted
-    ? "Every item as a zip or a tar, still encrypted. Items that delete when opened are left out."
-    : "Every item as a zip or a tar. Items that delete when opened are left out.";
+    ? "Save every item as it is now, still encrypted. Items that delete when opened are left out."
+    : "Save every item as it is now. Items that delete when opened are left out.";
+
+/** What a namespace is, under its title. */
+export const modeLabels = {
+  plain: "plain namespace, anyone with the name can read",
+  encrypted: "encrypted",
+};

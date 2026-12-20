@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { Layout, type SiteView } from "./components/layout";
+import { Heading, Layout, type SiteView } from "./components/layout";
 
 /** A plain form, no script, so it works everywhere. */
 export const LoginPage = ({
@@ -14,7 +14,9 @@ export const LoginPage = ({
   error?: string;
 }) => (
   <Layout site={site} title="Log in · Kurobako" scripts={[]} noIndex>
-    <h1>Private</h1>
+    <Heading level={1} jp="非公開">
+      Private
+    </Heading>
     <p class="intro">This Kurobako is private. Log in with its key.</p>
     <p id="status" class={error ? "status error" : "status"} role="status" aria-live="polite">
       {error}

@@ -12,6 +12,7 @@ import {
 } from "../../../../sdk/k.mjs";
 import { request, SITE } from "../../lib/common.js";
 import { describeOpened, describePlain, limitedItem, sealedStream } from "../../lib/items.js";
+import { modeLabels } from "../../shared/limits.js";
 
 const burnHeaders = (burn) => (burn ? { Burn: "1" } : {});
 /**
@@ -37,7 +38,8 @@ const versionOf = (item) => item.updatedAt ?? item.createdAt;
  * @typedef {object} Mode
  * @property {string} basePath  The namespace's address, for its routes.
  * @property {string} title     Shown as the page's heading.
- * @property {string} label     "" for plain, "Encrypted" otherwise.
+ * @property {boolean} encrypted
+ * @property {string} label     What the namespace is, under its title.
  * @property {string} shareUrl  The link that opens this page elsewhere.
  * @property {string} pushKey   Which namespace a notification follows.
  * @property {(item: object) => Promise<object>} describe  Title, kind and size, decrypted if needed.
@@ -69,7 +71,8 @@ export const plainMode = (namespace, writeHeaders) => {
     basePath,
     pushKey: `plain:${namespace}`,
     title: `/${namespace}`,
-    label: "",
+    encrypted: false,
+    label: modeLabels.plain,
     fileLimit: (maxFileBytes) => maxFileBytes,
     shareUrl: `${window.location.origin}${basePath}`,
     createView: async () => {
@@ -213,7 +216,8 @@ export const sealedMode = async ({ secretName, readToken }, writeHeaders) => {
     basePath,
     pushKey: `sealed:${space.id}`,
     title: readToken ? "Encrypted namespace" : `/e#${secretName}`,
-    label: "Encrypted",
+    encrypted: true,
+    label: modeLabels.encrypted,
     // The limit counts the sealed body: a tag for every 64 KiB.
     fileLimit: (maxFileBytes) => contentSize(maxFileBytes),
     shareUrl: readToken

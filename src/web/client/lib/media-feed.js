@@ -5,6 +5,7 @@
 // Live changes keep untouched cards, so what plays goes on playing.
 import { h } from "../shared/dom.js";
 import { choiceGroup, element, storage } from "./common.js";
+import { viewImage } from "./image-viewer.js";
 import { audioPlayer, itemSummary, videoPlayer } from "./items.js";
 
 const VIEW_KEY = "kurobako-media-view-v2";
@@ -99,6 +100,10 @@ export const createMediaFeed = (sourceOf) => {
               alt: card.entry.info.title,
               loading: "lazy",
               decoding: "async",
+              // Opens on the whole screen, by click or by key.
+              class: "media-feed-picture",
+              tabindex: 0,
+              title: "Full screen",
             });
       if (medium.localName === "video") medium.controls = view !== "details";
       card.source = source;
@@ -209,6 +214,19 @@ export const createMediaFeed = (sourceOf) => {
     if (selected) first?.figure.scrollIntoView();
     if (first) void load(first);
   };
+
+  // A picture opens on the whole screen (not an audio file's cover).
+  const pictureOf = (event) => event.target.closest?.(".media-feed-picture");
+  list.addEventListener("click", (event) => {
+    const picture = pictureOf(event);
+    if (picture) viewImage(picture);
+  });
+  list.addEventListener("keydown", (event) => {
+    const picture = pictureOf(event);
+    if (!picture || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    viewImage(picture);
+  });
 
   // One medium plays at a time.
   list.addEventListener(

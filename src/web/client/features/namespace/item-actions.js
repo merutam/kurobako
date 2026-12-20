@@ -39,7 +39,11 @@ export const createItemActions = ({
   const blobOf = (entry) => (entry.opened ? entry.opened.blob : mode().loadBlob(entry.item));
 
   const copy = (entry) =>
-    copyWithStatus(status, entry.info.kind === "text" ? textOf(entry) : blobOf(entry));
+    copyWithStatus(
+      status,
+      entry.info.kind === "text" ? textOf(entry) : blobOf(entry),
+      entry.info.kind,
+    );
 
   /** Burn-after-reading items must be read whole, once. */
   const partsAddress = async (entry) =>

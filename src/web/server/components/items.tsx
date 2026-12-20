@@ -13,6 +13,7 @@ import {
 } from "../../client/shared/item-row.js";
 import { Choices } from "./choices";
 import { h } from "./html";
+import { Heading } from "./layout";
 
 export type ListedItem = {
   kind: "text" | "image" | "file" | "sealed";
@@ -126,7 +127,7 @@ export const ItemsSection = ({
 }) => (
   <section id="items-section" class="page-section stack" aria-labelledby="queue-title">
     <div class="section-heading">
-      <h2 id="queue-title">
+      <Heading id="queue-title">
         {single ? "Item" : "Items"}{" "}
         <small id="item-count" hidden={single}>
           {count}
@@ -137,10 +138,10 @@ export const ItemsSection = ({
             <small id="viewers" title="Pages open on this namespace right now, this one included" />
           </>
         ) : null}
-      </h2>
+      </Heading>
       <span class="actions" hidden={single}>
         <a
-          class="row-action"
+          class="tertiary"
           id="open-media"
           href={mediaId ? `?media=${mediaId}` : "?media"}
           hidden={!mediaId}

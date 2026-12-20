@@ -334,7 +334,7 @@ describe("under a base path", () => {
     expect(await (await at(`${sharePath}/ls`)).json()).toMatchObject([
       { kind: "text", text: "under k" },
     ]);
-    expect(await (await at(sharePath)).text()).toContain(`href="${sharePath}/ls">As JSON</a>`);
+    expect(await (await at(sharePath)).text()).toContain(`href="${sharePath}/ls">as json</a>`);
     const view = (await (
       await at("/k/notes/views", {
         method: "POST",
@@ -349,7 +349,7 @@ describe("under a base path", () => {
     expect(await (await at(`${view.url}/ls`)).json()).toMatchObject([
       { kind: "text", text: "under k" },
     ]);
-    expect(await (await at(view.url)).text()).toContain(`href="${view.url}/ls">As JSON</a>`);
+    expect(await (await at(view.url)).text()).toContain(`href="${view.url}/ls">as json</a>`);
 
     const socket = new WebSocket(`${origin.replace("http", "ws")}/k/notes/live`);
     const first = await nextMessage(socket, "ready");

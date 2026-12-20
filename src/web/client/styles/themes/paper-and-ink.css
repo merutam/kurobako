@@ -9,19 +9,23 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f3efe4, #22251f);
-  --fg: light-dark(#262820, #e9e5d9);
-  --dim: light-dark(#55564b, #c4c0b2);
-  --muted: light-dark(#77786a, #999689);
-  --border: light-dark(#b5b3a3, #505247);
-  --rule: light-dark(#d1cdbc, #3a3d34);
-  --panel: light-dark(#e9e4d6, #2b2e27);
-  --chip: light-dark(#ded8c8, #373b32);
-  --accent: light-dark(#315c64, #9dc7c8);
-  --accent-hover: light-dark(#467984, #b7dddd);
-  --on-accent: light-dark(#ffffff, #172626);
-  --ok: light-dark(#3c713f, #a7d49a);
-  --err: light-dark(#a54836, #e79b89);
+  /* Pure black and white: paper and ink, greys only where a line or a quiet
+     word needs one. The accent is the ink itself; states say their names
+     (ok:, err:, delete), so red and green are not needed to read them. */
+  --bg: light-dark(#ffffff, #000000);
+  --fg: light-dark(#000000, #ffffff);
+  --dim: light-dark(#262626, #d9d9d9);
+  --muted: light-dark(#595959, #a6a6a6);
+  --border: light-dark(#8c8c8c, #737373);
+  --rule: light-dark(#d9d9d9, #333333);
+  --rule-strong: light-dark(#000000, #ffffff);
+  --panel: light-dark(#ffffff, #000000);
+  --chip: light-dark(#ededed, #1a1a1a);
+  --accent: light-dark(#000000, #ffffff);
+  --accent-hover: light-dark(#404040, #bfbfbf);
+  --on-accent: light-dark(#ffffff, #000000);
+  --ok: light-dark(#000000, #ffffff);
+  --err: light-dark(#000000, #ffffff);
 
   /* Spacing */
   --space-1: 4px;
@@ -38,17 +42,21 @@
   --font:
     "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Courier New",
     monospace;
-  --text-body: 15px;
-  --text-list: 14px;
-  --text-small: 13px;
-  --text-h2: 22px;
-  --text-h3: 16px;
-  --text-h1: clamp(32px, 6vw, 48px);
+  --font-display: Newsreader, Georgia, "Times New Roman", serif;
+  --font-secondary:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif",
+    serif;
+  --text-body: 16px;
+  --text-list: 15px;
+  --text-small: 14px;
+  --text-h2: 30px;
+  --text-h3: 22px;
+  --text-h1: clamp(40px, 7vw, 60px);
 
   /* Shapes and sizes */
   --radius: 0px;
   --hit: 44px;
-  --col: 1120px;
+  --col: 800px;
   --page-gutter: 20px;
   --prose-width: 72ch;
 }

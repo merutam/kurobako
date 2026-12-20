@@ -3,7 +3,6 @@
 
 import type { Child } from "hono/jsx";
 import { ASSETS_PATH, type Manifest, STYLES } from "../../../assets";
-import { Icon, KurobakoMark } from "./icons";
 
 export type SiteView = {
   basePath: string;
@@ -102,27 +101,6 @@ export const Layout = ({
       </head>
       <body>
         <main class={mainClass} data-loading={decrypting ? "" : undefined}>
-          <header class="site-header">
-            <p class="site-name">
-              <a href={`${basePath}/`}>
-                <KurobakoMark />
-                kurobako
-              </a>
-            </p>
-            {/* Hidden without a script: the browser's theme applies then. */}
-            <button
-              id="theme-toggle"
-              class="theme-toggle"
-              type="button"
-              data-theme-choice="auto"
-              hidden
-            >
-              <Icon name="contrast" size={14} />
-              <Icon name="sun" size={14} />
-              <Icon name="moon" size={14} />
-              theme: <span id="theme-name">auto</span>
-            </button>
-          </header>
           {scripts.length ? (
             <noscript>
               <p class="noscript">
@@ -140,19 +118,50 @@ export const Layout = ({
           {children}
         </main>
         <footer class="site-footer">
-          <p>
-            Kurobako {site.appVersion} · <a href={`${basePath}/k/protocol`}>Protocol</a> ·{" "}
-            <a href={`${basePath}/k/licenses`}>Licenses</a> ·{" "}
-            <a href={`${basePath}/k/theme`}>Theme</a> ·{" "}
-            <a
-              class="external-link"
-              href="https://github.com/merutam/kurobako"
-              target="_blank"
-              rel="noopener"
+          {/* No bar above the page: the way home is here, at its end. */}
+          <div class="footer-brand">
+            <p>
+              <span aria-hidden="true">≡| |≡ </span>
+              <a href={`${basePath}/`}>kurobako</a>
+            </p>
+            <p class="footer-version">{site.appVersion}</p>
+            {/* Hidden without a script: the browser's theme applies then. */}
+            <button
+              id="theme-toggle"
+              class="theme-toggle tertiary"
+              type="button"
+              data-theme-choice="auto"
+              hidden
             >
-              Source
-            </a>
-          </p>
+              theme: <span id="theme-name">auto</span>
+            </button>
+          </div>
+          {/* Short columns of links, two each, as in a site's own index. */}
+          <nav class="footer-links" aria-label="Site">
+            <ul>
+              <li>
+                <a href={`${basePath}/k/protocol`}>protocol</a>
+              </li>
+              <li>
+                <a href={`${basePath}/k/licenses`}>licenses</a>
+              </li>
+            </ul>
+            <ul>
+              <li>
+                <a href={`${basePath}/k/theme`}>theme</a>
+              </li>
+              <li>
+                <a
+                  class="external-link"
+                  href="https://github.com/merutam/kurobako"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  source
+                </a>
+              </li>
+            </ul>
+          </nav>
         </footer>
         <button id="scroll-top" type="button" hidden>
           Top
@@ -161,3 +170,56 @@ export const Layout = ({
     </html>
   );
 };
+
+/**
+ * A title and the same in Japanese, smaller and muted: under an h1, beside an
+ * h2. Apart from the heading, so a script that renames it keeps the line; out
+ * of the accessibility tree, as it repeats the title.
+ */
+export const Heading = ({
+  level = 2,
+  id,
+  jp,
+  children,
+}: {
+  level?: 1 | 2;
+  id?: string;
+  /** Left out where the title carries its own small print (Items 5/20). */
+  jp?: string;
+  children: Child;
+}) => (
+  <hgroup class={`heading-${level}`}>
+    {level === 1 ? <h1 id={id}>{children}</h1> : <h2 id={id}>{children}</h2>}
+    {jp ? (
+      <p class="heading-jp" lang="ja" aria-hidden="true">
+        {jp}
+      </p>
+    ) : null}
+  </hgroup>
+);
+
+/**
+ * Above a title, the page it came from: "← /name". The one way back, on every
+ * page that has one. The arrow is decoration; the link's words are the place.
+ */
+export const BackLink = ({
+  href,
+  id,
+  rowId,
+  hidden,
+  children,
+}: {
+  href: string;
+  id?: string;
+  /** For a script that shows the row once it knows where back is. */
+  rowId?: string;
+  hidden?: boolean;
+  children: Child;
+}) => (
+  <p class="back-link" id={rowId} hidden={hidden}>
+    <a id={id} href={href}>
+      <span aria-hidden="true">← </span>
+      {children}
+    </a>
+  </p>
+);

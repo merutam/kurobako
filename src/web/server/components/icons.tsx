@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { iconTree } from "../../client/shared/icons.js";
-import { h } from "./html";
-
-export const Icon = ({ name, size }: { name: string; size?: number }) => iconTree(h, name, size);
-
 /**
  * The identity sheet's mark: a box open at the top, turned 45°, Koma peeking
- * over its edge and the amber cursor on the right face; drawn heavy, as the
- * sheet does at small sizes. Native Hono JSX, the faces filled from the theme.
+ * over its edge and the accent's cursor on the right face. Native Hono JSX,
+ * drawn in the text's color, its faces tinted from the ground it sits on
+ * (`--logo-ground`): the page, or the home page's plate.
  */
-export const KurobakoMark = () => (
-  <svg class="site-logo" viewBox="0 0 120 120" width="32" height="32" aria-hidden="true">
-    <g transform="translate(0 -4)" stroke="currentColor" stroke-width="7" stroke-linejoin="round">
+export const KurobakoMark = ({ size = 32, weight = 7 }: { size?: number; weight?: number }) => (
+  <svg class="site-logo" viewBox="0 0 120 120" width={size} height={size} aria-hidden="true">
+    <g
+      transform="translate(0 -4)"
+      stroke="currentColor"
+      stroke-width={weight}
+      stroke-linejoin="round"
+    >
       <path d="M60 62L26 45L60 28L94 45Z" class="logo-top" />
       <path
         transform="translate(42 12) scale(.6)"
@@ -24,7 +25,25 @@ export const KurobakoMark = () => (
       />
       <path d="M26 45L60 62V110L26 93Z" class="logo-front" />
       <path d="M60 62L94 45V93L60 110Z" class="logo-side" />
-      <path d="M69 89.5L83 82.5" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" />
+      <path
+        d="M69 89.5L83 82.5"
+        class="logo-cursor"
+        stroke-width={weight + 1.5}
+        stroke-linecap="round"
+      />
     </g>
   </svg>
+);
+
+/**
+ * The same mark drawn large on its plate, the identity's one illustration:
+ * the plate is the theme's chip color, the mark the theme's ink and accent.
+ */
+export const KurobakoPlate = () => (
+  <figure class="plate" aria-hidden="true">
+    <KurobakoMark size={118} weight={3.5} />
+    <span class="plate-text" lang="ja">
+      ここに置いておく
+    </span>
+  </figure>
 );

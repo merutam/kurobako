@@ -12,9 +12,10 @@
   --bg: light-dark(#edf1f4, #202630);
   --fg: light-dark(#202b35, #e0e5e9);
   --dim: light-dark(#485967, #adb9c5);
-  --muted: light-dark(#687987, #8796a4);
-  --border: light-dark(#aebcc7, #424e5a);
+  --muted: light-dark(#546370, #a2aeb9);
+  --border: light-dark(#798691, #727c86);
   --rule: light-dark(#d0dbe2, #343f4b);
+  --rule-strong: light-dark(#202b35, #8796a4);
   --panel: light-dark(#e3eaf0, #29313c);
   --chip: light-dark(#d7e2e9, #35414d);
   --accent: light-dark(#235c79, #8fc4d7);
@@ -38,17 +39,21 @@
   --font:
     "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Courier New",
     monospace;
-  --text-body: 15px;
-  --text-list: 14px;
-  --text-small: 13px;
-  --text-h2: 22px;
-  --text-h3: 16px;
-  --text-h1: clamp(32px, 6vw, 48px);
+  --font-display: Newsreader, Georgia, "Times New Roman", serif;
+  --font-secondary:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif",
+    serif;
+  --text-body: 16px;
+  --text-list: 15px;
+  --text-small: 14px;
+  --text-h2: 30px;
+  --text-h3: 22px;
+  --text-h1: clamp(40px, 7vw, 60px);
 
   /* Shapes and sizes */
   --radius: 6px;
   --hit: 44px;
-  --col: 1120px;
+  --col: 800px;
   --page-gutter: 20px;
   --prose-width: 72ch;
 }

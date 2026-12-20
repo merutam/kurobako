@@ -2,16 +2,21 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // Android's Share menu leads here; what was shared waits on the device (public/sw.js).
-import { Layout, type SiteView } from "./components/layout";
+import { E2eeNotes } from "./components/e2ee-notes";
+import { Heading, Layout, type SiteView } from "./components/layout";
 
 export const SharePage = ({ site }: { site: SiteView }) => (
   <Layout site={site} title="Share · Kurobako" scripts={["share"]} config noIndex>
-    <h1 id="page-title">Share</h1>
+    <Heading level={1} id="page-title" jp="共有">
+      Share
+    </Heading>
     <p class="intro">Pick a namespace: it opens with this in its composer, ready to send.</p>
     <p id="status" class="status" role="status" aria-live="polite" />
 
     <section id="shared" class="stack" aria-labelledby="shared-title" hidden>
-      <h2 id="shared-title">Shared</h2>
+      <Heading id="shared-title" jp="共有するもの">
+        Shared
+      </Heading>
       <pre id="shared-text" class="shared-text" hidden />
       <ul id="shared-files" class="file-list" aria-label="Shared files" hidden />
     </section>
@@ -23,7 +28,9 @@ export const SharePage = ({ site }: { site: SiteView }) => (
       novalidate
       hidden
     >
-      <h2 id="share-to-title">Send to</h2>
+      <Heading id="share-to-title" jp="送り先">
+        Send to
+      </Heading>
       <fieldset>
         <ul id="recent" class="file-list recent-list" aria-label="Recent namespaces" hidden />
         <label id="share-target-label" for="share-target">
@@ -53,6 +60,7 @@ export const SharePage = ({ site }: { site: SiteView }) => (
               checked
             />
             <button
+              class="tertiary"
               type="button"
               aria-haspopup="dialog"
               command="show-modal"
@@ -77,19 +85,6 @@ export const SharePage = ({ site }: { site: SiteView }) => (
         </div>
       </fieldset>
     </form>
-    <dialog id="share-e2ee-dialog" class="dialog" aria-labelledby="share-e2ee-title">
-      <h2 id="share-e2ee-title">End-to-end encryption</h2>
-      <p>
-        Your browser encrypts items before sending them. The server stores ciphertext and cannot
-        read their contents.
-      </p>
-      <p>
-        The secret name after <code>#</code> stays in the browser. Anyone with the full link can
-        read the items; without that name, they cannot be recovered.
-      </p>
-      <form method="dialog" class="dialog-actions">
-        <button type="submit">Close</button>
-      </form>
-    </dialog>
+    <E2eeNotes id="share-e2ee-dialog" titleId="share-e2ee-title" />
   </Layout>
 );

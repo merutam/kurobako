@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { FileField } from "./components/file-field";
-import { Layout, type SiteView } from "./components/layout";
+import { Heading, Layout, type SiteView } from "./components/layout";
 
 /** With a session, the first answers are embedded so the dashboard draws at once. */
 export const AdminPage = ({
@@ -21,7 +21,9 @@ export const AdminPage = ({
     data={data ? { id: "admin-data", value: data } : undefined}
     noIndex
   >
-    <h1>/k/a</h1>
+    <Heading level={1} jp="管理">
+      /k/a
+    </Heading>
     <p class="intro" id="summary">
       Admin
     </p>
@@ -73,7 +75,9 @@ export const AdminPage = ({
       </p>
 
       <section class="stack" aria-labelledby="system-title">
-        <h2 id="system-title">System</h2>
+        <Heading id="system-title" jp="システム">
+          System
+        </Heading>
         <div class="table-scroll">
           <table class="data-table stats-table">
             <tbody id="system-stats" />
@@ -82,12 +86,16 @@ export const AdminPage = ({
       </section>
 
       <section id="logs" class="stack" aria-labelledby="logs-title" hidden>
-        <h2 id="logs-title">Requests, errors and logs</h2>
+        <Heading id="logs-title" jp="記録">
+          Requests, errors and logs
+        </Heading>
         <p id="logs-link" />
       </section>
 
       <section class="stack" aria-labelledby="backup-title">
-        <h2 id="backup-title">Backup</h2>
+        <Heading id="backup-title" jp="控え">
+          Backup
+        </Heading>
         <p class="hint">
           Every namespace as a zip or a tar. Items that delete when opened are left out. A backup
           larger than a request may be split in parts: see the protocol page.
@@ -122,7 +130,9 @@ export const AdminPage = ({
       </section>
 
       <section class="stack" aria-labelledby="namespaces-title">
-        <h2 id="namespaces-title">Namespaces</h2>
+        <Heading id="namespaces-title" jp="名前空間">
+          Namespaces
+        </Heading>
         <p class="toolbar namespace-input">
           <span class="namespace-prefix" aria-hidden="true">
             $ grep

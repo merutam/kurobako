@@ -51,7 +51,7 @@ const markdownPanel = (text, path, resolve) => {
   let source = null;
   const toggle = h(
     "button",
-    { type: "button", class: "row-action", "aria-pressed": "false" },
+    { type: "button", class: "tertiary", "aria-pressed": "false" },
     "source",
   );
   const holder = h("div", {}, rendered);

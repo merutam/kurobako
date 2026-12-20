@@ -117,8 +117,10 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
       expect(alphaLog).toContain("203.0.113.42");
       expect(alphaLog).toContain("Itabirito, Minas Gerais, BR");
       expect(alphaLog).not.toContain("198.51.100.20");
-      expect(alphaLog).toContain(`href="/${alpha}">Back to namespace</a>`);
-      expect(alphaLog).toContain(`href="/${alpha}/log.json">As JSON</a>`);
+      expect(alphaLog).toContain(
+        `href="/${alpha}"><span aria-hidden="true">← </span><span id="log-title">/${alpha}</span></a>`,
+      );
+      expect(alphaLog).toContain(`href="/${alpha}/log.json">as json</a>`);
       expect(alphaLog).toMatch(/type="module" src="\/k\/assets\/log-[0-9a-z]+\.js"/);
       expect(alphaLog).not.toContain("<main data-loading>");
       expect(alphaLog).not.toContain('id="log-back-row" hidden');
