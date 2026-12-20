@@ -27,6 +27,14 @@
   unicode-range: U+0020-007E, U+00A0, U+00D7, U+2013-2014, U+2018-201D, U+2026, U+2190, U+2192;
 }
 
+/* The small sizes as used: the theme's, one pixel up on phones (below),
+   where 13-14px mono beside more of it reads as a blur. */
+:root {
+  --size-list: var(--text-list);
+  --size-small: var(--text-small);
+  --size-tiny: var(--text-tiny);
+}
+
 * {
   box-sizing: border-box;
   border-radius: var(--radius);
@@ -145,7 +153,7 @@ main[data-loading] {
   gap: var(--space-3);
   padding: 0 var(--page-gutter);
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   text-align: center;
 }
 .page-loading > * {
@@ -215,13 +223,13 @@ hgroup.heading-2 {
 }
 hgroup.heading-2 .heading-jp {
   margin: 0;
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 /* A count beside a title, in the tool's type: "Items 5/20". */
 h2 small {
   color: var(--muted);
   font-family: var(--font);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -247,7 +255,7 @@ p {
 .back-link,
 .empty {
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .hint {
   margin: var(--space-2) 0 var(--space-3);
@@ -390,7 +398,7 @@ p {
   padding: var(--space-5) 0 var(--space-6);
   border-top: var(--line-thin);
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .site-footer p,
 .site-footer ul {
@@ -464,7 +472,7 @@ p {
 
 /* A sentence and its controls in a row: the backup, a setting. */
 .ruled-rows {
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .ruled-row {
   display: flex;
@@ -494,7 +502,7 @@ p {
   background: transparent;
   color: var(--fg);
   font: inherit;
-  font-size: var(--text-list);
+  font-size: var(--size-list);
   line-height: 1.3;
   text-decoration: none;
   cursor: pointer;
@@ -538,7 +546,7 @@ button:disabled:hover {
 :is(.ruled-row, .device-section) button,
 .file-button {
   min-height: var(--control);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .file-button {
   display: inline-flex;
@@ -578,7 +586,7 @@ button:disabled:hover {
   border: 0;
   background: none;
   color: var(--fg);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   text-decoration: none;
 }
 .tertiary::before {
@@ -641,7 +649,7 @@ fieldset.choices {
 .choices-label {
   margin-right: var(--space-1);
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .choices .tertiary[aria-pressed="true"] {
   cursor: default;
@@ -663,7 +671,7 @@ label {
   margin-bottom: var(--space-2);
   padding: 0;
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 form + form {
   margin-top: var(--space-6);
@@ -676,7 +684,7 @@ label.checkbox-label {
   min-height: var(--hit);
   margin: var(--space-2) 0 0;
   color: var(--fg);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
   cursor: pointer;
 }
 /* In a toolbar, the toolbar sets its place: centered with what is beside it. */
@@ -723,7 +731,7 @@ input[type="radio"] {
   width: auto;
   max-width: 100%;
   padding: 0 var(--space-3);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
   cursor: pointer;
 }
 /* A field's focus is drawn over its frame. */
@@ -740,7 +748,7 @@ input[type="radio"] {
   max-width: 16rem;
   padding: 0 var(--space-2);
   background: var(--bg);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 
 /* A field with a prefix glued to its left: /e#, or the search's $ grep. */
@@ -796,7 +804,7 @@ input[type="radio"] {
   border: var(--line-strong);
   background: var(--panel);
   color: var(--fg);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
   text-align: center;
   cursor: pointer;
 }
@@ -827,7 +835,7 @@ input[type="radio"] {
   background: var(--panel);
   color: var(--muted);
   font: inherit;
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   cursor: pointer;
 }
 .file-drop:hover {
@@ -867,7 +875,7 @@ input[type="radio"] {
 /* The files about to be sent: name and size, the total last. */
 .file-list {
   margin-bottom: var(--space-2);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .file-list li {
   display: flex;
@@ -923,8 +931,13 @@ input[type="radio"] {
   background: var(--panel);
   color: var(--fg);
 }
-.dialog::backdrop {
+.dialog::backdrop,
+.settings-popup::backdrop {
   background: var(--backdrop);
+  /* The page stays as context, out of focus: what is behind cannot be
+     read as part of the panel. */
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 .dialog p {
   color: var(--dim);
@@ -961,8 +974,8 @@ input[type="radio"] {
   margin: var(--space-5) 0 0;
 }
 
-/* Send settings: a panel under its button, the page left as it is (no
-   backdrop). Where anchoring is unknown, the popover stays centered. Only
+/* Send settings: a panel over its button, the page veiled behind it like a
+   dialog's. Where anchoring is unknown, the popover stays centered. Only
    open may it set display. */
 #send-settings {
   anchor-name: --send-settings;
@@ -1009,7 +1022,7 @@ input[type="radio"] {
   flex: 1 1 8rem;
   margin: 0;
   color: var(--fg);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   cursor: pointer;
 }
 .setting-why {
@@ -1045,7 +1058,7 @@ input[type="radio"] {
   border: var(--line-field);
   background: var(--panel);
   color: var(--fg);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 .status[data-kind="success"] {
   border-color: var(--ok);
@@ -1097,7 +1110,7 @@ fieldset .status {
 .namespace-intro {
   max-width: none;
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 #page-links:empty {
   display: none;
@@ -1137,7 +1150,7 @@ fieldset .status {
   min-width: 0;
   min-height: var(--control);
   border: 0;
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   cursor: copy;
 }
 .copy-link input:focus {
@@ -1157,7 +1170,7 @@ fieldset .status {
    actions as words. A row's contents open under it. On narrow screens the
    actions go to a second line. */
 .items {
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 .item-row {
   display: grid;
@@ -1169,7 +1182,7 @@ fieldset .status {
 }
 .item-position {
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   text-align: right;
 }
 /* Open: its position in the accent, as a selection. */
@@ -1193,7 +1206,7 @@ fieldset .status {
   flex: none;
   width: 6ch;
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .item.burn .item-kind {
   color: var(--err);
@@ -1213,7 +1226,7 @@ fieldset .status {
 }
 .item-facts {
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   white-space: nowrap;
 }
 .item-actions {
@@ -1228,7 +1241,7 @@ fieldset .status {
 .item-meta {
   margin: var(--space-2) 0 0;
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .burn-note {
   color: var(--err);
@@ -1273,7 +1286,7 @@ fieldset .status {
   overflow: auto;
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
   line-height: 1.6;
 }
 .item pre {
@@ -1473,7 +1486,7 @@ main.media-feed-open > :not(#media-feed) {
   padding: var(--space-2) 0;
   overflow-wrap: anywhere;
   color: var(--dim);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .media-feed-meta {
   display: none;
@@ -1638,7 +1651,7 @@ dialog.image-viewer::backdrop {
   border-radius: 0;
   background: none;
   color: var(--muted);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 :is(.tabs, .text-tabs) > [role="tab"] {
   padding: 0 var(--space-2);
@@ -1706,7 +1719,7 @@ dialog.image-viewer::backdrop {
   margin: 0 var(--space-2);
   padding: var(--space-1) var(--space-2);
   border-color: var(--accent);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 #send-form .form-footer {
   margin-top: var(--space-4);
@@ -1728,7 +1741,7 @@ dialog.image-viewer::backdrop {
   flex: 1;
   min-width: 0;
   color: var(--fg);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 .theme-actions {
   display: flex;
@@ -1746,7 +1759,7 @@ dialog.image-viewer::backdrop {
   resize: vertical;
   /* `--line-number-width` is set here in ch: measure it in the gutter's font. */
   font-family: var(--font);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
   --gutter-size: calc(var(--line-number-width, 3ch) + 2 * var(--space-2) + var(--line));
   --editor-pad: 6px var(--space-2);
 }
@@ -1758,7 +1771,7 @@ dialog.image-viewer::backdrop {
   /* The wrapper clips these adjoining layers to one shared radius. */
   border-radius: 0;
   font-family: var(--font);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
   line-height: 1.6;
   overflow-wrap: normal;
   white-space: pre;
@@ -1825,7 +1838,7 @@ dialog.image-viewer::backdrop {
   overflow: hidden;
   pointer-events: none;
   font-family: var(--font);
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 .text-editor-selected-empty-line {
   position: absolute;
@@ -1838,7 +1851,7 @@ dialog.image-viewer::backdrop {
   flex: none;
   margin-left: auto;
   color: var(--muted);
-  font-size: var(--text-tiny);
+  font-size: var(--size-tiny);
   white-space: nowrap;
 }
 /* While a phone's keyboard composes a word, the textarea shows its own
@@ -1893,11 +1906,14 @@ dialog.image-viewer::backdrop {
   padding: 0 var(--space-3);
   border-top: var(--line-thin);
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .composer .editor-toolbar select {
-  /* Never cut: "Markdown (.md)" whole, the counts give way. */
+  /* One width whatever is picked, so [preview] never moves: room for the
+     usual names (Plain text, JavaScript); a rare longer one is cut. */
   flex: none;
+  width: calc(12ch + 1.5em);
+  text-overflow: ellipsis;
   min-height: var(--control);
   padding: 0;
   border: 0;
@@ -1913,7 +1929,7 @@ dialog.image-viewer::backdrop {
 }
 .composer .text-editor-position {
   margin-left: 0;
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 
 /* Markdown, rendered: the page's own type, a document's rhythm. */
@@ -2091,7 +2107,7 @@ summary::before {
 .license-notice h3 small {
   color: var(--muted);
   font-family: var(--font);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .license-notice details {
   overflow: hidden;
@@ -2114,7 +2130,7 @@ summary::before {
 .data-table {
   margin: 0;
   border-collapse: collapse;
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 .table-scroll > .data-table {
   min-width: 100%;
@@ -2132,7 +2148,7 @@ summary::before {
 .data-table thead th {
   border-bottom: var(--line-strong);
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
   font-weight: 400;
 }
 .data-table tbody th {
@@ -2236,7 +2252,7 @@ summary::before {
 /* Recent namespaces: the name, how long ago, and forget. On the share page
    the list is a file list's, its name a button that picks it. */
 .recent-list {
-  font-size: var(--text-list);
+  font-size: var(--size-list);
 }
 :where(#recent-section) .recent-list > li {
   display: grid;
@@ -2254,7 +2270,7 @@ summary::before {
 }
 .recent-age {
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .recent-list button.recent-open {
   flex: 1;
@@ -2298,7 +2314,7 @@ summary::before {
 .log-seen,
 .log-agent {
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .log-seen {
   margin-left: auto;
@@ -2306,7 +2322,7 @@ summary::before {
 .log-last {
   flex-wrap: nowrap;
   gap: var(--space-2);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .log-method {
   flex: none;
@@ -2356,7 +2372,7 @@ summary::before {
 .pagination {
   margin: var(--space-3) 0 0;
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--size-small);
 }
 .pagination button {
   width: var(--hit);
@@ -2432,14 +2448,34 @@ summary::before {
 
 /* Phones. */
 @media (max-width: 640px) {
-  /* The row's actions take its whole width, under the position too, so
-     the five fit on one line at 360px; less room between them. */
+  :root {
+    --size-list: calc(var(--text-list) + 1px);
+    --size-small: calc(var(--text-small) + 1px);
+    --size-tiny: calc(var(--text-tiny) + 1px);
+  }
+  /* Facts and actions take the row's whole width, under the position too:
+     three lines on one left edge, and the five actions fit on one line at
+     360px, with less room between them. */
+  .item-facts,
   .item-actions {
     grid-column: 1 / -1;
+  }
+  .item-actions {
     margin-left: calc(-1 * var(--space-1));
   }
+  /* A heading's controls go under it, from the left edge like the rows. */
+  .section-heading .actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .section-heading .actions > .tertiary:first-child {
+    margin-left: calc(-1 * var(--space-1));
+  }
+  /* The actions keep the theme's small size, not the phone's: five on one
+     line at 360px. Their boxes stay 44px tall. */
   .item-actions .tertiary {
-    padding: 0 3px;
+    padding: 0 4px;
+    font-size: var(--text-small);
   }
   .item-body {
     padding-left: 0;
@@ -2464,7 +2500,27 @@ summary::before {
   .composer .text-editor-position {
     display: none;
   }
+  /* The plate gives way to the mark alone, small, beside the title. */
+  .home-hero {
+    position: relative;
+  }
+  .home-hero hgroup {
+    padding-right: 72px;
+  }
   .plate {
+    --logo-ground: var(--bg);
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 64px;
+    height: 64px;
+    background: none;
+  }
+  .plate .site-logo {
+    width: 64px;
+    height: 64px;
+  }
+  .plate-text {
     display: none;
   }
   /* The encryption notes: what, then what it does, one under the other. */

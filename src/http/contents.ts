@@ -68,6 +68,22 @@ const matchesEtag = (header: string | undefined, etag: string) =>
 const contentTypeOf = (item: ObjectItem) =>
   item.kind === "sealed" ? "application/octet-stream" : item.mime;
 
+/** Shown in a tab only when nothing in it can act: plain text, raster images,
+ * sound and video. Anything else (an SVG, which can hold scripts and links; a bundle; an
+ * unknown file) downloads, even from the inline address, so a page that looks
+ * like a sign-in form never opens under this site's name. An <img> or <video>
+ * ignores the disposition, so pages show them the same. */
+const INERT_IMAGES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/heic",
+]);
+const opensInline = (mime: string) =>
+  INERT_IMAGES.has(mime) || /^(video|audio)\//.test(mime) || /^text\/plain(;|$)/.test(mime);
+
 const objectResponse = (
   item: ObjectItem,
   body: ReadableStream | ArrayBuffer,
@@ -76,18 +92,19 @@ const objectResponse = (
   unnamed: (id: string) => string,
   range: ByteRange | null = null,
 ) => {
-  const disposition = inline
-    ? "inline"
-    : attachment(
-        item.kind === "sealed"
-          ? // Its name is sealed too: the server can only give it one of its own.
-            `${unnamed(item.id)}.sealed`
-          : item.kind === "text"
-            ? item.name
-              ? safeTextFileName(item.name)
-              : `text-${unnamed(item.id)}.txt`
-            : item.filename,
-      );
+  const disposition =
+    inline && item.kind !== "sealed" && opensInline(item.mime)
+      ? "inline"
+      : attachment(
+          item.kind === "sealed"
+            ? // Its name is sealed too: the server can only give it one of its own.
+              `${unnamed(item.id)}.sealed`
+            : item.kind === "text"
+              ? item.name
+                ? safeTextFileName(item.name)
+                : `text-${unnamed(item.id)}.txt`
+              : item.filename,
+        );
   // Read whole and once: a range would consume it partway.
   return new Response(body, {
     status: range ? 206 : 200,

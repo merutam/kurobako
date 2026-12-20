@@ -807,7 +807,29 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         expect(shown.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
         expect(shown.headers.get("x-content-type-options")).toBe("nosniff");
         expect(await shown.text()).toBe(drawing);
+        // It can hold links and forms: opened alone it downloads, never a page here.
+        expect(shown.headers.get("content-disposition")).toMatch(
+          /^attachment; filename="drawing.svg"/,
+        );
       }
+    });
+
+    test("opens only inert contents in a tab: text, raster images, sound and video", async () => {
+      const ns = fresh();
+      const png = await json<FileItem>(`/${ns}/new`, {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
+      });
+      expect((await call(`/${ns}/${png.id}`)).headers.get("content-disposition")).toBe("inline");
+      const unknown = await json<FileItem>(`/${ns}/new`, {
+        method: "POST",
+        headers: { "content-type": "text/html", "x-filename": "page.html" },
+        body: "<form action=https://example.com><input name=password></form>",
+      });
+      expect((await call(`/${ns}/${unknown.id}`)).headers.get("content-disposition")).toMatch(
+        /^attachment/,
+      );
     });
 
     test("keeps file names safe on every system", async () => {

@@ -35,16 +35,13 @@ const languageOptions = (selected) => {
   for (const language of hljs?.listLanguages() ?? []) {
     const details = hljs.getLanguage(language);
     const extension = PREFERRED_EXTENSIONS[language] ?? language;
-    options.push(h("option", { value: extension }, `${details?.name ?? language} (.${extension})`));
+    // The name alone: the tab's file name already shows the extension.
+    options.push(h("option", { value: extension }, details?.name ?? language));
   }
   if (selected && !options.some((option) => option.value === selected)) {
     // Before the highlighter loads, the server's own name for the default.
     const name = hljs?.getLanguage(selected)?.name ?? (selected === "md" ? "Markdown" : null);
-    options.splice(
-      1,
-      0,
-      h("option", { value: selected }, name ? `${name} (.${selected})` : `.${selected}`),
-    );
+    options.splice(1, 0, h("option", { value: selected }, name ?? `.${selected}`));
   }
   return options;
 };

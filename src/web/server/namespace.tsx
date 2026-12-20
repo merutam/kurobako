@@ -121,7 +121,7 @@ export const NamespacePage = ({
                   <select id="text-language" aria-label="Syntax highlighting">
                     <option value="">Plain text</option>
                     <option value="md" selected>
-                      Markdown (.md)
+                      Markdown
                     </option>
                   </select>
                   <button id="preview-toggle" type="button" class="tertiary" aria-pressed="false">
