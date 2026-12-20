@@ -453,38 +453,38 @@
     <tbody>
       <tr>
         <td>K, 32 bytes</td>
-        <td>the name, PBKDF2</td>
-        <td><code>kurobako/v4</code></td>
+        <td data-label="from">the name, PBKDF2</td>
+        <td data-label="label"><code>kurobako/v4</code></td>
       </tr>
       <tr>
         <td>write key</td>
-        <td>K, HKDF</td>
-        <td><code>kurobako/v4/write</code></td>
+        <td data-label="from">K, HKDF</td>
+        <td data-label="label"><code>kurobako/v4/write</code></td>
       </tr>
       <tr>
         <td>namespace key</td>
-        <td>K, HKDF</td>
-        <td><code>kurobako/v4/namespace</code></td>
+        <td data-label="from">K, HKDF</td>
+        <td data-label="label"><code>kurobako/v4/namespace</code></td>
       </tr>
       <tr>
         <td>sealed metadata</td>
-        <td>item key, AES-GCM</td>
-        <td><code>kurobako/v4/metadata</code></td>
+        <td data-label="from">item key, AES-GCM</td>
+        <td data-label="label"><code>kurobako/v4/metadata</code></td>
       </tr>
       <tr>
         <td>body key</td>
-        <td>item key, HKDF</td>
-        <td><code>kurobako/v4/body/0</code>, or <code>kurobako/v4/body/&lt;rev&gt;/&lt;bodyId&gt;</code> once replaced</td>
+        <td data-label="from">item key, HKDF</td>
+        <td data-label="label"><code>kurobako/v4/body/0</code>, or <code>kurobako/v4/body/&lt;rev&gt;/&lt;bodyId&gt;</code> once replaced</td>
       </tr>
       <tr>
         <td>view key</td>
-        <td>K, HKDF</td>
-        <td><code>kurobako/v6/view/&lt;viewId&gt;</code></td>
+        <td data-label="from">K, HKDF</td>
+        <td data-label="label"><code>kurobako/v6/view/&lt;viewId&gt;</code></td>
       </tr>
       <tr>
         <td>view entry (an item key)</td>
-        <td>view key, AES-GCM</td>
-        <td><code>kurobako/v6/view-entry/&lt;viewId&gt;</code></td>
+        <td data-label="from">view key, AES-GCM</td>
+        <td data-label="label"><code>kurobako/v6/view-entry/&lt;viewId&gt;</code></td>
       </tr>
     </tbody>
   </table>

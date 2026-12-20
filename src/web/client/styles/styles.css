@@ -2172,17 +2172,45 @@ summary::before {
 .prose li > :is(.data-table, .table-scroll) {
   margin-top: var(--space-2);
 }
-/* On text pages only the first column (a command or a route) stays on one
-   line, and the second keeps room to read: a table too wide for both
-   scrolls in its box rather than squeeze them. Short code in a description
-   (-d, 412) stays whole: a hyphen is no place to break. */
-.prose .data-table td:nth-child(2) {
-  min-width: 18rem;
+/* A document's tables (the protocol's): each row stacked, its first cell
+   (a command, a name) over the rest, at every width. Side by side, the long
+   commands and the test vectors scrolled sideways even at the column's full
+   width. The header row says nothing a row does not; a cell that needs it
+   carries its column's name (data-label). */
+.prose .data-table,
+.prose .data-table :is(tbody, tr, th, td) {
+  display: block;
+}
+.prose .data-table thead {
+  display: none;
+}
+.prose .data-table tr {
+  padding: var(--row-pad) 0;
+  border-bottom: var(--line-thin);
+}
+.prose .data-table tr:last-child {
+  border-bottom: 0;
+}
+.prose .data-table tr > :is(th, td) {
+  padding: 0;
+  border: 0;
   white-space: normal;
 }
-/* :where() scopes without weight, so later `code` rules keep their order. */
-:where(.prose) .data-table td:nth-child(2) code {
-  white-space: nowrap;
+.prose .data-table :is(th, td) + td {
+  max-width: var(--prose-width);
+  margin-top: var(--space-1);
+  color: var(--dim);
+}
+/* Hashes and keys break anywhere rather than run past the column; the
+   chip's padding only at its two ends, so a broken line keeps inside. */
+.prose .data-table code {
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+}
+.prose .data-table td[data-label]::before {
+  content: attr(data-label) ": ";
+  color: var(--muted);
 }
 
 /* --- The editor: Markdown wraps -------------------------------------------- */
