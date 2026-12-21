@@ -485,6 +485,7 @@ describe("a private instance", () => {
     for (const path of [
       "/k/login",
       "/k/protocol",
+      "/k/clients",
       "/k/licenses",
       "/k/healthz",
       "/k.mjs",

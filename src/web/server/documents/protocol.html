@@ -5,20 +5,21 @@
 <!-- The body of /k/protocol; src/web/server/documents.tsx puts it in the layout. -->
 <hgroup class="heading-1"><h1>Protocol</h1><p class="heading-jp" lang="ja" aria-hidden="true">約束ごと</p></hgroup>
 <p class="intro">
-  Kurobako protocol, version 8: what a client needs to read, write and
-  share items, in plain and in encrypted namespaces.
+  Kurobako protocol, version 8: what a server answers, so that every client
+  works with it, and what a client must do for encrypted namespaces. To use
+  a server rather than build one, see <a href="/k/clients">Clients</a>.
 </p>
 <p class="page-parts">
-  <a href="#using">Using a client</a> · <a href="#implementing">Implementing a client</a>
+  <a href="#api">HTTP API</a> · <a href="#formats">Formats</a> · <a href="#encrypted">Encryption</a>
 </p>
 
-<hgroup class="heading-2"><h2 id="using">Using a client</h2><p class="heading-jp" lang="ja" aria-hidden="true">使う</p></hgroup>
+<hgroup class="heading-2"><h2 id="api">HTTP API</h2><p class="heading-jp" lang="ja" aria-hidden="true">窓口</p></hgroup>
 <p>
-  What Kurobako does and how to drive it, with <code>curl</code> or
-  <a href="#cli"><code>k.mjs</code></a>. Two conventions hold throughout:
-  binary values in text are base64url without padding
+  Two conventions hold throughout: binary values in text are base64url
+  without padding
   (<a class="external-link" href="https://www.rfc-editor.org/rfc/rfc4648#section-5" target="_blank" rel="noopener">RFC 4648 §5</a>),
-  and every error is JSON, <code>{"error": "…"}</code>.
+  and every error is JSON, <code>{"error": "…"}</code>, with a status that
+  says what went wrong.
 </p>
 
 <h3>Model</h3>
@@ -32,9 +33,10 @@
     items as they are sent.
   </li>
   <li>
-    An <strong>encrypted</strong> namespace,
-    <code>/e#&lt;secret name&gt;</code>, is sealed by the client. The server
-    only ever sees <code>/e/&lt;id&gt;</code>.
+    An <strong>encrypted</strong> namespace, sealed by the client, is
+    <code>/e/&lt;id&gt;</code> to the server. Clients show it as
+    <code>/e#&lt;secret name&gt;</code>: the name, after the
+    <code>#</code>, never reaches the server.
   </li>
 </ul>
 <p>
@@ -46,264 +48,20 @@
   Anyone who knows a plain namespace's name can read and write it.
 </p>
 <p>
-  An encrypted namespace is read with keys derived from its secret name.
-  Every write to it, the first one included, carries a
-  <code>Write-Key</code>, also derived from the name. A write without it
-  gets <code>401</code>; one with the wrong key gets <code>403</code>.
-</p>
-
-<h3>Requests</h3>
-<p>
-  Every request below works with <code>curl</code>. <code>$BOX</code> is the
-  site (<code>BOX=https://&lt;site&gt;</code>) and <code>ns</code> a plain
-  namespace. An encrypted namespace answers the same paths at
-  <code>/e/&lt;id&gt;</code> (see <a href="#encrypted">below</a>).
-</p>
-<p>
-  Where a path has <code>1</code>, it stands for an item, given as any of:
-</p>
-<ul>
-  <li>its position, <code>1</code> being the newest;</li>
-  <li>its six-letter ID;</li>
-  <li>
-    in a plain namespace, its name or the start of it, ignoring case:
-    <code>$BOX/ns/report</code> finds <code>Report 2024.pdf</code>.
-  </li>
-</ul>
-<h4>Reading</h4>
-<div class="table-scroll">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Command</th>
-        <th>Answer</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>curl $BOX/ns/ls</code></td>
-        <td>the queue as JSON, newest first; <code>X-Queue-Revision</code> names the snapshot</td>
-      </tr>
-      <tr>
-        <td><code>curl "$BOX/ns/ls?summary"</code></td>
-        <td>the same, long texts cut to a <code>preview</code></td>
-      </tr>
-      <tr>
-        <td><code>curl "$BOX/ns/ls?limit=1"</code></td>
-        <td>only the <code>n</code> newest (with <code>summary</code> too); the revision is still the whole queue's</td>
-      </tr>
-      <tr>
-        <td><code>curl $BOX/ns/1</code></td>
-        <td>its contents (<code>/c</code> is the same)</td>
-      </tr>
-      <tr>
-        <td><code>curl -OJ $BOX/ns/1/d</code></td>
-        <td>saved under its own name</td>
-      </tr>
-      <tr>
-        <td><code>curl -r 0-1023 $BOX/ns/1</code></td>
-        <td>part of a file: <code>206</code> with those bytes (one range)</td>
-      </tr>
-      <tr>
-        <td><code>curl $BOX/ns/1.json</code></td>
-        <td>the item, its <code>position</code> and <code>shareUrl</code></td>
-      </tr>
-      <tr>
-        <td><code>curl $BOX/ns/1/s</code></td>
-        <td>its share link, as text; one per item, always the same</td>
-      </tr>
-      <tr>
-        <td><code>curl $BOX/ns/log.json</code></td>
-        <td>the addresses that opened the namespace</td>
-      </tr>
-      <tr>
-        <td><code>websocat wss://&lt;site&gt;/ns/live</code></td>
-        <td>a WebSocket of changes (see <a href="#live">Live updates</a>)</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-<h4>Writing</h4>
-<div class="table-scroll">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Command</th>
-        <th>Does</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>curl -d 'hello' $BOX/ns/new</code></td>
-        <td>sends a text: <code>201</code> with the item</td>
-      </tr>
-      <tr>
-        <td><code>curl --data-binary @notes.md $BOX/ns/new</code></td>
-        <td>a text from a file, line breaks kept (<code>-d @file</code> drops them, as curl does)</td>
-      </tr>
-      <tr>
-        <td><code>curl -H 'X-Text-Name: notes.md' -d '# hi' $BOX/ns/new</code></td>
-        <td>a text with its name (percent-encoded); without one, it goes by its first words</td>
-      </tr>
-      <tr>
-        <td><code>curl -T photo.jpg $BOX/ns/</code></td>
-        <td>sends a file, named after it (<code>PUT /ns/&lt;filename&gt;</code>)</td>
-      </tr>
-      <tr>
-        <td><code>curl -H 'Burn: 1' -d 'once' $BOX/ns/new</code></td>
-        <td>deleted when first read</td>
-      </tr>
-      <tr>
-        <td><code>curl -H 'Reads: 3' -H 'Expires-In: 3600' -d 'hi' $BOX/ns/new</code></td>
-        <td>three reads, gone after an hour</td>
-      </tr>
-      <tr>
-        <td><code>curl -H 'If-Match: "&lt;updatedAt&gt;"' -d 'changed' $BOX/ns/1/e</code></td>
-        <td>replaces a text's contents if unchanged since that version (else <code>412</code>); before any change, use <code>createdAt</code></td>
-      </tr>
-      <tr>
-        <td><code>curl -X POST -T notes.tar -H 'If-Match: "&lt;updatedAt&gt;"' $BOX/ns/1/e</code></td>
-        <td>replaces a bundle with another (sent as a file, so <code>-T</code>, not <code>-d</code>); <code>X-Filename</code> renames it</td>
-      </tr>
-      <tr>
-        <td><code>curl -d 'new name' $BOX/ns/1/n</code></td>
-        <td>renames it; an empty name gives a text back its default</td>
-      </tr>
-      <tr>
-        <td><code>curl -X DELETE $BOX/ns/1</code></td>
-        <td><code>{"ok": true}</code></td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-<h4>Backups</h4>
-<div class="table-scroll">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Command</th>
-        <th>Does</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>curl -OJ $BOX/ns/zip</code></td>
-        <td>the namespace as <code>ns-&lt;date&gt;.zip</code> (<code>/tar</code> for a tar)</td>
-      </tr>
-      <tr>
-        <td><code>curl -OJ "$BOX/ns/zip?since=2026-10-01"</code></td>
-        <td>only items sent or changed since; deletions are not recorded</td>
-      </tr>
-      <tr>
-        <td><code>curl -D - -OJ "$BOX/ns/zip?max=100000000"</code></td>
-        <td>in parts within that size, headers included; while more remain, <code>X-Kurobako-Next</code> goes back as <code>?after=</code></td>
-      </tr>
-      <tr>
-        <td><code>curl -T ns-2026-10-06.zip $BOX/ns/import</code></td>
-        <td>puts it back: <code>{"restored", "skipped", "rejected"}</code></td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-
-<h3 id="bundles">Bundles</h3>
-<p>
-  A bundle sends texts and files together as one item, so that a Markdown
-  text shows with its images. It is a tar whose first entry is the
-  manifest, <code>kurobako.json</code>
-  (see <a href="#bundle-format">its format</a>).
-</p>
-<div class="table-scroll">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Command</th>
-        <th>Does</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>tar -cf notes.tar kurobako.json notes.md assets/photo.png</code></td>
-        <td>makes one, the manifest first</td>
-      </tr>
-      <tr>
-        <td><code>curl -T notes.tar $BOX/ns/</code></td>
-        <td>sends it</td>
-      </tr>
-      <tr>
-        <td><code>curl -OJ $BOX/ns/1/d &amp;&amp; tar -xf notes.tar</code></td>
-        <td>gets it back</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-
-<h3>Sharing</h3>
-<p>
-  <code>/i/&lt;token&gt;</code> opens one item without revealing its
-  namespace, until the item is gone. <code>$BOX/ns/1/s</code> gives that
-  link.
-</p>
-<p>
-  An encrypted item's link carries its key after the <code>#</code>. That
-  part never reaches the server, and it opens that item alone.
-</p>
-<p>
-  <code>/v/&lt;token&gt;</code> is a view: a list of item links that does
-  not reveal the namespace either. A namespace has one active view, which
-  gains each new send. Making another view freezes which items the old one
-  lists, while their contents stay live. A namespace keeps at most 100
-  views.
-</p>
-<p>
-  <code>curl $BOX/v/&lt;token&gt;/ls</code> lists a view's items as JSON,
-  with each share token as the item ID; <code>/i/&lt;token&gt;/ls</code>
-  lists the one shared item. Both accept <code>?summary</code> and
-  <code>?limit=1</code>, like a namespace's <code>/ls</code>.
-</p>
-<p>
-  A view's items are found as a namespace's are:
-  <code>$BOX/v/&lt;token&gt;/2</code> is its second item, by position or by
-  share token, with <code>/c</code>, <code>/d</code>, <code>.json</code> and
-  <code>/s</code> as usual.
-</p>
-<p>
-  For encrypted links,
-  <code>node k.mjs "$BOX/v/&lt;token&gt;#&lt;view-key&gt;/ls"</code> prints
-  the decrypted items as a JSON array.
-</p>
-
-<h3 id="cli">Command line: k.mjs</h3>
-<p>
-  <a href="/k.mjs"><code>k.mjs</code></a> implements this protocol as a
-  command line that takes curl's options. It runs on Node 20+ or Bun, with
-  no dependencies: <code>curl -O $BOX/k.mjs</code>.
-</p>
-<p>
-  Every command on this page works as <code>node k.mjs</code>. On a plain
-  namespace, use it as it is. On an encrypted one, put
-  <code>"$BOX/e#&lt;secret name&gt;"</code> in place of <code>$BOX/ns</code>:
-  it seals what it sends, opens what comes back, and adds the
-  <code>Write-Key</code> and, for edits, the <code>If-Match</code>. Share
-  links come with the item's key after the <code>#</code>.
-</p>
-<p>
-  It also does more than curl, such as exporting a namespace, following it
-  live and reading a backup offline. <code>node k.mjs --help</code> shows it
-  all.
-</p>
-
-<hgroup class="heading-2"><h2 id="implementing">Implementing a client</h2><p class="heading-jp" lang="ja" aria-hidden="true">作る</p></hgroup>
-<p>
-  What a client needs beyond the commands above: the server's description,
-  the formats, live updates and the encryption, with test vectors.
+  An encrypted namespace is read by anyone who has its ID, but its items
+  only open with keys derived from its secret name. Every write to it, the
+  first one included, carries a <code>Write-Key</code>, also derived from
+  the name. A write without it gets <code>401</code>; one with the wrong key
+  gets <code>403</code>. The server checks it with nothing stored (see
+  <a href="#keys">Keys</a>).
 </p>
 
 <h3>Discovery</h3>
 <p>
-  <code>GET /.well-known/kurobako</code> describes the server. Every path
-  below goes after its <code>base</code> (<code>""</code> or e.g.
-  <code>"/k"</code>).
+  <code>GET /.well-known/kurobako</code> describes the server, at the
+  domain's root whatever its base path, with
+  <code>Access-Control-Allow-Origin: *</code>. Every path on this page goes
+  after its <code>base</code> (<code>""</code> or e.g. <code>"/k"</code>).
 </p>
 <div class="table-scroll">
   <table class="data-table">
@@ -344,6 +102,10 @@
         <td>the WebSocket's <code>ping</code>/<code>pong</code> messages and <code>pingSeconds</code></td>
       </tr>
       <tr>
+        <td><code>push</code></td>
+        <td>the VAPID <code>publicKey</code> for notifications, or <code>null</code> when the server sends none</td>
+      </tr>
+      <tr>
         <td><code>private</code></td>
         <td>
           if <code>true</code>, requests need
@@ -355,7 +117,184 @@
   </table>
 </div>
 
-<h3>Items</h3>
+<h3 id="endpoints">Endpoints</h3>
+<p>
+  <code>&lt;ns&gt;</code> is a namespace, <code>/&lt;name&gt;</code> or
+  <code>/e/&lt;id&gt;</code>; both answer the same paths.
+  <code>&lt;item&gt;</code> is an item, given as any of:
+</p>
+<ul>
+  <li>its position, <code>1</code> being the newest;</li>
+  <li>its six-letter ID;</li>
+  <li>
+    in a plain namespace, its name or the start of it, ignoring case:
+    <code>/ns/report</code> finds <code>Report 2024.pdf</code>.
+  </li>
+</ul>
+<p>
+  The reserved names (<code>e</code>, <code>i</code>, <code>k</code>,
+  <code>v</code>) are never namespaces: everything under <code>/k</code> is
+  the server's own, its pages included, and not part of the protocol.
+</p>
+<h4>Namespaces</h4>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Request</th>
+        <th>Answer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>GET &lt;ns&gt;/ls</code></td>
+        <td>
+          the queue as a JSON array, newest first, and
+          <code>X-Queue-Revision</code>, naming the snapshot.
+          <code>?summary</code> cuts long texts to a <code>preview</code>;
+          <code>?limit=n</code> keeps the <em>n</em> newest, the revision
+          still the whole queue's
+        </td>
+      </tr>
+      <tr>
+        <td><code>POST &lt;ns&gt;/new</code></td>
+        <td>sends a text or a file (see <a href="#sending">Sending</a>): <code>201</code> with the item</td>
+      </tr>
+      <tr>
+        <td><code>PUT /&lt;name&gt;/&lt;filename&gt;</code></td>
+        <td>sends a file named after the path, as <code>curl -T</code> does; plain namespaces only</td>
+      </tr>
+      <tr>
+        <td><code>GET &lt;ns&gt;/live</code></td>
+        <td>a WebSocket of changes (see <a href="#live">Live updates</a>); <code>426</code> without the upgrade</td>
+      </tr>
+      <tr>
+        <td><code>GET &lt;ns&gt;/log.json</code></td>
+        <td>the addresses that opened the namespace</td>
+      </tr>
+      <tr>
+        <td><code>GET &lt;ns&gt;/zip</code>, <code>/tar</code></td>
+        <td>
+          a backup (see <a href="#archives">Backup archives</a>).
+          <code>?since=&lt;date&gt;</code> keeps what was sent or changed since;
+          <code>?max=&lt;bytes&gt;</code> cuts it in parts, and while more
+          remain, <code>X-Kurobako-Next</code> goes back as
+          <code>?after=</code>
+        </td>
+      </tr>
+      <tr>
+        <td><code>POST</code> or <code>PUT &lt;ns&gt;/import</code></td>
+        <td>restores a backup: <code>{"restored", "skipped", "rejected"}</code></td>
+      </tr>
+      <tr>
+        <td><code>GET</code>, <code>POST &lt;ns&gt;/views</code></td>
+        <td>its shared views, or a new one (see <a href="#views">Views</a>)</td>
+      </tr>
+      <tr>
+        <td><code>POST &lt;ns&gt;/push</code></td>
+        <td>
+          a Web Push subscription, as JSON, notified of each send
+          (<code>201</code>); with <code>?off</code>, removes its
+          <code>endpoint</code>. <code>404</code> when <code>push</code> is
+          <code>null</code>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h4>Items</h4>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Request</th>
+        <th>Answer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>GET &lt;ns&gt;/&lt;item&gt;</code>, <code>/c</code></td>
+        <td>its contents, inline. One <code>Range</code> gives <code>206</code> with those bytes</td>
+      </tr>
+      <tr>
+        <td><code>GET &lt;ns&gt;/&lt;item&gt;/d</code></td>
+        <td>the same, as a download under its own name</td>
+      </tr>
+      <tr>
+        <td><code>GET &lt;ns&gt;/&lt;item&gt;.json</code></td>
+        <td>
+          the item, its <code>position</code> and, for a client that may
+          write, its <code>shareUrl</code>. An item really named
+          <code>x.json</code> is itself
+        </td>
+      </tr>
+      <tr>
+        <td><code>GET</code> or <code>POST &lt;ns&gt;/&lt;item&gt;/s</code></td>
+        <td>its share link, as text: one per item, always the same. Making it is a write</td>
+      </tr>
+      <tr>
+        <td><code>POST &lt;ns&gt;/&lt;item&gt;/e</code></td>
+        <td>replaces its contents, with <code>If-Match</code> (see <a href="#edits">Edits</a>)</td>
+      </tr>
+      <tr>
+        <td><code>POST &lt;ns&gt;/&lt;item&gt;/n</code></td>
+        <td>
+          renames it: the new name as the body, empty for a text's default.
+          Encrypted, a new <code>X-Sealed-Metadata</code> and
+          <code>If-Match</code> instead
+        </td>
+      </tr>
+      <tr>
+        <td><code>DELETE &lt;ns&gt;/&lt;item&gt;</code></td>
+        <td><code>{"ok": true}</code></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h4>Share links</h4>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Request</th>
+        <th>Answer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>GET /i/&lt;token&gt;/ls</code></td>
+        <td>the shared item, as a one-item array, its token as its ID</td>
+      </tr>
+      <tr>
+        <td><code>GET /i/&lt;token&gt;.json</code>, <code>/c</code>, <code>/d</code></td>
+        <td>the item (without its ID), its contents, a download</td>
+      </tr>
+      <tr>
+        <td><code>GET /v/&lt;token&gt;.json</code></td>
+        <td>the view: its <code>viewId</code>, whether it is active, and each entry's <code>/i/</code> URL and item</td>
+      </tr>
+      <tr>
+        <td><code>GET /v/&lt;token&gt;/ls</code></td>
+        <td>its items, with their share tokens as IDs</td>
+      </tr>
+      <tr>
+        <td><code>GET /v/&lt;token&gt;/&lt;item&gt;</code></td>
+        <td>
+          one entry, by position (<code>1</code> is the first) or share
+          token, with <code>/c</code>, <code>/d</code>, <code>.json</code>
+          and <code>/s</code> as in a namespace
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  Every <code>/ls</code> accepts <code>?summary</code> and
+  <code>?limit=n</code>. The bare <code>/i/&lt;token&gt;</code> and
+  <code>/v/&lt;token&gt;</code> are pages, the server's own.
+</p>
+
+<h3>Item objects</h3>
 <p>
   Every item has <code>id</code>, <code>kind</code>, <code>size</code> in
   bytes, <code>createdAt</code>, <code>updatedAt</code> once it has changed,
@@ -391,7 +330,7 @@
   SVG's scripts never run.
 </p>
 
-<h3>Sending, in detail</h3>
+<h3 id="sending">Sending</h3>
 <p>
   <strong>Texts and files.</strong> <code>Content-Type: text/plain</code> or
   <code>application/x-www-form-urlencoded</code> sends a UTF-8 text. It is
@@ -423,7 +362,7 @@
   <code>"existing": true</code>), unless the send has
   <code>No-Dedup: 1</code>.
 </p>
-<p>
+<p id="edits">
   <strong>Edits.</strong> Edits, and renames in an encrypted namespace,
   send <code>If-Match: "&lt;updatedAt or createdAt&gt;"</code>. Without it
   they get <code>400</code>; if the item changed since, <code>412</code>.
@@ -431,32 +370,6 @@
 <p>
   A text can only become another text, and a bundle another bundle. Other
   files and read-limited items cannot be edited.
-</p>
-
-<h3>Backup archives</h3>
-<p>
-  An archive holds <code>manifest.json</code> first, then each item's
-  contents at its <code>path</code>. Encrypted items stay sealed: their
-  contents are at <code>&lt;id&gt;.sealed</code>, their
-  <code>metadata</code> in the manifest.
-</p>
-<pre><code>{"kurobako": "backup", "version": 1, "exportedAt": "2026-10-11T18:03:51.578Z",
- "namespaces": [{"space": "plain", "name": "ns", "items": [
-   {"id": "erqgrq", "kind": "text", "createdAt": "…", "expiresAt": "…",
-    "size": 4, "path": "plain/ns/notes.md", "name": "notes.md"},
-   {"id": "bslclk", "kind": "image", "createdAt": "…", "expiresAt": "…",
-    "size": 28, "path": "plain/ns/photo.png", "filename": "photo.png", "mime": "image/png"}]}]}</code></pre>
-<p>
-  An encrypted namespace is <code>"space": "sealed"</code>, with its ID as
-  the <code>name</code> and its items at
-  <code>sealed/&lt;ID&gt;/&lt;id&gt;.sealed</code>. <code>updatedAt</code>
-  appears once an item has changed, and each part of a backup in parts
-  carries <code>"next"</code>. Read-limited items are left out.
-</p>
-<p>
-  An import keeps IDs and dates, and never deletes. It skips what is
-  already there and applies newer text contents and names. An encrypted
-  namespace only takes its own items.
 </p>
 
 <h3 id="live">Live updates</h3>
@@ -485,7 +398,66 @@
   the connection is gone.
 </p>
 
+<h3 id="views">Views</h3>
+<p>
+  A view lists item links without revealing the namespace. A namespace has
+  one active view, which gains each new send. Making another view freezes
+  which items the old one lists, while their contents stay live. A
+  namespace keeps at most 100 views.
+</p>
+<p>
+  <code>GET &lt;ns&gt;/views</code> gives the current items, the past views
+  and the active token.
+</p>
+<p>
+  <code>POST &lt;ns&gt;/views</code> makes a view:
+  <code>{"viewId", "previousToken", "entries": [{"id"}]}</code>.
+  <code>viewId</code> is 16 random bytes, and the entries must match the
+  queue exactly, or the answer is <code>409</code>.
+</p>
+<p>
+  Encrypted contents stay sealed in a view: each entry's
+  <code>envelope</code> holds its key (see <a href="#encrypted-links">Encrypted links</a>).
+</p>
+
+<hgroup class="heading-2"><h2 id="formats">Formats</h2><p class="heading-jp" lang="ja" aria-hidden="true">形</p></hgroup>
+<p>
+  The files a server reads and writes whole: backups, and bundles, which
+  it stores as any other file but types by their first bytes.
+</p>
+
+<h3 id="archives">Backup archives</h3>
+<p>
+  An archive holds <code>manifest.json</code> first, then each item's
+  contents at its <code>path</code>. Encrypted items stay sealed: their
+  contents are at <code>&lt;id&gt;.sealed</code>, their
+  <code>metadata</code> in the manifest.
+</p>
+<pre><code>{"kurobako": "backup", "version": 1, "exportedAt": "2026-10-11T18:03:51.578Z",
+ "namespaces": [{"space": "plain", "name": "ns", "items": [
+   {"id": "erqgrq", "kind": "text", "createdAt": "…", "expiresAt": "…",
+    "size": 4, "path": "plain/ns/notes.md", "name": "notes.md"},
+   {"id": "bslclk", "kind": "image", "createdAt": "…", "expiresAt": "…",
+    "size": 28, "path": "plain/ns/photo.png", "filename": "photo.png", "mime": "image/png"}]}]}</code></pre>
+<p>
+  An encrypted namespace is <code>"space": "sealed"</code>, with its ID as
+  the <code>name</code> and its items at
+  <code>sealed/&lt;ID&gt;/&lt;id&gt;.sealed</code>. <code>updatedAt</code>
+  appears once an item has changed, and each part of a backup in parts
+  carries <code>"next"</code>. Read-limited items are left out.
+</p>
+<p>
+  An import keeps IDs and dates, and never deletes. It skips what is
+  already there and applies newer text contents and names. An encrypted
+  namespace only takes its own items.
+</p>
+
 <h3 id="bundle-format">Bundle format</h3>
+<p>
+  A bundle sends texts and files together as one item, so that a Markdown
+  text shows with its images. It is a tar whose first entry is the
+  manifest, <code>kurobako.json</code>.
+</p>
 <p>
   Any file whose first bytes are <code>kurobako.json</code> and a NUL is a
   bundle. It is typed <code>application/vnd.kurobako.bundle+tar</code> and
@@ -517,8 +489,12 @@
   no images from elsewhere.
 </p>
 
-
-<h3 id="encrypted">Encrypted namespaces</h3>
+<hgroup class="heading-2"><h2 id="encrypted">Encryption</h2><p class="heading-jp" lang="ja" aria-hidden="true">封</p></hgroup>
+<p>
+  Done by the client alone. A server stores what it is sent and checks the
+  write key; a client must derive the keys, seal and open, byte for byte as
+  below, to read what other clients wrote.
+</p>
 <p>
   The secret name derives three things: the <strong>namespace ID</strong>
   (the address), the <strong>write key</strong> and the
@@ -584,7 +560,7 @@
   unreadable.
 </p>
 
-<h4>Keys</h4>
+<h3 id="keys">Keys</h3>
 <ol>
   <li>
     <strong>Normalize the name:</strong> Unicode NFC, then trim the
@@ -636,7 +612,7 @@
   and AES-GCM cannot tell which.
 </p>
 
-<h4>Sealing</h4>
+<h3>Sealing</h3>
 <p>
   <em>Seal(key, label, data)</em> is a random 12-byte IV, then the AES-GCM
   ciphertext and its 16-byte tag, with the label in UTF-8 as additional
@@ -666,7 +642,7 @@
   </li>
 </ul>
 
-<h4>Items</h4>
+<h3>Encrypted items</h3>
 <p>Metadata is JSON:</p>
 <ul>
   <li>
@@ -696,15 +672,12 @@
   names.
 </p>
 <p>
-  curl still reaches an encrypted namespace, but only sees what the server
-  sees. <code>curl $BOX/e/&lt;id&gt;/ls</code> lists sealed items, and
-  <code>curl -OJ $BOX/e/&lt;id&gt;/zip</code> backs it up without the name.
-  Writes need <code>-H "Write-Key: …"</code> and a body sealed as above. To
-  work with the contents, use a client that does the sealing, such as
-  <a href="#cli"><code>k.mjs</code></a>.
+  The server sees no more than that: <code>/e/&lt;id&gt;/ls</code> lists
+  sealed items, and <code>/e/&lt;id&gt;/zip</code> backs them up, still
+  sealed, without the name.
 </p>
 
-<h4>Test vectors</h4>
+<h3>Test vectors</h3>
 <p>
   The seal of the metadata uses a fixed IV here; a client must use a random
   one. Bytes are hex unless marked base64url.
@@ -802,59 +775,22 @@
   </table>
 </div>
 
-<h3>Sharing</h3>
-<p>
-  An item link's <code>.json</code> gives the item (without its ID),
-  <code>/c</code> its contents and <code>/d</code> a download.
-</p>
+<h3 id="encrypted-links">Encrypted links</h3>
 <p>
   An encrypted item's link is
   <code>/i/&lt;token&gt;#&lt;base64url(item key)&gt;</code>. With that key,
   open the second part of its <code>metadata</code>, then its contents.
 </p>
-
-<h4>Views</h4>
 <p>
-  <code>GET &lt;ns&gt;/views</code> gives the current items, the past views
-  and the active token.
-</p>
-<p>
-  <code>POST &lt;ns&gt;/views</code> makes a view:
-  <code>{"viewId", "previousToken", "entries": [{"id"}]}</code>.
-  <code>viewId</code> is 16 random bytes, and the entries must match the
-  queue exactly, or the answer is <code>409</code>.
-</p>
-<p>
-  <code>GET /v/&lt;token&gt;.json</code> gives the <code>viewId</code>,
-  whether the view is active, and each entry's <code>/i/</code> URL and
-  item.
-</p>
-<p>
-  <code>GET /v/&lt;token&gt;/ls</code> gives an array of items, with their
-  public share tokens as IDs; encrypted entries also carry their
-  <code>viewId</code> and <code>envelope</code>.
-  <code>GET /i/&lt;token&gt;/ls</code> gives a one-item array.
-</p>
-<p>
-  <code>GET /v/&lt;token&gt;/&lt;item&gt;</code>, <code>/c</code> and
-  <code>/d</code> serve one entry's contents, <code>&lt;item&gt;</code>
-  being its position (1 is the first) or its share token.
-  <code>.json</code> gives the entry as <code>/ls</code> does, with its
-  <code>position</code> and <code>shareUrl</code>; <code>/s</code> gives its
-  share link as text. Encrypted contents stay sealed: the entry's
-  <code>envelope</code> holds its key.
-</p>
-
-<h4>Encrypted views</h4>
-<p>
-  The link is <code>/v/&lt;token&gt;#&lt;base64url(view key)&gt;</code>. The
-  view key is HKDF-SHA-256(K, empty salt, info
+  An encrypted view's link is
+  <code>/v/&lt;token&gt;#&lt;base64url(view key)&gt;</code>. The view key is
+  HKDF-SHA-256(K, empty salt, info
   <code>kurobako/v6/view/&lt;viewId&gt;</code>), 16 bytes.
 </p>
 <p>
-  Each entry carries an <code>envelope</code>: the item key sealed with the
-  view key under <code>kurobako/v6/view-entry/&lt;viewId&gt;</code>. Sends
-  to a namespace with an active view add <code>View-Token</code> and
+  Each of its entries, in <code>/v/&lt;token&gt;/ls</code>, carries its
+  <code>viewId</code> and an <code>envelope</code>: the item key sealed with
+  the view key under <code>kurobako/v6/view-entry/&lt;viewId&gt;</code>.
+  Sends to a namespace with an active view add <code>View-Token</code> and
   <code>View-Envelope</code>, or get <code>409</code>.
 </p>
-

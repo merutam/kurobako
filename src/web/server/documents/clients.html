@@ -1,0 +1,372 @@
+<!--
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  Copyright (C) 2026 Kurobako contributors
+-->
+<!-- The body of /k/clients; src/web/server/documents.tsx puts it in the layout. -->
+<hgroup class="heading-1"><h1>Clients</h1><p class="heading-jp" lang="ja" aria-hidden="true">道具</p></hgroup>
+<p class="intro">
+  The ways to use a Kurobako server: the browser, <code>curl</code>,
+  <code>k.mjs</code> on the command line and <code>ksync</code> on the
+  desktop. Every server speaks the same <a href="/k/protocol">protocol</a>,
+  so each works with any of them.
+</p>
+<p class="page-parts">
+  <a href="#browser">Browser</a> · <a href="#curl">curl</a> · <a href="#cli">k.mjs</a> · <a href="#ksync">ksync</a>
+</p>
+
+<h3>Namespaces</h3>
+<p>
+  A namespace is a short queue of items, texts and files, newest first.
+  There are no accounts: whoever knows its address can read and write it.
+</p>
+<ul>
+  <li>
+    A <strong>plain</strong> namespace, <code>/&lt;name&gt;</code>, is
+    stored as it is sent. Any name works, and it comes into being with the
+    first thing sent to it.
+  </li>
+  <li>
+    An <strong>encrypted</strong> namespace,
+    <code>/e#&lt;secret name&gt;</code>, is sealed by the client. The name,
+    after the <code>#</code>, never reaches the server: it is the key, so
+    pick a long random one. The browser, <code>k.mjs</code> and
+    <code>ksync</code> open encrypted namespaces; <code>curl</code> only
+    sees them sealed.
+  </li>
+</ul>
+<p>
+  On a private server, every client needs its key:
+  <code>-H "Authorization: Bearer &lt;key&gt;"</code> for curl,
+  <code>KUROBAKO_KEY</code> for k.mjs, and a login in the browser.
+</p>
+
+<hgroup class="heading-2"><h2 id="browser">Browser</h2><p class="heading-jp" lang="ja" aria-hidden="true">窓</p></hgroup>
+<p>
+  Open <code>/&lt;name&gt;</code> or <code>/e#&lt;secret name&gt;</code> on
+  each device, and they share the same box. A page follows its namespace
+  live: what one device sends shows on the others at once.
+</p>
+<ul>
+  <li>
+    <strong>Install it</strong> as an app, from the browser's menu (<em>Add
+    to Home Screen</em> or <em>Install</em>). It opens without the browser
+    around it.
+  </li>
+  <li>
+    <strong>Share to it.</strong> Once installed, Kurobako is in the system's
+    share sheet: text, links and files shared from another app wait on the
+    device until you pick the namespace that takes them.
+  </li>
+  <li>
+    <strong>Notifications</strong>, when the server sends them, are turned on
+    per namespace and per device, with <em>notify</em> on its page.
+  </li>
+  <li>
+    <strong>Encrypted namespaces</strong> are sealed and opened in the page;
+    the secret name is never stored. Plain namespaces you opened are listed
+    on this device, for the home page and the share sheet to offer.
+  </li>
+  <li>
+    <strong>Share links</strong> open one item, or a view of several, without
+    revealing the namespace; an encrypted one carries its key after the
+    <code>#</code>.
+  </li>
+</ul>
+
+<hgroup class="heading-2"><h2 id="curl">curl</h2><p class="heading-jp" lang="ja" aria-hidden="true">素手</p></hgroup>
+<p>
+  Plain namespaces need nothing but <code>curl</code>. <code>$BOX</code> is
+  the site (<code>BOX=https://&lt;site&gt;</code>) and <code>ns</code> a
+  namespace. Answers are JSON, and so are errors:
+  <code>{"error": "…"}</code>.
+</p>
+<p>
+  Where a path has <code>1</code>, it stands for an item, given as any of:
+</p>
+<ul>
+  <li>its position, <code>1</code> being the newest;</li>
+  <li>its six-letter ID;</li>
+  <li>
+    its name or the start of it, ignoring case:
+    <code>$BOX/ns/report</code> finds <code>Report 2024.pdf</code>.
+  </li>
+</ul>
+<h4>Reading</h4>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Command</th>
+        <th>Answer</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>curl $BOX/ns/ls</code></td>
+        <td>the queue as JSON, newest first</td>
+      </tr>
+      <tr>
+        <td><code>curl "$BOX/ns/ls?summary"</code></td>
+        <td>the same, long texts cut to a <code>preview</code></td>
+      </tr>
+      <tr>
+        <td><code>curl "$BOX/ns/ls?limit=1"</code></td>
+        <td>only the <code>n</code> newest (with <code>summary</code> too)</td>
+      </tr>
+      <tr>
+        <td><code>curl $BOX/ns/1</code></td>
+        <td>its contents (<code>/c</code> is the same)</td>
+      </tr>
+      <tr>
+        <td><code>curl -OJ $BOX/ns/1/d</code></td>
+        <td>saved under its own name</td>
+      </tr>
+      <tr>
+        <td><code>curl -r 0-1023 $BOX/ns/1</code></td>
+        <td>part of a file</td>
+      </tr>
+      <tr>
+        <td><code>curl $BOX/ns/1.json</code></td>
+        <td>the item, its <code>position</code> and <code>shareUrl</code></td>
+      </tr>
+      <tr>
+        <td><code>curl $BOX/ns/1/s</code></td>
+        <td>its share link, as text; one per item, always the same</td>
+      </tr>
+      <tr>
+        <td><code>curl $BOX/ns/log.json</code></td>
+        <td>the addresses that opened the namespace</td>
+      </tr>
+      <tr>
+        <td><code>websocat wss://&lt;site&gt;/ns/live</code></td>
+        <td>a line of JSON per change</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h4>Writing</h4>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Command</th>
+        <th>Does</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>curl -d 'hello' $BOX/ns/new</code></td>
+        <td>sends a text</td>
+      </tr>
+      <tr>
+        <td><code>curl --data-binary @notes.md $BOX/ns/new</code></td>
+        <td>a text from a file, line breaks kept (<code>-d @file</code> drops them, as curl does)</td>
+      </tr>
+      <tr>
+        <td><code>curl -H 'X-Text-Name: notes.md' -d '# hi' $BOX/ns/new</code></td>
+        <td>a text with its name (percent-encoded); without one, it goes by its first words</td>
+      </tr>
+      <tr>
+        <td><code>curl -T photo.jpg $BOX/ns/</code></td>
+        <td>sends a file, named after it (mind the final <code>/</code>)</td>
+      </tr>
+      <tr>
+        <td><code>curl -H 'Burn: 1' -d 'once' $BOX/ns/new</code></td>
+        <td>deleted when first read</td>
+      </tr>
+      <tr>
+        <td><code>curl -H 'Reads: 3' -H 'Expires-In: 3600' -d 'hi' $BOX/ns/new</code></td>
+        <td>three reads, gone after an hour</td>
+      </tr>
+      <tr>
+        <td><code>curl -H 'If-Match: "&lt;updatedAt&gt;"' -d 'changed' $BOX/ns/1/e</code></td>
+        <td>replaces a text's contents if unchanged since that version; before any change, use <code>createdAt</code></td>
+      </tr>
+      <tr>
+        <td><code>curl -d 'new name' $BOX/ns/1/n</code></td>
+        <td>renames it; an empty name gives a text back its default</td>
+      </tr>
+      <tr>
+        <td><code>curl -X DELETE $BOX/ns/1</code></td>
+        <td>deletes it</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<p>
+  Sending what is already in the queue moves that item to the top instead;
+  <code>-H 'No-Dedup: 1'</code> sends it again.
+</p>
+<h4>Backups</h4>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Command</th>
+        <th>Does</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>curl -OJ $BOX/ns/zip</code></td>
+        <td>the namespace as <code>ns-&lt;date&gt;.zip</code> (<code>/tar</code> for a tar)</td>
+      </tr>
+      <tr>
+        <td><code>curl -OJ "$BOX/ns/zip?since=2026-10-01"</code></td>
+        <td>only items sent or changed since; deletions are not recorded</td>
+      </tr>
+      <tr>
+        <td><code>curl -D - -OJ "$BOX/ns/zip?max=100000000"</code></td>
+        <td>in parts within that size, headers included; while more remain, <code>X-Kurobako-Next</code> goes back as <code>?after=</code></td>
+      </tr>
+      <tr>
+        <td><code>curl -T ns-2026-10-06.zip $BOX/ns/import</code></td>
+        <td>puts it back, skipping what is already there</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h4 id="bundles">Bundles</h4>
+<p>
+  A bundle sends texts and files together as one item, so that a Markdown
+  text shows with its images. It is a tar whose first entry is the
+  manifest, <code>kurobako.json</code>
+  (see <a href="/k/protocol#bundle-format">its format</a>).
+</p>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Command</th>
+        <th>Does</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>tar -cf notes.tar kurobako.json notes.md assets/photo.png</code></td>
+        <td>makes one, the manifest first</td>
+      </tr>
+      <tr>
+        <td><code>curl -T notes.tar $BOX/ns/</code></td>
+        <td>sends it</td>
+      </tr>
+      <tr>
+        <td><code>curl -X POST -T notes.tar -H 'If-Match: "&lt;updatedAt&gt;"' $BOX/ns/1/e</code></td>
+        <td>replaces it with another (<code>X-Filename</code> renames it)</td>
+      </tr>
+      <tr>
+        <td><code>curl -OJ $BOX/ns/1/d &amp;&amp; tar -xf notes.tar</code></td>
+        <td>gets it back</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h4>Share links</h4>
+<p>
+  <code>/i/&lt;token&gt;</code>, from <code>$BOX/ns/1/s</code>, opens one
+  item without revealing its namespace, until the item is gone.
+  <code>/v/&lt;token&gt;</code> is a view: a list of item links, made on the
+  namespace's page, which gains each new send.
+</p>
+<p>
+  <code>curl $BOX/v/&lt;token&gt;/ls</code> lists a view's items as JSON,
+  and <code>$BOX/v/&lt;token&gt;/2</code> is its second item, with
+  <code>/c</code>, <code>/d</code>, <code>.json</code> and <code>/s</code>
+  as usual. <code>/i/&lt;token&gt;/ls</code> lists the one shared item.
+</p>
+<h4>Encrypted namespaces</h4>
+<p>
+  curl reaches them, but only sees what the server sees:
+  <code>curl $BOX/e/&lt;id&gt;/ls</code> lists sealed items, and
+  <code>curl -OJ $BOX/e/&lt;id&gt;/zip</code> backs them up, still sealed,
+  without the name. To read or write them, use <a href="#cli">k.mjs</a>.
+</p>
+
+<hgroup class="heading-2"><h2 id="cli">k.mjs</h2><p class="heading-jp" lang="ja" aria-hidden="true">文字</p></hgroup>
+<p>
+  <a href="/k.mjs"><code>k.mjs</code></a> is the command line for every
+  namespace, encrypted ones included. It takes curl's options, and runs on
+  Node 20+ or Bun with no dependencies:
+</p>
+<pre><code>curl -O $BOX/k.mjs
+node k.mjs "$BOX/e#&lt;secret name&gt;"   # or bun k.mjs
+nix run github:merutam/kurobako#k -- "$BOX/e#&lt;secret name&gt;"</code></pre>
+<p>
+  Every curl command above works as <code>node k.mjs</code>. On a plain
+  namespace, it is sent as it is. On an encrypted one, put
+  <code>"$BOX/e#&lt;secret name&gt;"</code> in place of <code>$BOX/ns</code>:
+  it seals what it sends, opens what comes back, and adds the write key
+  and, for edits, the <code>If-Match</code>.
+</p>
+<pre><code>node k.mjs -d 'hello' "$BOX/e#&lt;secret name&gt;/new"
+node k.mjs -T photo.jpg "$BOX/e#&lt;secret name&gt;/"
+node k.mjs "$BOX/e#&lt;secret name&gt;/1"
+node k.mjs "$BOX/e#&lt;secret name&gt;/1/s"      # a link to it alone, with its key</code></pre>
+<p>
+  It does more than curl:
+</p>
+<ul>
+  <li>
+    <strong>Export</strong> every item into a folder:
+    <code>node k.mjs -O "$BOX/e#&lt;secret name&gt;"</code>.
+  </li>
+  <li>
+    <strong>Follow</strong> a namespace, a line per change:
+    <code>node k.mjs "$BOX/e#&lt;secret name&gt;/live"</code>.
+  </li>
+  <li>
+    <strong>Play</strong> media as it arrives:
+    <code>node k.mjs play "$BOX/e#&lt;secret name&gt;/1"</code> (mpv, seeking
+    included), or <code>serve</code> for any player.
+  </li>
+  <li>
+    <strong>Open shared links</strong>, item or view, with the key after the
+    <code>#</code>: <code>node k.mjs "$BOX/v/&lt;token&gt;#&lt;view-key&gt;/ls"</code>.
+  </li>
+  <li>
+    <strong>Read backups offline</strong>, encrypted ones decrypted with their
+    name: <code>node k.mjs './backup#&lt;secret name&gt;/ls'</code>.
+  </li>
+</ul>
+<p>
+  <code>node k.mjs --help</code> shows it all.
+</p>
+
+<hgroup class="heading-2"><h2 id="ksync">ksync</h2><p class="heading-jp" lang="ja" aria-hidden="true">写し</p></hgroup>
+<p>
+  <code>ksync</code> keeps a Linux desktop's clipboard and a namespace in
+  step: what you copy is sent to the namespace, and the newest text there
+  is put on your clipboard. Copy on your phone in the browser, paste on
+  your computer, and the other way around.
+</p>
+<ul>
+  <li>
+    <strong>Texts only.</strong> Files, images and items deleted once read
+    are left alone.
+  </li>
+  <li>
+    <strong>Encrypted by default.</strong> The first run picks a random
+    encrypted namespace and writes it to
+    <code>~/.config/ksync/config.toml</code>; open the same address in a
+    browser to see it.
+  </li>
+  <li>
+    <strong>Any desktop:</strong> Wayland compositors with a data-control
+    protocol (Sway, Hyprland, KDE Plasma, niri, COSMIC…), X11, and GNOME
+    through XWayland.
+  </li>
+</ul>
+<pre><code>nix run github:merutam/kurobako#ksync
+# or, from the source, with a Rust toolchain:
+cargo build --release --manifest-path clients/ksync/Cargo.toml</code></pre>
+<pre><code>server = "https://&lt;site&gt;"
+namespace = "e#&lt;secret name&gt;"   # without e#, a plain namespace
+
+[clipboard]
+selection = "clipboard"           # or "primary", the middle-click selection</code></pre>
+<p>
+  It runs until stopped, retrying when the connection drops, and does not
+  yet reach private servers. Its
+  <a class="external-link" href="https://github.com/merutam/kurobako/tree/main/clients/ksync" target="_blank" rel="noopener">README</a>
+  shows how to start it with your session.
+</p>

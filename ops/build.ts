@@ -61,7 +61,7 @@ const wrangler = await Bun.file(join(root, "wrangler.jsonc")).text();
 const basePath =
   process.env.BASE_PATH?.trim() || /"BASE_PATH":\s*"([^"]*)"/.exec(wrangler)?.[1]?.trim();
 if (basePath) {
-  console.log(`BASE_PATH is ${basePath}: the Worker renders the protocol and the licenses.`);
+  console.log(`BASE_PATH is ${basePath}: the Worker renders the documents.`);
 } else {
   const assets = await loadAssets(async () => JSON.stringify(manifest));
   const site = siteViewOf(assets, "", null);

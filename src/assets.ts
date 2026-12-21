@@ -43,7 +43,7 @@ export const ICON_FILES = [
 ];
 
 /** Served by Cloudflare without the Worker (ops/build.ts); the app renders them too. */
-export const STATIC_PAGES = ["k/protocol", "k/licenses"] as const;
+export const STATIC_PAGES = ["k/protocol", "k/clients", "k/licenses"] as const;
 export type StaticPage = (typeof STATIC_PAGES)[number];
 
 export const isFixedFile = (path: string) =>

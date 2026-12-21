@@ -5,6 +5,7 @@
 import { raw } from "hono/html";
 import type { StaticPage } from "../../assets";
 import { Layout, renderPage, type SiteView } from "./components/layout";
+import clientsHtml from "./documents/clients.html" with { type: "text" };
 import licensesHtml from "./documents/licenses.html" with { type: "text" };
 import protocolHtml from "./documents/protocol.html" with { type: "text" };
 
@@ -39,6 +40,10 @@ export const ProtocolPage = ({ site }: { site: SiteView }) => (
   <DocumentPage site={site} title="Protocol" mainClass="prose" html={text(protocolHtml)} />
 );
 
+export const ClientsPage = ({ site }: { site: SiteView }) => (
+  <DocumentPage site={site} title="Clients" mainClass="prose" html={text(clientsHtml)} />
+);
+
 export const LicensesPage = ({ site }: { site: SiteView }) => (
   <DocumentPage
     site={site}
@@ -50,5 +55,6 @@ export const LicensesPage = ({ site }: { site: SiteView }) => (
 
 export const STATIC_PAGE_RENDERERS: Record<StaticPage, (site: SiteView) => string> = {
   "k/protocol": (site) => renderPage(<ProtocolPage site={site} />),
+  "k/clients": (site) => renderPage(<ClientsPage site={site} />),
   "k/licenses": (site) => renderPage(<LicensesPage site={site} />),
 };

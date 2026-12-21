@@ -3,9 +3,9 @@
 
 import { Hono } from "hono";
 import { createStats, STATS_TTL_MS } from "../application/stats";
-import { LICENSES_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../domain/routing";
+import { CLIENTS_PATH, LICENSES_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../domain/routing";
 import { renderPage } from "../web/server/components/layout";
-import { LicensesPage, ProtocolPage } from "../web/server/documents";
+import { ClientsPage, LicensesPage, ProtocolPage } from "../web/server/documents";
 import { HomePage } from "../web/server/home";
 import { NamespacePage } from "../web/server/namespace";
 import { SharePage } from "../web/server/share";
@@ -16,10 +16,11 @@ import { hasBearer } from "./session";
 export const siteRoutes = (api: Api) => {
   const app = new Hono<AppEnv>();
   const { page, pageView, publicConfig, siteView, config } = api;
-  // Rendered once. On Cloudflare, ops/build.ts usually serves protocol and licenses as assets.
+  // Rendered once. On Cloudflare, ops/build.ts usually serves these documents as assets.
   const pages = {
     home: renderPage(<HomePage site={siteView} config={config} />),
     protocol: renderPage(<ProtocolPage site={siteView} />),
+    clients: renderPage(<ClientsPage site={siteView} />),
     licenses: renderPage(<LicensesPage site={siteView} />),
     encrypted: renderPage(
       <NamespacePage
@@ -36,6 +37,7 @@ export const siteRoutes = (api: Api) => {
 
   app.get("/", (c) => pageView(c, pages.home));
   app.get(PROTOCOL_PATH, (c) => page(c, pages.protocol));
+  app.get(CLIENTS_PATH, (c) => page(c, pages.clients));
   app.get(LICENSES_PATH, (c) => page(c, pages.licenses));
   // The secret name lives in the fragment, which never reaches the server.
   app.get("/e", (c) => pageView(c, pages.encrypted));

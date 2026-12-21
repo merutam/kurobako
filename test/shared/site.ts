@@ -86,7 +86,15 @@ export const siteTests = (harness: Harness, tools: Tools) => {
     test("controls are words: decorative marks are hidden from assistive technology", async () => {
       const ns = fresh();
       await sendText(ns, "no icons");
-      for (const path of ["/", `/${ns}`, `/${ns}/log`, "/k/protocol", "/k/licenses", "/k/share"]) {
+      for (const path of [
+        "/",
+        `/${ns}`,
+        `/${ns}/log`,
+        "/k/protocol",
+        "/k/clients",
+        "/k/licenses",
+        "/k/share",
+      ]) {
         const html = await (await call(path)).text();
         expect(html, path).not.toContain("data-icon");
         // No mark above the pages: only the home page's plate draws one.

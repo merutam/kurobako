@@ -98,7 +98,7 @@ export const AdminPage = ({
         </Heading>
         <p class="hint">
           Every namespace as a zip or a tar. Items that delete when opened are left out. A backup
-          larger than a request may be split in parts: see the protocol page.
+          larger than a request may be split in parts: see the clients page.
         </p>
         <p class="actions">
           <button id="backup-zip" type="button">

@@ -6,7 +6,13 @@
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
-import { ADMIN_PATH, LICENSES_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../domain/routing";
+import {
+  ADMIN_PATH,
+  CLIENTS_PATH,
+  LICENSES_PATH,
+  PROTOCOL_PATH,
+  WELL_KNOWN_PATH,
+} from "../domain/routing";
 import { renderPage } from "../web/server/components/layout";
 import { LoginPage } from "../web/server/login";
 import { type Api, type AppContext, type AppEnv, jsonError } from "./context";
@@ -44,6 +50,7 @@ export const accessGuard = (api: Api, key: string) => {
     path === LOGIN_PATH ||
     path === WELL_KNOWN_PATH ||
     path === PROTOCOL_PATH ||
+    path === CLIENTS_PATH ||
     path === LICENSES_PATH ||
     path === "/k/healthz" ||
     path === ADMIN_PATH ||

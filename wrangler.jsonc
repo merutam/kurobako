@@ -76,7 +76,7 @@
 
   // What is in dist/ is served straight from Workers Static Assets, which costs
   // no Worker request or CPU: the bundled scripts and styles (/k/assets/, named
-  // by their contents), sw.js, k.mjs, the icons and the protocol and licenses.
+  // by their contents), sw.js, k.mjs, the icons and the documents (protocol, clients, licenses).
   // Everything else, pages with data included, goes to the Worker.
   "assets": {
     "directory": "./dist",

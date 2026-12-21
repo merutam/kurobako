@@ -10,6 +10,7 @@ import { type NamespaceRef, objectName, plainName, SHARE_TOKEN_PATTERN, sealedNa
 /** Fixed, whatever the base path, so clients can find any server. */
 export const WELL_KNOWN_PATH = "/.well-known/kurobako";
 export const PROTOCOL_PATH = "/k/protocol";
+export const CLIENTS_PATH = "/k/clients";
 export const LICENSES_PATH = "/k/licenses";
 /** A client of another version cannot open this server's encrypted items (k.mjs: PROTOCOL). */
 export const PROTOCOL_VERSION = 8;

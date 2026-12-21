@@ -11,7 +11,9 @@ curl -T photo.jpg https://kurobako.mugens.org/myns/    # send a file
 curl https://kurobako.mugens.org/myns/1                # the newest item
 ```
 
-Every instance documents its whole API, plain and encrypted, at `/k/protocol`.
+Every instance shows how to use it, from the browser, curl, `k.mjs` or
+`ksync`, at `/k/clients`, and documents its whole API, plain and encrypted, at
+`/k/protocol`.
 
 ## Running an instance
 
@@ -210,7 +212,7 @@ curl -H "Authorization: Bearer $ADMIN_KEY" -o backup.tar https://box.example/k/a
 curl -H "Authorization: Bearer $ADMIN_KEY" -T backup.tar https://box.example/k/a/import
 ```
 
-On Cloudflare, requests are capped at 100 MB: `/k/protocol` shows how to back
+On Cloudflare, requests are capped at 100 MB: `/k/clients` shows how to back
 up in parts.
 
 ## Development

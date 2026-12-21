@@ -105,9 +105,9 @@ export const Layout = ({
           {scripts.length ? (
             <noscript>
               <p class="noscript">
-                This page needs JavaScript. Without it, plain namespaces work with curl, as{" "}
-                <a href={`${basePath}/k/protocol`}>the protocol</a> shows, and encrypted ones with{" "}
-                <a href={`${basePath}/k.mjs`}>k.mjs</a>, its command-line client.
+                This page needs JavaScript. Without it, plain namespaces work with curl and
+                encrypted ones with k.mjs, as <a href={`${basePath}/k/clients`}>the clients</a> page
+                shows.
               </p>
             </noscript>
           ) : null}
@@ -141,16 +141,21 @@ export const Layout = ({
           <nav class="footer-links" aria-label="Site">
             <ul>
               <li>
-                <a href={`${basePath}/k/protocol`}>protocol</a>
+                <a href={`${basePath}/k/clients`}>clients</a>
               </li>
               <li>
-                <a href={`${basePath}/k/licenses`}>licenses</a>
+                <a href={`${basePath}/k/protocol`}>protocol</a>
               </li>
             </ul>
             <ul>
               <li>
                 <a href={`${basePath}/k/theme`}>theme</a>
               </li>
+              <li>
+                <a href={`${basePath}/k/licenses`}>licenses</a>
+              </li>
+            </ul>
+            <ul>
               <li>
                 <a
                   class="external-link"

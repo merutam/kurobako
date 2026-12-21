@@ -1,8 +1,10 @@
 # Development
 
 The API and the encrypted formats are documented on every instance at
-`/k/protocol` (`src/web/server/documents/protocol.html`). This file is what the
-code and that page do not say.
+`/k/protocol` (`src/web/server/documents/protocol.html`), for whoever writes a
+server or a client; how to use one (browser, curl, `k.mjs`, `ksync`) is at
+`/k/clients` (`clients.html`). This file is what the code and those pages do
+not say.
 
 ## Layout
 
