@@ -60,7 +60,7 @@ describe("bun server", () => {
     expect((await call("/favicon.ico")).headers.get("content-type")).toBe("image/x-icon");
     const favicon = await call("/favicon.svg");
     expect(favicon.headers.get("content-type")).toBe("image/svg+xml");
-    expect(await favicon.text()).toContain('viewBox="0 0 120 120"');
+    expect(await favicon.text()).toContain("<title>Kurobako</title>");
     expect((await call("/apple-touch-icon.png")).status).toBe(200);
   });
 
