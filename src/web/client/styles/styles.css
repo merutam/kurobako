@@ -396,10 +396,21 @@ p {
   gap: var(--space-5) var(--space-7);
   width: min(var(--col), 100% - 2 * var(--page-gutter));
   margin: var(--gap-section) auto 0;
-  padding: var(--space-5) 0 var(--space-6);
+  /* The page runs under the system's navigation bar (viewport-fit=cover):
+     the last line ends above it. */
+  padding: var(--space-5) 0 calc(var(--space-6) + env(safe-area-inset-bottom));
   border-top: var(--line-thin);
   color: var(--muted);
   font-size: var(--size-small);
+}
+/* Firefox for Android shows its toolbars again at the page's end, over it,
+   without room to scroll past them: the footer leaves that room, the
+   toolbars' height (large viewport less small). Elsewhere they retract, or
+   on a desktop both viewports are one, and this adds nothing. */
+@supports (-moz-appearance: none) {
+  .site-footer {
+    padding-bottom: calc(var(--space-6) + max(env(safe-area-inset-bottom), 100lvh - 100svh));
+  }
 }
 .site-footer p,
 .site-footer ul {
