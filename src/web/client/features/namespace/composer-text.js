@@ -15,6 +15,7 @@ import {
 import { h } from "../../shared/dom.js";
 import { textSizeText } from "../../shared/limits.js";
 import { createComposerPreview } from "./preview.js";
+import { createWritingMode } from "./writing-mode.js";
 
 const LANGUAGE_KEY = "kurobako-text-language";
 const encoder = new TextEncoder();
@@ -45,6 +46,7 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
   });
   textInputParent.insertBefore(editor.editor, textInputNext);
   textLanguage.parentElement.append(editor.position);
+  createWritingMode({ form: textInput.form, textarea: textInput, editor });
 
   const newTab = (base = "text", language = textLanguage.value) => ({
     base,

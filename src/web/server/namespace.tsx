@@ -127,6 +127,10 @@ export const NamespacePage = ({
                   <button id="preview-toggle" type="button" class="tertiary" aria-pressed="false">
                     preview
                   </button>
+                  {/* A phone expands on its own when the text is touched (writing-mode.js). */}
+                  <button id="expand-toggle" type="button" class="tertiary">
+                    expand
+                  </button>
                   <p id="text-limit" class="hint">
                     {textSizeText(0, maxTextBytes)}
                   </p>
@@ -194,6 +198,9 @@ export const NamespacePage = ({
                 </p>
               </div>
               <p id="send-summary" class="hint" aria-live="polite" />
+              <button id="writing-done" type="button" class="tertiary" hidden>
+                done
+              </button>
               <button id="cancel-edit" type="button" hidden>
                 Cancel
               </button>

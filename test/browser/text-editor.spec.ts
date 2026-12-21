@@ -3,52 +3,134 @@ import { expect, test } from "@playwright/test";
 const production = "http://127.0.0.1:33110";
 
 for (const language of ["md", ""]) {
-  test(`large ${language || "plain"} texts keep only visible line numbers`, async ({ page }) => {
+  test(`${language || "plain"} texts wrap, grow with the text and show no line numbers`, async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${production}/editor${Date.now()}`);
     await expect(page.locator("#send-button")).toBeEnabled();
     await page.locator("#text-language").selectOption(language);
-    const text = `${"a long wrapped line ".repeat(12)}\n\n`.repeat(1000);
     const input = page.locator("#text");
-    await input.fill(text);
-    const rows = page.locator(".text-editor-line");
-    await input.evaluate((textarea: HTMLTextAreaElement) => {
-      textarea.scrollTop = 0;
-    });
-    await expect(rows.first()).toHaveText("1");
-    expect(await rows.count()).toBeLessThan(100);
+    const editor = page.locator(".text-editor");
+    const height = () => editor.evaluate((element) => element.getBoundingClientRect().height);
+
+    const empty = await height();
+    await input.fill("a line\n".repeat(12));
+    await expect.poll(height).toBeGreaterThan(empty);
+    await input.fill("a line\n".repeat(400));
+    const tallest = await height();
+    expect(tallest).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) * 0.6 + 1);
+    await input.fill("short");
+    await expect.poll(height).toBe(empty);
+
+    // Every line wraps: nothing scrolls sideways.
+    await input.fill("a long wrapped line ".repeat(60));
+    expect(await input.evaluate((textarea) => textarea.scrollWidth <= textarea.clientWidth)).toBe(
+      true,
+    );
+    await expect(page.locator(".text-editor-line")).toHaveCount(0);
+
+    // Past the coloring limit the textarea shows its own letters.
+    await input.fill(`${"a long wrapped line ".repeat(12)}\n\n`.repeat(1000));
     const color = await input.evaluate((textarea) => getComputedStyle(textarea).color);
     expect(color).not.toBe("rgba(0, 0, 0, 0)");
-
-    // Resizing must remeasure wrapped rows, including blank and trailing lines.
-    await page.setViewportSize({ width: 640, height: 720 });
     await input.evaluate((textarea: HTMLTextAreaElement) => {
-      textarea.scrollTop = textarea.scrollHeight;
-      textarea.setSelectionRange(0, textarea.value.length);
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      textarea.focus();
     });
-    await expect(rows.last()).toHaveText("2001");
-    expect(await rows.count()).toBeLessThan(100);
-    await expect(page.locator(".text-editor-position")).toHaveText(`2001:1 (${text.length})`);
-    if (language === "md") {
-      const heights = await input.evaluate((textarea: HTMLTextAreaElement) => {
-        const code = document.querySelector(".text-editor-highlight code") as HTMLElement;
-        const style = getComputedStyle(textarea);
-        const padding =
-          Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
-        return { textarea: textarea.scrollHeight, mirror: code.offsetHeight + padding };
-      });
-      expect(Math.abs(heights.textarea - heights.mirror)).toBeLessThan(2);
-    }
+    await expect(page.locator(".text-editor-position")).toHaveText("Ln 2001, Col 1");
 
-    // Going back below the limit restores colors and the full small gutter.
+    // Below it, colors come back.
     await input.fill("# Small again\n");
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first().locator("span").first()).toHaveText("1");
     await expect(page.locator(".text-editor-highlight code")).toHaveText("# Small again\n ");
     expect(errors).toEqual([]);
   });
 }
+
+test("a selected empty line is marked where it is", async ({ page }) => {
+  await page.goto(`${production}/emptyline${Date.now()}`);
+  await expect(page.locator("#send-button")).toBeEnabled();
+  const input = page.locator("#text");
+  await input.fill("first\n\nthird");
+  await input.evaluate((textarea: HTMLTextAreaElement) => {
+    textarea.focus();
+    textarea.setSelectionRange(0, textarea.value.length);
+  });
+  const marker = page.locator(".text-editor-selected-empty-line");
+  await expect(marker).toHaveCount(1);
+  const [line, top] = await marker.evaluate((element) => {
+    const style = getComputedStyle(document.querySelector("#text") as HTMLElement);
+    return [
+      Number.parseFloat(style.lineHeight),
+      Number.parseFloat((element as HTMLElement).style.top),
+    ];
+  });
+  const padding = await input.evaluate((textarea) =>
+    Number.parseFloat(getComputedStyle(textarea).paddingTop),
+  );
+  // The second line: one line below the first.
+  expect(Math.abs(top - (padding + line))).toBeLessThan(2);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("touching the text opens it over the screen, and Back closes it", async ({ page }) => {
+    await page.goto(`${production}/writing${Date.now()}`);
+    await expect(page.locator("#send-button")).toBeEnabled();
+    const form = page.locator("#send-form");
+    const top = await page.evaluate(() => window.scrollY);
+    await expect(page.locator("#expand-toggle")).toBeHidden();
+    await page.locator("#text").tap();
+    await expect(form).toHaveClass(/writing/);
+    await expect(page.locator("#text")).toBeFocused();
+    // Not scrolled to the form's top: it covers what is visible instead.
+    expect(await page.evaluate(() => window.scrollY)).toBe(top);
+    const box = await page.locator("#send-form > fieldset").boundingBox();
+    expect(box?.y).toBe(0);
+    expect(box?.height).toBe(844);
+    await expect(page.locator("#writing-done")).toBeVisible();
+    await expect(page.locator("#send-button")).toBeInViewport();
+
+    await page.goBack();
+    await expect(form).not.toHaveClass(/writing/);
+    expect(page.url()).toContain("/writing");
+
+    await page.locator("#text").tap();
+    await expect(form).toHaveClass(/writing/);
+    await page.locator("#writing-done").tap();
+    await expect(form).not.toHaveClass(/writing/);
+    await expect(page.locator("#text")).not.toBeFocused();
+  });
+
+  test("sending closes it", async ({ page }) => {
+    const ns = `writingsend${Date.now()}`;
+    await page.goto(`${production}/${ns}`);
+    await expect(page.locator("#send-button")).toBeEnabled();
+    await page.locator("#text").tap();
+    await page.locator("#text").fill("from the phone");
+    await page.locator("#send-button").tap();
+    await expect(page.locator("#send-form")).not.toHaveClass(/writing/);
+    await expect(page.locator("#status")).toContainText("Sent");
+  });
+});
+
+test("on a desktop, expand opens it and Escape closes it", async ({ page }) => {
+  await page.goto(`${production}/expand${Date.now()}`);
+  await expect(page.locator("#send-button")).toBeEnabled();
+  const form = page.locator("#send-form");
+  await page.locator("#text").click();
+  await expect(form).not.toHaveClass(/writing/);
+  await page.locator("#expand-toggle").click();
+  await expect(form).toHaveClass(/writing/);
+  await expect(page.locator("#text")).toBeFocused();
+  const box = await page.locator(".text-editor").boundingBox();
+  expect(box?.height).toBeGreaterThan((page.viewportSize()?.height ?? 0) / 2);
+  await page.keyboard.press("Escape");
+  await expect(form).not.toHaveClass(/writing/);
+  await expect(page.locator("#text")).toBeFocused();
+});
 
 test("copying a text starts the clipboard write before its download finishes", async ({
   page,

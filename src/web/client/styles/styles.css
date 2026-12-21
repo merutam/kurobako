@@ -630,7 +630,6 @@ button:disabled:hover {
   .recent-open,
   .file-list button.file-name,
   button.media-preview,
-  .text-resize-handle,
   .tabs [role="tab"],
   .tab-add,
   .tab-close
@@ -1752,52 +1751,45 @@ dialog.image-viewer::backdrop {
   gap: var(--space-2);
 }
 
-/* The editor: a textarea over its colored copy, numbers in a gutter. */
+/* The editor: a textarea over its colored copy, as plain as GNOME's Text
+   Editor: no line numbers, every line wrapped, room around the text. It
+   grows with its text (see createTextEditor) between these heights. */
 .text-editor {
   position: relative;
-  height: min(45dvh, 30rem);
-  min-height: 18rem;
+  height: 12rem;
+  min-height: 12rem;
+  max-height: min(60dvh, 40rem);
   overflow: hidden;
   border: var(--line-field);
   background: var(--panel);
-  resize: vertical;
-  /* `--line-number-width` is set here in ch: measure it in the gutter's font. */
   font-family: var(--font);
   font-size: var(--size-list);
-  --gutter-size: calc(var(--line-number-width, 3ch) + 2 * var(--space-2) + var(--line));
-  --editor-pad: 6px var(--space-2);
+  --editor-pad: var(--space-3) var(--space-4);
 }
-.text-editor > :is(textarea, pre.text-editor-highlight, pre.text-editor-lines) {
+/* Filling its parent: the composer's writing mode. */
+.text-editor.fill {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+.text-editor > :is(textarea, pre.text-editor-highlight) {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
   margin: 0;
   padding: var(--editor-pad);
   border: 0;
-  /* The wrapper clips these adjoining layers to one shared radius. */
   border-radius: 0;
   font-family: var(--font);
   font-size: var(--size-list);
   line-height: 1.6;
-  overflow-wrap: normal;
-  white-space: pre;
-}
-.text-editor > :is(textarea, pre.text-editor-highlight) {
-  inset: 0 0 0 var(--gutter-size);
-  width: calc(100% - var(--gutter-size));
-  height: 100%;
-  min-height: 0;
-  max-height: none;
-  overflow: auto;
-  tab-size: 2;
-}
-.text-editor > pre.text-editor-lines {
-  inset: 0 auto 0 0;
-  width: var(--gutter-size);
-  overflow: hidden;
-  border-right: var(--line-thin);
-  background: var(--panel);
-  color: var(--muted);
-  text-align: right;
-  user-select: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
 }
 .text-editor > pre.text-editor-highlight {
   overflow: hidden;
@@ -1806,6 +1798,7 @@ dialog.image-viewer::backdrop {
 }
 .text-editor > textarea {
   z-index: 1;
+  overflow: hidden auto;
   resize: none;
   background: transparent;
   caret-color: var(--accent);
@@ -1820,16 +1813,11 @@ dialog.image-viewer::backdrop {
   background: var(--accent-soft);
   color: transparent;
 }
-.text-editor-highlight code,
-.text-editor-lines > span,
-.text-editor-line {
-  display: block;
-}
-.text-editor-line-text {
-  visibility: hidden;
-  text-align: left;
-}
+/* `--text-width` is the textarea's, less its scrollbar (see createTextEditor):
+   the colored copy wraps where it does. */
 .text-editor-highlight code {
+  display: block;
+  width: var(--text-width, 100%);
   padding: 0;
   background: none;
   font: inherit;
@@ -1837,29 +1825,26 @@ dialog.image-viewer::backdrop {
 }
 .text-editor-selection {
   position: absolute;
-  inset: 0 0 0 var(--gutter-size);
+  inset: 0;
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
-  font-family: var(--font);
-  font-size: var(--size-list);
 }
 .text-editor-selected-empty-line {
   position: absolute;
   width: 1ch;
   background: var(--accent-soft);
 }
-/* The caret's line and column, below the text with the form's details. */
+/* The caret's line and column, in the text's bar. */
 .text-editor-position {
-  /* Short (see createTextEditor), so always whole: the picker gives way. */
   flex: none;
   margin-left: auto;
   color: var(--muted);
   font-size: var(--size-tiny);
   white-space: nowrap;
 }
-/* While a phone's keyboard composes a word, the textarea shows its own
-   letters (see createTextEditor). */
+/* While a phone's keyboard composes a word, and past the length colors
+   allow, the textarea shows its own letters (see createTextEditor). */
 .text-editor.composing > textarea,
 .text-editor.large-text > textarea,
 .text-editor.large-text > textarea::selection {
@@ -1869,12 +1854,6 @@ dialog.image-viewer::backdrop {
 .text-editor.composing > pre.text-editor-highlight,
 .text-editor.large-text > pre.text-editor-highlight {
   visibility: hidden;
-}
-.text-editor.large-text:not(.markdown) > pre.text-editor-highlight {
-  display: none;
-}
-.text-resize-handle {
-  display: none;
 }
 
 /* The composer: one frame around its tabs, the text or the files, and the
@@ -1936,9 +1915,58 @@ dialog.image-viewer::backdrop {
   font-size: var(--size-small);
 }
 
+/* Writing mode (features/namespace/writing-mode.js): the send form over the
+   whole screen, or the part a phone's keyboard leaves, which the script
+   gives as --writing-top and --writing-height. The text fills what the
+   tabs, its bar and the form's footer leave; a wide screen keeps it to a
+   readable column. */
+html.writing {
+  overflow: hidden;
+}
+#send-form.writing > fieldset {
+  position: fixed;
+  top: var(--writing-top, 0);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  height: var(--writing-height, 100dvh);
+  padding: var(--space-2) max(var(--space-3), (100% - 56rem) / 2)
+    max(var(--space-2), env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+#send-form.writing .composer,
+#send-form.writing :is(#text-panel, #files-panel):not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+#send-form.writing #files-panel {
+  overflow: auto;
+}
+#send-form.writing .markdown-preview:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+#send-form.writing .form-footer {
+  margin-top: var(--space-2);
+}
+#send-form.writing #expand-toggle {
+  display: none;
+}
+/* A phone opens it by touching the text. */
+@media (pointer: coarse) and (max-width: 799px) {
+  #expand-toggle {
+    display: none;
+  }
+}
+
 /* Markdown, rendered: the page's own type, a document's rhythm. */
 .markdown-preview {
-  min-height: 18rem;
+  min-height: 12rem;
   padding: var(--space-3) var(--space-4);
 }
 .markdown-body {
@@ -2228,29 +2256,6 @@ summary::before {
   color: var(--muted);
 }
 
-/* --- The editor: Markdown wraps -------------------------------------------- */
-
-/* Markdown source wraps visually; the textarea still stores its original newlines. */
-.text-editor.markdown > :is(textarea, pre.text-editor-highlight),
-.text-editor.markdown .text-editor-highlight code,
-.text-editor.markdown .text-editor-line-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-/* `--text-width` is the textarea's, less its scrollbar (see createTextEditor):
-   the colored copy and the gutter's hidden copies wrap where it does. */
-.text-editor.markdown .text-editor-highlight code {
-  width: var(--text-width);
-}
-.text-editor.markdown > pre.text-editor-lines {
-  overflow: visible clip;
-}
-.text-editor.markdown .text-editor-line {
-  display: grid;
-  grid-template-columns: 100% var(--text-width);
-  /* The copy starts where the textarea's text does, past its left padding. */
-  column-gap: calc(2 * var(--space-2) + var(--line));
-}
 /* --- Home page ---------------------------------------------------------------- */
 
 /* The title, and the mark on its plate beside it. */
@@ -2446,8 +2451,7 @@ summary::before {
 
 /* --- Smaller screens ---------------------------------------------------------- */
 
-/* Below the column's width, the editor's height is the finger's: a handle
-   to drag it, room left under the text for that handle. */
+/* Below the column's width. */
 @media (max-width: 799px) {
   /* A row's facts and actions go under its name, which keeps the width. */
   .item-row {
@@ -2464,28 +2468,8 @@ summary::before {
     margin: calc(-1 * var(--space-2)) 0 0 calc(-1 * var(--space-1));
   }
   .text-editor {
-    height: 16rem;
-    min-height: 12rem;
-    resize: none;
-  }
-  .text-editor > :is(textarea, pre.text-editor-highlight, pre.text-editor-lines) {
-    padding-bottom: var(--hit);
-  }
-  .text-resize-handle {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    z-index: 3;
-    display: inline-flex;
-    width: var(--hit);
-    height: var(--hit);
-    color: var(--muted);
-    cursor: ns-resize;
-    touch-action: none;
-    user-select: none;
-  }
-  .text-resize-handle:active {
-    color: var(--fg);
+    min-height: 8rem;
+    --editor-pad: var(--space-3);
   }
 }
 

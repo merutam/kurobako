@@ -10,27 +10,16 @@ import { Heading, Layout, type SiteView } from "./components/layout";
 
 const number = new Intl.NumberFormat("en-US");
 
-const lifetime = (seconds: number) =>
-  seconds ? formatDuration(seconds) : "Never";
+const lifetime = (seconds: number) => (seconds ? formatDuration(seconds) : "Never");
 
 /** No per-request state, so the server renders it once. */
-export const HomePage = ({
-  site,
-  config,
-}: {
-  site: SiteView;
-  config: AppConfig;
-}) => {
+export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }) => {
   const limits = [
     ["max-items", "Items per namespace", number.format(config.maxItems)],
     ["expiry", "Items expire after", lifetime(config.itemTtlMs / 1000)],
     ["max-file-size", "Maximum file size", formatBytes(config.maxFileBytes)],
     ["max-text-size", "Maximum text size", formatBytes(config.maxTextBytes)],
-    [
-      "sends-per-minute",
-      "Sends per client per minute",
-      number.format(config.sendsPerMinute),
-    ],
+    ["sends-per-minute", "Sends per client per minute", number.format(config.sendsPerMinute)],
   ] as const;
   const items = number.format(config.maxItems);
   const ttl = config.itemTtlMs / 1000;
@@ -45,8 +34,8 @@ export const HomePage = ({
             Kurobako
           </Heading>
           <p class="intro">
-            A box for text and files between your devices. Open the same name on
-            the phone and on the computer. <em class="intro-aside">{keeps}</em>
+            A box for text and files between your devices. Open the same name on the phone and on
+            the computer. <em class="intro-aside">{keeps}</em>
           </p>
         </div>
         <KurobakoPlate />
@@ -59,11 +48,7 @@ export const HomePage = ({
         <form id="namespace-form">
           <fieldset>
             <div id="namespace-field" class="namespace-input">
-              <span
-                id="namespace-prefix"
-                class="namespace-prefix"
-                aria-hidden="true"
-              >
+              <span id="namespace-prefix" class="namespace-prefix" aria-hidden="true">
                 /e#
               </span>
               <input
@@ -112,35 +97,21 @@ export const HomePage = ({
                 Open
               </button>
             </p>
-            <p
-              id="home-status"
-              class="status"
-              role="status"
-              aria-live="polite"
-            />
+            <p id="home-status" class="status" role="status" aria-live="polite" />
           </fieldset>
         </form>
       </section>
       <E2eeNotes id="e2ee-dialog" titleId="e2ee-title" />
 
       {/* Plain namespaces only, filled by the script: an encrypted one's name is its key. */}
-      <section
-        id="recent-section"
-        class="stack page-section"
-        aria-labelledby="recent-title"
-        hidden
-      >
+      <section id="recent-section" class="stack page-section" aria-labelledby="recent-title" hidden>
         <Heading id="recent-title" jp="最近">
           Recent
         </Heading>
         <ol id="recent" class="recent-list" />
       </section>
 
-      <section
-        id="stats-section"
-        class="stack page-section"
-        aria-labelledby="about-title"
-      >
+      <section id="stats-section" class="stack page-section" aria-labelledby="about-title">
         <Heading id="about-title" jp="この箱について">
           This instance
         </Heading>
@@ -159,9 +130,7 @@ export const HomePage = ({
         <p class="page-meta">
           <a href={`${site.basePath}/stats.json`}>full statistics</a>
           {/* Only where an admin key is set: otherwise there is no dashboard. */}
-          {config.adminKey ? (
-            <a href={`${site.basePath}${ADMIN_PATH}`}>admin</a>
-          ) : null}
+          {config.adminKey ? <a href={`${site.basePath}${ADMIN_PATH}`}>admin</a> : null}
         </p>
       </section>
     </Layout>
