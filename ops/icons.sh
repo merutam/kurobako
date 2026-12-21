@@ -3,11 +3,11 @@
 # Copyright (C) 2026 Kurobako contributors
 
 # Derives the raster icons from public/favicon.svg, the mark the pages draw
-# (components/icons.tsx): its dark variant, in tokens.css's night colors, so
+# (components/icons.tsx) in tokens.css's night colors, with a dark outline, so
 # the icon is the same in a tab, on a home screen and on the page. Needs
 # ImageMagick 7 (`magick`) with an SVG renderer (Inkscape or librsvg).
 #   public/favicon.ico          browsers that skip the SVG: 16, 32, 48 and
-#                               64 px on the dark page color
+#                               64 px, transparent like the SVG
 #   public/apple-touch-icon.png iOS home screen: 180 px, opaque, with a margin
 #                               for the rounded corners iOS draws
 #   public/logo.png             128 px, transparent
@@ -43,7 +43,7 @@ framed() {
     -alpha remove -alpha off -strip -define png:compression-level=9 "$3"
 }
 
-for size in 16 32 48 64; do framed "$size" "$size" "$tmp/$size.png"; done
+for size in 16 32 48 64; do mark "$size" "$tmp/$size.png"; done
 magick "$tmp/16.png" "$tmp/32.png" "$tmp/48.png" "$tmp/64.png" favicon.ico
 mark 128 "$tmp/logo.png"
 magick "$tmp/logo.png" -strip -define png:compression-level=9 logo.png

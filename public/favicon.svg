@@ -1,15 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
   <title>Kurobako</title>
-  <style>
-    /* The page's mark (components/icons.tsx, .logo-* in styles.css) in tokens.css's colors: faces mixed 0/7/14% ink into the page. */
-    :root { color: #17141d; --mark-accent: #8a5200; --mark-bg: #f3f0e8; --mark-top: #d4d1cc; --mark-side: #e4e1da; }
-    @media (prefers-color-scheme: dark) { :root { color: #efeae0; --mark-accent: #e8b04f; --mark-bg: #14121a; --mark-top: #333036; --mark-side: #232128; } }
-  </style>
-  <g transform="translate(0 -4)" stroke="currentColor" stroke-width="7" stroke-linejoin="round">
-    <path d="M60 62L26 45L60 28L94 45Z" fill="var(--mark-top)"/>
-    <path transform="translate(42 12) scale(.6)" stroke="none" fill="currentColor" fill-rule="evenodd" d="M10 96Q4 96 4 90L4 12Q4 4 10 8L28 22Q30 23.5 32 22L50 8Q56 4 56 12L56 90Q56 96 50 96Z M15 41a3 3 0 0 1 6 0v12a3 3 0 0 1-6 0Z M39 41a3 3 0 0 1 6 0v12a3 3 0 0 1-6 0Z"/>
-    <path d="M26 45L60 62V110L26 93Z" fill="var(--mark-bg)"/>
-    <path d="M60 62L94 45V93L60 110Z" fill="var(--mark-side)"/>
-    <path d="M69 89.5L83 82.5" stroke="var(--mark-accent)" stroke-width="8" stroke-linecap="round"/>
+  <!-- The page's mark (components/icons.tsx, .logo-* in styles.css) in tokens.css's night colors, in every theme: with a dark outline it reads on a light tab and on a dark one, with no tile behind it. -->
+  <g transform="translate(0 -4)" stroke-linejoin="round">
+    <g fill="#17141d" stroke="#17141d" stroke-width="21">
+      <path d="M60 62L26 45L60 28L94 45Z"/>
+      <path transform="translate(42 12) scale(.6)" stroke-width="23" d="M10 96Q4 96 4 90L4 12Q4 4 10 8L28 22Q30 23.5 32 22L50 8Q56 4 56 12L56 90Q56 96 50 96Z"/>
+      <path d="M26 45L60 62V110L26 93Z"/>
+      <path d="M60 62L94 45V93L60 110Z"/>
+    </g>
+    <g stroke="#efeae0" stroke-width="7">
+      <path d="M60 62L26 45L60 28L94 45Z" fill="#333036"/>
+      <path transform="translate(42 12) scale(.6)" stroke="none" fill="#efeae0" fill-rule="evenodd" d="M10 96Q4 96 4 90L4 12Q4 4 10 8L28 22Q30 23.5 32 22L50 8Q56 4 56 12L56 90Q56 96 50 96Z M15 41a3 3 0 0 1 6 0v12a3 3 0 0 1-6 0Z M39 41a3 3 0 0 1 6 0v12a3 3 0 0 1-6 0Z"/>
+      <path d="M26 45L60 62V110L26 93Z" fill="#14121a"/>
+      <path d="M60 62L94 45V93L60 110Z" fill="#232128"/>
+      <path d="M69 89.5L83 82.5" stroke="#e8b04f" stroke-width="8" stroke-linecap="round"/>
+    </g>
   </g>
 </svg>
