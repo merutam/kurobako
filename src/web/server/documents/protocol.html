@@ -3,7 +3,7 @@
   Copyright (C) 2026 Kurobako contributors
 -->
 <!-- The body of /k/protocol; src/web/server/documents.tsx puts it in the layout. -->
-<hgroup class="heading-1"><h1>Protocol</h1><p class="heading-jp" lang="ja" aria-hidden="true">約束ごと</p></hgroup>
+<hgroup class="heading-1"><h1>Protocol</h1><p class="heading-jp" lang="ja" aria-hidden="true">プロトコル</p></hgroup>
 <p class="intro">
   Kurobako protocol, version 8: what a server answers, so that every client
   works with it, and what a client must do for encrypted namespaces. To use
@@ -13,7 +13,7 @@
   <a href="#api">HTTP API</a> · <a href="#formats">Formats</a> · <a href="#encrypted">Encryption</a>
 </p>
 
-<hgroup class="heading-2"><h2 id="api">HTTP API</h2><p class="heading-jp" lang="ja" aria-hidden="true">窓口</p></hgroup>
+<h2 id="api">HTTP API</h2>
 <p>
   Two conventions hold throughout: binary values in text are base64url
   without padding
@@ -420,7 +420,7 @@
   <code>envelope</code> holds its key (see <a href="#encrypted-links">Encrypted links</a>).
 </p>
 
-<hgroup class="heading-2"><h2 id="formats">Formats</h2><p class="heading-jp" lang="ja" aria-hidden="true">形</p></hgroup>
+<h2 id="formats">Formats</h2>
 <p>
   The files a server reads and writes whole: backups, and bundles, which
   it stores as any other file but types by their first bytes.
@@ -489,7 +489,7 @@
   no images from elsewhere.
 </p>
 
-<hgroup class="heading-2"><h2 id="encrypted">Encryption</h2><p class="heading-jp" lang="ja" aria-hidden="true">封</p></hgroup>
+<h2 id="encrypted">Encryption</h2>
 <p>
   Done by the client alone. A server stores what it is sent and checks the
   write key; a client must derive the keys, seal and open, byte for byte as
