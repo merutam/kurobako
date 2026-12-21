@@ -120,15 +120,12 @@ pre {
   font-family: var(--font);
   font-size: 1em;
 }
-/* Inline code: a chip, no border; a step smaller than the words around it,
-   whose proportional face sets smaller than mono at the same size. */
+/* Inline code: told apart by its mono face alone, no ground; a step smaller
+   than the words around it, whose proportional face sets smaller than mono
+   at the same size. */
 :not(pre) > code {
-  padding: 1px 6px;
   font-size: 0.88em;
-  background: var(--chip);
   color: var(--fg);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
   /* A long token (a MIME type, a header) breaks rather than widening the
      page on a phone; in a table it still scrolls with its row. */
   overflow-wrap: break-word;
@@ -2244,12 +2241,9 @@ summary::before {
   margin-top: var(--space-1);
   color: var(--dim);
 }
-/* Hashes and keys break anywhere rather than run past the column; the
-   chip's padding only at its two ends, so a broken line keeps inside. */
+/* Hashes and keys break anywhere rather than run past the column. */
 .prose .data-table code {
   overflow-wrap: anywhere;
-  -webkit-box-decoration-break: slice;
-  box-decoration-break: slice;
 }
 .prose .data-table td[data-label]::before {
   content: attr(data-label) ": ";
