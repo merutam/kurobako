@@ -43,7 +43,6 @@ export const createForms = ({ status, writeHeaders, refreshUnlessLive }) => {
     part,
     ...text.surface,
     close: element("#writing-close"),
-    footer: sendForm.querySelector(".form-footer"),
   });
   const sending = createSending({
     status,

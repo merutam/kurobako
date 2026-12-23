@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// Editing an item where it is: its row gives way to an editor, a copy of the
-// send form's composer under a bar with its name, [cancel] and Save. What the
-// send form holds is left alone. A phone gives the editor the whole screen
+// Editing an item where it is: its row gives way to a copy of the send
+// form's composer, its name where the tabs are, [cancel] and Save under it. What the send
+// form holds is left alone. A phone gives the editor the whole screen
 // (writing-mode.js), and Back cancels.
 import { defaultTextName, suggestedTextFileBase } from "../../../../sdk/k.mjs";
 import { element, setBusy } from "../../lib/common.js";
@@ -130,7 +130,7 @@ export const createItemEditor = ({ status, refreshUnlessLive, onClosed }) => {
   const create = () => {
     const form = template;
     const part = (id) => form.querySelector(`#${PREFIX}${id}`);
-    const cancel = h("button", { type: "button", class: "tertiary" }, "cancel");
+    const cancel = h("button", { type: "button", class: "tertiary footer-start" }, "cancel");
     const name = h("input", {
       type: "text",
       class: "editor-name",
@@ -140,11 +140,12 @@ export const createItemEditor = ({ status, refreshUnlessLive, onClosed }) => {
       spellcheck: "false",
       autocomplete: "off",
     });
-    const title = h("strong", { class: "editor-name" });
     const submit = h("button", { type: "submit", class: "primary" }, "Save");
-    form
-      .querySelector("fieldset")
-      .prepend(h("div", { class: "editor-head" }, cancel, name, title, submit));
+    const fieldset = form.querySelector("fieldset");
+    // Where the send form has its tabs: one text's name looks like the one tab shown.
+    const tabs = form.querySelector(".composer-tabs");
+    tabs.prepend(name);
+    fieldset.append(h("div", { class: "form-footer" }, cancel, submit));
 
     const { files, text, bundle } = createComposer({
       part,
@@ -205,7 +206,7 @@ export const createItemEditor = ({ status, refreshUnlessLive, onClosed }) => {
       close();
       await refreshUnlessLive();
     });
-    return { form, files, text, bundle, writing, name, title };
+    return { form, files, text, bundle, writing, name, tabs };
   };
 
   /** What the editor starts from. */
@@ -256,10 +257,10 @@ export const createItemEditor = ({ status, refreshUnlessLive, onClosed }) => {
         const row = rowOf(entry.item.id);
         if (!row) throw new Error("That item is gone.");
         editing = { entry, ...rest };
-        const { form, files, text, writing, name, title } = parts;
+        const { form, files, text, writing, name, tabs: bar } = parts;
         name.hidden = !rest.isText;
-        title.hidden = rest.isText;
-        title.textContent = entry.info.title;
+        bar.role = rest.isText ? "group" : "tablist";
+        bar.ariaLabel = rest.isText ? "Text" : "Bundle";
         form.classList.toggle("one-text", rest.isText);
         for (const video of row.querySelectorAll("video, audio")) video.pause();
         row.classList.add("editing");

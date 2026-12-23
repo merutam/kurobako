@@ -132,10 +132,10 @@ layout last.
   in brackets, `[Markdown]`, opening a popup of ruled rows. The `<select>` stays
   underneath, holding the value, and is what shows without a script.
 - An item is edited in its own place (`item-editor.js`): its row gives way to a
-  copy of the composer under one bar, `[cancel]`, the name, Save. The send form
-  keeps what it holds, and leaving asks only when something changed. On a phone
-  the editor, like the send form while writing, fills the screen with that bar
-  on top, clear of the keyboard, and Back leaves it.
+  copy of the composer, its name where the tabs are, `[cancel]` and Save under it. The send
+  form keeps what it holds, and leaving asks only when something changed. On a
+  phone the editor, like the send form while writing, fills the screen the
+  keyboard leaves, its buttons at the foot in a thumb's reach, and Back leaves it.
 - A text opens whole: it wraps, and one taller than its box has `[show all]`.
   Only code of several lines has line numbers, and not on a phone.
 - On a phone an item is two lines: position, name and facts, then its actions

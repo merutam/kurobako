@@ -338,7 +338,7 @@ p {
   justify-content: flex-end;
   margin-top: var(--space-3);
 }
-#send-settings {
+.form-footer > .footer-start {
   margin-right: auto;
 }
 :is(.editor-toolbar, .form-footer) .hint {
@@ -1320,28 +1320,37 @@ fieldset .status {
   overflow-wrap: anywhere;
 }
 /* An item being edited (features/namespace/item-editor.js): the editor takes
-   its row's place, under a bar with [cancel], its name and Save. */
+   its row's place, [cancel] and Save at its foot. */
 .item.editing > :not(form) {
   display: none;
 }
 .item.editing > form {
   padding: var(--space-2) 0 var(--space-4);
 }
-.editor-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-.editor-name {
-  flex: 1;
+/* The name of a text, typed where the send form has its tabs, as the one shown. */
+.composer-tabs > input.editor-name {
+  width: 100%;
   min-width: 0;
-  overflow: hidden;
-  font-weight: 400;
+  max-width: 100%;
+  min-height: var(--hit);
+  margin-bottom: calc(-1 * var(--line));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  background: none;
+  font-size: var(--size-list);
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.one-text .composer-tabs {
+.composer-tabs > input.editor-name:focus {
+  outline: 0;
+}
+@supports (field-sizing: content) {
+  .composer-tabs > input.editor-name {
+    width: auto;
+    field-sizing: content;
+  }
+}
+.one-text .composer-tabs > :not(.editor-name) {
   display: none;
 }
 /* Renaming an item in place, where its name was. */
@@ -1830,7 +1839,7 @@ dialog.image-viewer::backdrop {
   border-color: var(--accent);
   font-size: var(--size-list);
 }
-#send-form .form-footer {
+.composer-form .form-footer {
   margin-top: var(--space-4);
 }
 #send-summary:empty {
@@ -2024,7 +2033,7 @@ dialog.image-viewer::backdrop {
 /* Writing mode (features/namespace/writing-mode.js): a composer over the
    whole screen, or the part a phone's keyboard leaves, which the script
    gives as --writing-top and --writing-height. The text fills what the
-   bar on top, the tabs and the text's own bar leave; a wide screen keeps it to a
+   tabs, its own bar and the form's buttons leave; a wide screen keeps it to a
    readable column. */
 html.writing {
   overflow: hidden;
@@ -2057,9 +2066,8 @@ html.writing {
   min-height: 0;
   overflow: auto;
 }
-/* What acts on it, in one bar on top: never under a keyboard. */
-#send-form.writing .form-footer {
-  margin: 0 0 var(--space-2);
+.composer-form.writing .form-footer {
+  margin-top: var(--space-2);
 }
 /* A phone opens it by touching the text. */
 @media (pointer: coarse) and (max-width: 799px) {

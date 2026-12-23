@@ -2,16 +2,17 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // A form over the whole screen while writing, as social apps do, with its
-// buttons in a bar on top. On a phone it opens as soon as the text is touched,
-// and fits the part of the screen the keyboard leaves (the visual viewport),
-// so neither the text nor the bar is ever under it; Back or [close] closes it.
+// buttons at the foot, in a thumb's reach. On a phone it opens as soon as the
+// text is touched, and fits the part of the screen the keyboard leaves (the
+// visual viewport), so neither the text nor the buttons are ever under it;
+// Back or [close] closes it.
 // On a larger screen [expand] opens it, and [shrink] or Escape closes it.
 
 const PHONE = "(pointer: coarse) and (max-width: 799px)";
 
 /**
- * `editor` is createTextEditor's: it fills the screen while open. `close` and
- * `footer` are the send form's: its button to close, and what becomes the bar.
+ * `editor` is createTextEditor's: it fills the screen while open. `close` is
+ * the send form's button for it.
  * `onBack` takes Back over (an item's edit, which may have changes to lose).
  */
 export const createWritingMode = ({
@@ -20,11 +21,9 @@ export const createWritingMode = ({
   textarea,
   editor,
   close = null,
-  footer = null,
   onBack = null,
 }) => {
   const expand = part("expand-toggle");
-  const fieldset = form.querySelector("fieldset");
   const root = document.documentElement;
   const phone = window.matchMedia(PHONE);
   let open = false;
@@ -47,7 +46,6 @@ export const createWritingMode = ({
     editor.setFill(on);
     expand.textContent = on ? "shrink" : "expand";
     if (close) close.hidden = !on || !phone.matches;
-    if (footer) fieldset[on ? "prepend" : "append"](footer);
   };
 
   const enter = () => {

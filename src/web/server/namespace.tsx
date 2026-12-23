@@ -154,7 +154,6 @@ export const NamespacePage = ({
                 </p>
               </div>
             </div>
-            {/* Over the text while it fills a phone's screen (writing-mode.js). */}
             <div class="form-footer">
               <button id="writing-close" type="button" class="tertiary" hidden>
                 close
@@ -162,7 +161,7 @@ export const NamespacePage = ({
               <button
                 id="send-settings"
                 type="button"
-                class="tertiary"
+                class="tertiary footer-start"
                 popovertarget="settings-popup"
               >
                 settings
