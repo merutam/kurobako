@@ -218,6 +218,26 @@ export const siteTests = (harness: Harness, tools: Tools) => {
     });
   });
 
+  describe("errors", () => {
+    const browser = { accept: "text/html,application/xhtml+xml,*/*;q=0.8" };
+    test("are a page for a person and JSON for a client", async () => {
+      for (const path of ["/a/b/c/d", `/${fresh()}/1`]) {
+        const page = await call(path, { headers: browser });
+        expect(page.status).toBe(404);
+        expect(page.headers.get("content-type")).toContain("text/html");
+        expect(page.headers.get("vary")).toContain("Accept");
+        expect(page.headers.get("content-security-policy")).toContain("default-src 'self'");
+        const html = await page.text();
+        expect(html).toContain("<h1>Not found</h1>");
+        expect(html).toContain('<a href="/">Open a namespace</a>');
+
+        const client = await call(path);
+        expect(client.status).toBe(404);
+        expect(await client.json()).toEqual({ error: expect.any(String) });
+      }
+    });
+  });
+
   describe("admin dashboard", () => {
     const login = (key: string, ip: string) =>
       call("/k/a/login", {

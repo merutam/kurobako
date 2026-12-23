@@ -27,7 +27,7 @@ import { accessGuard, accessRoutes } from "./http/access";
 import { adminGuard, adminRoutes } from "./http/admin";
 import { archiveRoutes } from "./http/archives";
 import { createContents } from "./http/contents";
-import { type AppEnv, createContext, jsonError } from "./http/context";
+import { type AppContext, type AppEnv, createContext, jsonError } from "./http/context";
 import { itemRoutes } from "./http/items";
 import { missLimit } from "./http/misses";
 import { namespaceRoutes } from "./http/namespaces";
@@ -36,8 +36,26 @@ import { siteRoutes } from "./http/site";
 import { createUploads } from "./http/uploads";
 import { viewRoutes } from "./http/views";
 import type { Platform } from "./infrastructure/platform";
+import { renderPage, type SiteView } from "./web/server/components/layout";
+import { ErrorPage } from "./web/server/error";
 
 export type { AppEnv };
+
+/** A person following a link or typing an address, not curl or a page's fetch (they take anything). */
+const wantsPage = (c: AppContext) =>
+  c.req.method === "GET" && /\btext\/html\b/.test(c.req.header("accept") ?? "");
+
+/** The error a client gets as JSON, as a page. */
+const errorPage = async (site: SiteView, response: Response) => {
+  const { error } = (await response.json()) as { error?: unknown };
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Length");
+  headers.set("Content-Type", "text/html; charset=UTF-8");
+  headers.set("Cache-Control", "no-store");
+  headers.append("Vary", "Accept");
+  const page = ErrorPage({ site, status: response.status, message: String(error ?? "Error.") });
+  return new Response(renderPage(page), { status: response.status, headers });
+};
 
 /** Requests outside the base path match nothing. */
 const OUTSIDE = "/\0";
@@ -64,7 +82,11 @@ export const createApp = (config: AppConfig, assets: WebAssets, platform: Platfo
     await next();
     // A WebSocket upgrade response cannot carry or change headers.
     if (c.res.status === 101) return;
-    const response = new Response(c.res.body, c.res);
+    const failed = c.res.status >= 400 && c.res.headers.get("content-type")?.includes("json");
+    const response =
+      failed && wantsPage(c)
+        ? await errorPage(api.siteView, c.res)
+        : new Response(c.res.body, c.res);
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       if (!response.headers.has(name)) response.headers.set(name, value);
     }

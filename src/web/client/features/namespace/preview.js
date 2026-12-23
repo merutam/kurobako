@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ASSETS } from "../../../../protocol/bundle.js";
 import { imageAddress, objectAddress, SVG_TYPE } from "../../lib/addresses.js";
-import { renderMarkdown } from "../../lib/markdown.js";
+import { loadMarkdown } from "../../lib/markdown.js";
+import { h } from "../../shared/dom.js";
 
 export const createComposerPreview = ({ target, source, files, isVisible }) => {
   let previewUrls = [];
@@ -17,7 +18,18 @@ export const createComposerPreview = ({ target, source, files, isVisible }) => {
     }
     return svgUrls.get(file);
   };
+  let renderMarkdown = null;
   const showPreview = () => {
+    if (!renderMarkdown) {
+      loadMarkdown().then(
+        (loaded) => {
+          renderMarkdown = loaded;
+          if (isVisible()) showPreview();
+        },
+        (error) => target.replaceChildren(h("p", { class: "hint" }, error.message)),
+      );
+      return;
+    }
     for (const url of previewUrls) URL.revokeObjectURL(url);
     previewUrls = [];
     const byName = new Map(files().map((file) => [file.name, file]));

@@ -32,7 +32,7 @@ export const E2eeNotes = ({ id, titleId }: { id: string; titleId: string }) => (
       ))}
     </dl>
     <form method="dialog" class="dialog-actions">
-      <button type="submit">close</button>
+      <button type="submit">Close</button>
     </form>
   </dialog>
 );

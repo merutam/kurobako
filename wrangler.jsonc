@@ -6,6 +6,9 @@
   "account_id": "e78e21c9934eecfbbd91fced877e9153",
   "compatibility_date": "2026-10-03",
   "compatibility_flags": ["nodejs_compat"],
+  // Less to load on a cold start; the source maps keep error logs readable.
+  "minify": true,
+  "upload_source_maps": true,
   // Only reachable at its own domain, so the zone's WAF and rate limiting
   // rules apply to every request (workers.dev would bypass them).
   "workers_dev": false,

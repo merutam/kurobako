@@ -84,12 +84,15 @@ export const createItemList = ({
     }
   };
 
-  const mediaFeed = createMediaFeed(actions.mediaAddress);
+  const mediaFeed = createMediaFeed({
+    sourceOf: actions.mediaAddress,
+    onError: (message) => status.error(message),
+  });
   openMediaLink.addEventListener("click", (event) => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
-    mediaFeed.open();
+    void mediaFeed.open();
   });
 
   const dismiss = (id) => {
@@ -106,7 +109,10 @@ export const createItemList = ({
     } else if (info.isBundle) {
       const bytes = new Uint8Array(await (await actions.blobOf(entry)).arrayBuffer());
       preview.replaceChildren(
-        bundleView(bytes, { objectUrl: (blob) => actions.objectUrl(blob, item.id) }),
+        bundleView(bytes, {
+          onError: (message) => status.error(message),
+          objectUrl: (blob) => actions.objectUrl(blob, item.id),
+        }),
       );
     } else {
       // Plain media streams from the server; encrypted video through the Service Worker.
@@ -127,7 +133,7 @@ export const createItemList = ({
           },
           image,
         );
-        open.addEventListener("click", () => mediaFeed.open(entry));
+        open.addEventListener("click", () => void mediaFeed.open(entry));
         preview.replaceChildren(open);
       }
     }
@@ -195,7 +201,7 @@ export const createItemList = ({
     }
 
     on("open-once", () => actions.openOnce(entry));
-    on("media", () => mediaFeed.open(entry));
+    on("media", () => void mediaFeed.open(entry));
     on("edit", () => onEdit(entry));
     on("copy", () => actions.copy(entry));
     on("download", () => actions.download(entry));

@@ -22,10 +22,11 @@ export const AdminPage = ({
     noIndex
   >
     <Heading level={1} jp="管理">
-      /k/a
-    </Heading>
-    <p class="intro" id="summary">
       Admin
+    </Heading>
+    {/* Once logged in, the script puts the version here. */}
+    <p class="intro" id="summary">
+      {data ? "" : "Log in with this instance's admin key."}
     </p>
 
     <p id="status" class={error ? "status error" : "status"} role="status" aria-live="polite">

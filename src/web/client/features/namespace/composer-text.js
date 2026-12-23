@@ -7,6 +7,7 @@ import { safeName, suggestedTextFileBase, textFileBase } from "../../../../sdk/k
 import { element, formatBytes, storage } from "../../lib/common.js";
 import { extensionOf } from "../../lib/items.js";
 import { isMarkdown } from "../../lib/markdown.js";
+import { createPicker } from "../../lib/picker.js";
 import {
   createTextEditor,
   fillLanguages,
@@ -37,7 +38,10 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
   const markdownPreview = element("#markdown-preview");
   const textLimit = element("#text-limit");
 
-  fillLanguages(textLanguage, storage.get(LANGUAGE_KEY) ?? "md");
+  const loadLanguages = fillLanguages(textLanguage, storage.get(LANGUAGE_KEY) ?? "md", () =>
+    languagePicker.sync(),
+  );
+  const languagePicker = createPicker(textLanguage, { onOpen: loadLanguages });
   // The editor takes the textarea in, so its place is found first.
   const textInputParent = textInput.parentNode;
   const textInputNext = textInput.nextSibling;
@@ -212,6 +216,7 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
   previewToggle.addEventListener("click", () => setPreview(!previewing));
 
   const showLanguage = () => {
+    languagePicker.sync();
     previewToggle.hidden = !isMarkdown(`x.${textLanguage.value}`);
     if (previewToggle.hidden) setPreview(false);
   };

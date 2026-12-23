@@ -1045,6 +1045,56 @@ input[type="radio"] {
   cursor: not-allowed;
 }
 
+/* A select's list in the site's own look (lib/picker.js): a word in brackets
+   opens it, a row for each option, the chosen one in the accent. Under its
+   word where it can be anchored, or over it when there is more room there. */
+.picker-list {
+  width: max-content;
+  min-width: 12rem;
+  max-width: calc(100% - 2 * var(--page-gutter));
+  max-height: min(24rem, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: var(--line-strong);
+  background: var(--panel);
+  color: var(--fg);
+}
+@supports (position-anchor: --picker) {
+  .picker-list {
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    margin: 0;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+}
+.picker-option {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 0;
+  font-size: var(--size-small);
+  text-align: left;
+}
+.picker-option + .picker-option {
+  border-top: var(--line-thin);
+}
+.picker-option:hover {
+  background: var(--chip);
+}
+.picker-option:focus-visible {
+  outline-offset: -2px;
+}
+.picker-option[aria-selected="true"] {
+  color: var(--accent);
+}
+
 /* --- Status messages ------------------------------------------------------ */
 
 .status:empty {
@@ -2458,17 +2508,12 @@ summary::before {
 
 /* Below the column's width. */
 @media (max-width: 799px) {
-  /* A row's facts and actions go under its name, which keeps the width. */
+  /* Two lines: the name and its facts, then the actions, under the name. */
   .item-row {
     grid-template-columns: 2ch minmax(0, 1fr) auto;
   }
-  .item-toggle,
-  .rename-input,
-  .item-facts,
   .item-actions {
     grid-column: 2 / -1;
-  }
-  .item-actions {
     justify-content: flex-start;
     margin: calc(-1 * var(--space-2)) 0 0 calc(-1 * var(--space-1));
   }
@@ -2485,15 +2530,23 @@ summary::before {
     --size-small: calc(var(--text-small) + 1px);
     --size-tiny: calc(var(--text-tiny) + 1px);
   }
-  /* Facts and actions take the row's whole width, under the position too:
-     three lines on one left edge, and the five actions fit on one line at
-     360px, with less room between them. */
-  .item-facts,
-  .item-actions {
-    grid-column: 1 / -1;
+  /* The name needs the width more than its kind does, which the open row says
+     too: only screen readers get it here, unless it warns (once). */
+  .item:not(.burn) .item-kind {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .item-actions {
-    margin-left: calc(-1 * var(--space-1));
+  /* The footer's links share its width: their columns' fixed one is wider than a phone. */
+  .footer-links {
+    justify-content: space-between;
+    gap: var(--space-4);
+    width: 100%;
+  }
+  .footer-links ul {
+    min-width: 0;
   }
   /* A heading's controls go under it, from the left edge like the rows. */
   .section-heading .actions {

@@ -6,7 +6,7 @@ import { h } from "../shared/dom.js";
 import { formatBytes } from "../shared/format.js";
 import { objectAddress, SVG_TYPE, svgAddress } from "./addresses.js";
 import { highlightedText } from "./items.js";
-import { isMarkdown, renderMarkdown } from "./markdown.js";
+import { isMarkdown, loadMarkdown } from "./markdown.js";
 
 const decoder = new TextDecoder();
 
@@ -46,8 +46,16 @@ const tabbed = (tabs, { label }) => {
   );
 };
 
-const markdownPanel = (text, path, resolve) => {
-  const rendered = renderMarkdown(text, { resolve });
+const markdownPanel = (text, path, resolve, onError) => {
+  const rendered = h("div");
+  loadMarkdown().then(
+    (renderMarkdown) => rendered.replaceChildren(renderMarkdown(text, { resolve })),
+    // Unrendered, it still reads.
+    (error) => {
+      rendered.replaceChildren(highlightedText(text, path));
+      onError(error.message);
+    },
+  );
   let source = null;
   const toggle = h(
     "button",
@@ -65,7 +73,7 @@ const markdownPanel = (text, path, resolve) => {
 };
 
 /** The caller frees the file addresses along with its own. */
-export const bundleView = (bytes, { objectUrl = objectAddress } = {}) => {
+export const bundleView = (bytes, { objectUrl = objectAddress, onError = () => {} } = {}) => {
   const { main, entries } = readBundle(bytes);
   const urls = new Map();
   const urlOf = (entry) => {
@@ -95,7 +103,7 @@ export const bundleView = (bytes, { objectUrl = objectAddress } = {}) => {
     () => {
       const text = decoder.decode(entry.bytes);
       return isMarkdown(entry.path)
-        ? markdownPanel(text, entry.path, resolve)
+        ? markdownPanel(text, entry.path, resolve, onError)
         : highlightedText(text, entry.path);
     },
   ]);

@@ -235,7 +235,8 @@ The Worker dev command ignores the self-hosted `.env`; put local Worker
 secrets and overrides in `.dev.vars`. With the default Worker configuration,
 the frontend opens at `http://localhost:8787/`, encrypted namespaces at `/e`,
 and the admin page at `/k/a` when `ADMIN_KEY` is set in `.dev.vars`.
-`BASE_PATH` in `.dev.vars` intentionally moves these pages under that prefix.
+`BASE_PATH` in `.dev.vars` intentionally moves these pages under that prefix; a
+deployment takes it from `vars` in `wrangler.jsonc`.
 
 ## License
 

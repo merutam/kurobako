@@ -30,6 +30,10 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - `NamespaceCore` is one Durable Object (one SQLite file on Bun). Its tables
   have their own modules beside it; the Cloudflare adapter serializes domain
   errors as tagged values for RPC.
+- A page's script is one file. What few visits need (highlight.js, the QR code,
+  `markdown-renderer.js`, `media-feed-page.js`) loads on use, and is handed what
+  it shares with the page instead of importing it: a shared module would split
+  off into a chunk every page waits for.
 - No front-end framework: Solid was weighed for the composer and left out (its
   runtime alone would put the namespace page over the bundle budget, and Bun
   does not compile its JSX).
@@ -110,7 +114,8 @@ layout last.
   `err` mark states.
 - Four kinds of button, by what they do, and no other:
   - primary (`.primary`): the main action, one per screen, filled in the accent;
-  - secondary (no class): a complete action, bordered by the strong line;
+  - secondary (no class): a complete action, bordered by the strong line. Like
+    the primary, it begins with a capital: `Save zip`, `Copy`;
   - navigation: a link (`a`), underlined, to another page, never dressed as
     a button;
   - tertiary (`.tertiary`): a lowercase word in muted brackets, `[settings]`,
@@ -123,6 +128,13 @@ layout last.
   Not buttons in looks: a row's title, a picked file's name, a preview, tabs,
   and the `×` that dismisses a status or closes a tab. Words, not icons; no
   emoji.
+- A select on a namespace page is drawn by the site (`lib/picker.js`): its value
+  in brackets, `[Markdown]`, opening a popup of ruled rows. The `<select>` stays
+  underneath, holding the value, and is what shows without a script.
+- On a phone an item is two lines: position, name and facts, then its actions
+  under the name.
+- An error a person meets (a GET that accepts HTML) is a page; clients get the
+  same words as JSON (`errorPage` in `app.ts`).
 - Rules are square whatever the theme's `--radius`: corners are for boxes.
 - Tabs are words on a thin line: the chosen one in ink over a 2px accent
   line, the others muted, underlined under the pointer; `[+]` adds one.

@@ -57,9 +57,14 @@ for (const name of [...FIXED_FILES, ...ICON_FILES, "_headers"]) {
   await write(join(dist, name), await Bun.file(join(publicDir, name)).bytes());
 }
 
+// The Worker's own settings only. Not process.env: Wrangler loads .env into it,
+// and that file configures the Bun server. .dev.vars is `wrangler dev`'s alone.
 const wrangler = await Bun.file(join(root, "wrangler.jsonc")).text();
-const basePath =
-  process.env.BASE_PATH?.trim() || /"BASE_PATH":\s*"([^"]*)"/.exec(wrangler)?.[1]?.trim();
+const devVars = Bun.file(join(root, ".dev.vars"));
+const local =
+  process.env.WRANGLER_COMMAND === "dev" && (await devVars.exists()) ? await devVars.text() : "";
+const basePath = (/^\s*BASE_PATH\s*=\s*["']?([^"'#\r\n]*)/m.exec(local) ??
+  /"BASE_PATH":\s*"([^"]*)"/.exec(wrangler))?.[1]?.trim();
 if (basePath) {
   console.log(`BASE_PATH is ${basePath}: the Worker renders the documents.`);
 } else {

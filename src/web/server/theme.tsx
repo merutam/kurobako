@@ -113,7 +113,7 @@ export const ThemePage = ({ site }: { site: SiteView }) => {
                 reset to the site's
               </button>
               <button id="theme-copy" type="button">
-                copy
+                Copy
               </button>
               <button type="submit" class="primary">
                 Save

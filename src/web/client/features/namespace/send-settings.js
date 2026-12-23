@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { element } from "../../lib/common.js";
+import { createPicker } from "../../lib/picker.js";
 
 /** The settings popup: burn after reading and expiry, for sends only. */
 export const createSendSettings = () => {
@@ -9,6 +10,7 @@ export const createSendSettings = () => {
   const expiresInput = element("#expires-in");
   const settingsBox = element("#send-settings");
   const settingsState = element("#settings-state");
+  createPicker(expiresInput);
   // Says what differs from the defaults, so a send never surprises.
   const show = () => {
     const changed = [

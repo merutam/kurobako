@@ -12,12 +12,7 @@ import {
   textSizeText,
 } from "../client/shared/limits.js";
 import { FileField } from "./components/file-field";
-import {
-  firstMediaId,
-  ItemsSection,
-  type ListedItem,
-  namespaceRows,
-} from "./components/items";
+import { firstMediaId, ItemsSection, type ListedItem, namespaceRows } from "./components/items";
 import { Heading, Layout, type SiteView } from "./components/layout";
 import { MediaFeed } from "./components/media-feed";
 
@@ -36,20 +31,14 @@ export const NamespacePage = ({
   };
   config: Pick<
     AppConfig,
-    | "maxItems"
-    | "itemTtlMs"
-    | "maxFileBytes"
-    | "maxTextBytes"
-    | "sendsPerMinute"
+    "maxItems" | "itemTtlMs" | "maxFileBytes" | "maxTextBytes" | "sendsPerMinute"
   >;
 }) => {
   const { items } = queue;
   const { maxItems, maxTextBytes } = config;
   const plain = name !== null;
   const ttlSeconds = config.itemTtlMs / 1000;
-  const fileLimit = plain
-    ? config.maxFileBytes
-    : sealedFileLimit(config.maxFileBytes);
+  const fileLimit = plain ? config.maxFileBytes : sealedFileLimit(config.maxFileBytes);
   const path = plain ? `${site.basePath}/${name}` : "";
   return (
     <Layout
@@ -74,13 +63,7 @@ export const NamespacePage = ({
             </>
           ) : null}
         </span>
-        <button
-          id="notify-toggle"
-          type="button"
-          class="tertiary"
-          aria-pressed="false"
-          hidden
-        >
+        <button id="notify-toggle" type="button" class="tertiary" aria-pressed="false" hidden>
           notify: off
         </button>
       </p>
@@ -96,11 +79,7 @@ export const NamespacePage = ({
           <fieldset>
             {/* One frame: the tabs on top, the text or the files, the text's bar. */}
             <div class="composer">
-              <div
-                class="tabs composer-tabs"
-                role="tablist"
-                aria-label="What to send"
-              >
+              <div class="tabs composer-tabs" role="tablist" aria-label="What to send">
                 <span id="text-tabs" class="text-tabs">
                   <button
                     type="button"
@@ -148,12 +127,7 @@ export const NamespacePage = ({
                       Markdown
                     </option>
                   </select>
-                  <button
-                    id="preview-toggle"
-                    type="button"
-                    class="tertiary"
-                    aria-pressed="false"
-                  >
+                  <button id="preview-toggle" type="button" class="tertiary" aria-pressed="false">
                     preview
                   </button>
                   {/* A phone expands on its own when the text is touched (writing-mode.js). */}
@@ -173,12 +147,7 @@ export const NamespacePage = ({
                   labelledBy="files-tab"
                   describedBy="file-limit"
                 />
-                <ul
-                  id="file-list"
-                  class="file-list"
-                  aria-label="Files to send"
-                  hidden
-                />
+                <ul id="file-list" class="file-list" aria-label="Files to send" hidden />
                 <p id="file-limit" class="hint">
                   {fileLimitText(maxFilesAtOnce(config), fileLimit)}
                 </p>
@@ -210,9 +179,7 @@ export const NamespacePage = ({
                   <div class="ruled-row setting-row">
                     <label for="burn" class="setting-name">
                       Delete after first open
-                      <small class="setting-why">
-                        The first one to open it is the last.
-                      </small>
+                      <small class="setting-why">The first one to open it is the last.</small>
                     </label>
                     <input id="burn" type="checkbox" />
                   </div>
@@ -228,12 +195,8 @@ export const NamespacePage = ({
                   </div>
                 </div>
                 <p class="dialog-actions">
-                  <button
-                    type="button"
-                    popovertarget="settings-popup"
-                    popovertargetaction="hide"
-                  >
-                    done
+                  <button type="button" popovertarget="settings-popup" popovertargetaction="hide">
+                    Done
                   </button>
                 </p>
               </div>
@@ -256,62 +219,33 @@ export const NamespacePage = ({
         rows={plain ? namespaceRows(path, items) : null}
         size={items.length}
         count={plain ? `${items.length}/${maxItems}` : ""}
-        mediaId={
-          plain
-            ? firstMediaId(items.map((item) => ({ id: item.id, item })))
-            : undefined
-        }
+        mediaId={plain ? firstMediaId(items.map((item) => ({ id: item.id, item }))) : undefined}
         live
         known={plain}
       />
       {/* The code at the left, what it encodes beside it. */}
       <section class="page-section device-section" aria-labelledby="qr-title">
-        <img
-          id="qr"
-          class="qr-code"
-          width="150"
-          height="150"
-          alt="QR code linking to this page"
-        />
+        <img id="qr" class="qr-code" width="150" height="150" alt="QR code linking to this page" />
         <div class="stack">
           <Heading id="qr-title" jp="別の端末で">
             Open on another device
           </Heading>
           <div class="copy-link">
-            <input
-              id="page-url"
-              type="text"
-              readOnly
-              aria-label="Link to this page"
-            />
+            <input id="page-url" type="text" readOnly aria-label="Link to this page" />
             <button id="copy-link" type="button" aria-label="Copy link">
-              copy
+              Copy
             </button>
           </div>
           <p>
             {/* An encrypted page knows whether it can write only once opened. */}
-            <button
-              id="create-view"
-              type="button"
-              class="tertiary"
-              hidden={!plain}
-            >
+            <button id="create-view" type="button" class="tertiary" hidden={!plain}>
               create shared view
             </button>
           </p>
           <div id="view-link-row" class="copy-link" hidden>
-            <input
-              id="view-link"
-              type="text"
-              readOnly
-              aria-label="Shared view link"
-            />
-            <button
-              id="copy-view-link"
-              type="button"
-              aria-label="Copy shared view link"
-            >
-              copy
+            <input id="view-link" type="text" readOnly aria-label="Shared view link" />
+            <button id="copy-view-link" type="button" aria-label="Copy shared view link">
+              Copy
             </button>
           </div>
         </div>
@@ -325,18 +259,16 @@ export const NamespacePage = ({
           <div class="ruled-row">
             <p id="backup-hint">{backupHint(!plain)}</p>
             <button id="backup-zip" type="button">
-              save zip
+              Save zip
             </button>
             <button id="backup-tar" type="button">
-              save tar
+              Save tar
             </button>
           </div>
           <form id="restore-form" class="ruled-row">
-            <p id="restore-hint">
-              Restore a zip or tar; items already here are skipped.
-            </p>
+            <p id="restore-hint">Restore a zip or tar; items already here are skipped.</p>
             <label class="button file-button">
-              choose file…
+              Choose file…
               <input
                 id="restore-file"
                 class="visually-hidden"

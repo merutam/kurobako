@@ -12,11 +12,9 @@ export type SiteView = {
 };
 
 /** Script data is raw HTML text: an unescaped < could close the script tag. */
-const safeJson = (value: unknown) =>
-  JSON.stringify(value).replaceAll("<", "\\u003c");
+const safeJson = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
-const assetUrl = (site: SiteView, file: string) =>
-  `${site.basePath}${ASSETS_PATH}/${file}`;
+const assetUrl = (site: SiteView, file: string) => `${site.basePath}${ASSETS_PATH}/${file}`;
 
 const entryOf = (site: SiteView, entry: string) => {
   const found = site.manifest.files[entry];
@@ -25,16 +23,8 @@ const entryOf = (site: SiteView, entry: string) => {
 };
 
 /** Every chunk a module imports is preloaded, so the browser fetches them at once. */
-const Scripts = ({
-  site,
-  entries,
-}: {
-  site: SiteView;
-  entries: readonly string[];
-}) => {
-  const chunks = new Set(
-    entries.flatMap((entry) => entryOf(site, entry).preload),
-  );
+const Scripts = ({ site, entries }: { site: SiteView; entries: readonly string[] }) => {
+  const chunks = new Set(entries.flatMap((entry) => entryOf(site, entry).preload));
   return (
     <>
       {entries.map((entry) => {
@@ -83,27 +73,14 @@ export const Layout = ({
     <html lang="en" data-base={basePath}>
       <head>
         <meta charset="UTF-8" />
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1, viewport-fit=cover"
-        />
-        <link
-          rel="stylesheet"
-          href={assetUrl(site, entryOf(site, STYLES).file)}
-        />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <link rel="stylesheet" href={assetUrl(site, entryOf(site, STYLES).file)} />
         {/* Before the first paint, so the theme never flashes. */}
         <script src={assetUrl(site, entryOf(site, "site").file)} />
         {/* 32x32, not "any": with "any", Chrome takes the ICO over the SVG. */}
         <link rel="icon" href={`${basePath}/favicon.ico`} sizes="32x32" />
-        <link
-          rel="icon"
-          href={`${basePath}/favicon.svg`}
-          type="image/svg+xml"
-        />
-        <link
-          rel="apple-touch-icon"
-          href={`${basePath}/apple-touch-icon.png`}
-        />
+        <link rel="icon" href={`${basePath}/favicon.svg`} type="image/svg+xml" />
+        <link rel="apple-touch-icon" href={`${basePath}/apple-touch-icon.png`} />
         <link rel="manifest" href={`${basePath}/manifest.webmanifest`} />
         {noIndex ? <meta name="robots" content="noindex" /> : null}
         <title>{title}</title>
@@ -128,19 +105,14 @@ export const Layout = ({
           {scripts.length ? (
             <noscript>
               <p class="noscript">
-                This page needs JavaScript. Without it, plain namespaces work
-                with curl and encrypted ones with k.mjs, as{" "}
-                <a href={`${basePath}/k/clients`}>the clients</a> page shows.
+                This page needs JavaScript. Without it, plain namespaces work with curl and
+                encrypted ones with k.mjs, as <a href={`${basePath}/k/clients`}>the clients</a> page
+                shows.
               </p>
             </noscript>
           ) : null}
           {decrypting ? (
-            <div
-              id="page-loading"
-              class="page-loading"
-              role="status"
-              aria-live="polite"
-            >
+            <div id="page-loading" class="page-loading" role="status" aria-live="polite">
               <span>{decrypting}</span>
             </div>
           ) : null}

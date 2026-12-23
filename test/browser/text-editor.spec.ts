@@ -10,7 +10,10 @@ for (const language of ["md", ""]) {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(`${production}/editor${Date.now()}`);
     await expect(page.locator("#send-button")).toBeEnabled();
-    await page.locator("#text-language").selectOption(language);
+    await page.getByRole("button", { name: "Syntax highlighting" }).click();
+    await page
+      .getByRole("option", { name: language ? "Markdown" : "Plain text", exact: true })
+      .click();
     const input = page.locator("#text");
     const editor = page.locator(".text-editor");
     const height = () => editor.evaluate((element) => element.getBoundingClientRect().height);

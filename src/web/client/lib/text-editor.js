@@ -18,7 +18,6 @@ const PREFERRED_EXTENSIONS = {
   markdown: "md",
   objectivec: "m",
   perl: "pl",
-  plaintext: "txt",
   python: "py",
   ruby: "rb",
   rust: "rs",
@@ -34,6 +33,8 @@ const languageOptions = (selected) => {
   const hljs = highlighter();
   const options = [h("option", { value: "" }, "Plain text")];
   for (const language of hljs?.listLanguages() ?? []) {
+    // Already first, above.
+    if (language === "plaintext") continue;
     const details = hljs.getLanguage(language);
     const extension = PREFERRED_EXTENSIONS[language] ?? language;
     // The name alone: the tab's file name already shows the extension.
@@ -47,7 +48,11 @@ const languageOptions = (selected) => {
   return options;
 };
 
-export const fillLanguages = (select, selected) => {
+/**
+ * Returns what loads the whole list, for when someone opens the picker: it
+ * needs highlight.js, so until then it holds Plain text and the chosen language.
+ */
+export const fillLanguages = (select, selected, onFill) => {
   // Later fills keep what has been picked since.
   let first = true;
   const fill = () => {
@@ -57,11 +62,16 @@ export const fillLanguages = (select, selected) => {
     select.value = value;
   };
   fill();
-  if (highlighter()) return;
-  // The whole list needs highlight.js: loaded once someone opens the picker,
-  // not with every page. Until then it holds Plain text and the chosen language.
-  const load = () => withHighlighter(fill);
-  for (const type of ["focus", "pointerdown"]) select.addEventListener(type, load, { once: true });
+  let whole = Boolean(highlighter());
+  return () => {
+    if (whole) return;
+    withHighlighter(() => {
+      if (whole) return;
+      whole = true;
+      fill();
+      onFill();
+    });
+  };
 };
 
 /** The textarea's letters are transparent, so the copy must follow every keystroke. */
