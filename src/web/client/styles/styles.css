@@ -338,7 +338,7 @@ p {
   justify-content: flex-end;
   margin-top: var(--space-3);
 }
-.form-footer > :first-child:not(:last-child) {
+#send-settings {
   margin-right: auto;
 }
 :is(.editor-toolbar, .form-footer) .hint {
@@ -1307,6 +1307,43 @@ fieldset .status {
 .burn-note {
   color: var(--err);
 }
+/* Open, a name shows whole, the rest of its row beside its first line. */
+.item.open > .item-row {
+  align-items: baseline;
+}
+.item.open .item-toggle {
+  align-items: baseline;
+  padding-block: var(--space-2);
+}
+.item.open .item-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* An item being edited (features/namespace/item-editor.js): the editor takes
+   its row's place, under a bar with [cancel], its name and Save. */
+.item.editing > :not(form) {
+  display: none;
+}
+.item.editing > form {
+  padding: var(--space-2) 0 var(--space-4);
+}
+.editor-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.editor-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.one-text .composer-tabs {
+  display: none;
+}
 /* Renaming an item in place, where its name was. */
 .rename-input {
   margin: var(--space-1) 0;
@@ -1354,14 +1391,25 @@ fieldset .status {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* Each number belongs to a logical line; long lines scroll instead of wrap. */
-.numbered-text {
-  display: flex;
+/* As tall as its text up to a point; [show all] opens the rest (textView). */
+.text-box {
   max-height: 24rem;
   overflow: auto;
 }
-.item .numbered-text {
-  margin: var(--space-1) 0 0;
+.whole > .text-box {
+  max-height: none;
+}
+.text-tools {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 0 calc(-1 * var(--space-1));
+}
+.text-tools:not(:has(> :not([hidden]))) {
+  display: none;
+}
+/* Code: each number belongs to a logical line; long lines scroll instead of wrap. */
+.numbered-text {
+  display: flex;
 }
 .numbered-text pre {
   flex: none;
@@ -1760,7 +1808,7 @@ dialog.image-viewer::backdrop {
   color: var(--accent);
 }
 /* The files tab ends the row, apart from the texts. */
-#files-tab {
+.files-tab {
   margin-left: auto;
 }
 .tab-close {
@@ -1935,7 +1983,7 @@ dialog.image-viewer::backdrop {
 .composer .text-editor:focus-within {
   outline: 0;
 }
-#files-panel {
+.files-panel {
   padding: var(--space-3);
 }
 /* The text's bar: what it is on the left, how big and where the caret is on
@@ -1964,7 +2012,7 @@ dialog.image-viewer::backdrop {
 .composer .editor-toolbar select:focus {
   outline-offset: 2px;
 }
-.composer #text-limit {
+.composer .text-limit {
   margin-left: auto;
   white-space: nowrap;
 }
@@ -1973,15 +2021,15 @@ dialog.image-viewer::backdrop {
   font-size: var(--size-small);
 }
 
-/* Writing mode (features/namespace/writing-mode.js): the send form over the
+/* Writing mode (features/namespace/writing-mode.js): a composer over the
    whole screen, or the part a phone's keyboard leaves, which the script
    gives as --writing-top and --writing-height. The text fills what the
-   tabs, its bar and the form's footer leave; a wide screen keeps it to a
+   bar on top, the tabs and the text's own bar leave; a wide screen keeps it to a
    readable column. */
 html.writing {
   overflow: hidden;
 }
-#send-form.writing > fieldset {
+.composer-form.writing > fieldset {
   position: fixed;
   top: var(--writing-top, 0);
   right: 0;
@@ -1994,30 +2042,28 @@ html.writing {
     max(var(--space-2), env(safe-area-inset-bottom));
   background: var(--bg);
 }
-#send-form.writing .composer,
-#send-form.writing :is(#text-panel, #files-panel):not([hidden]) {
+.composer-form.writing .composer,
+.composer-form.writing :is([id$="text-panel"], .files-panel):not([hidden]) {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
-#send-form.writing #files-panel {
+.composer-form.writing .files-panel {
   overflow: auto;
 }
-#send-form.writing .markdown-preview:not([hidden]) {
+.composer-form.writing .markdown-preview:not([hidden]) {
   flex: 1;
   min-height: 0;
   overflow: auto;
 }
+/* What acts on it, in one bar on top: never under a keyboard. */
 #send-form.writing .form-footer {
-  margin-top: var(--space-2);
-}
-#send-form.writing #expand-toggle {
-  display: none;
+  margin: 0 0 var(--space-2);
 }
 /* A phone opens it by touching the text. */
 @media (pointer: coarse) and (max-width: 799px) {
-  #expand-toggle {
+  .expand-toggle {
     display: none;
   }
 }
@@ -2094,11 +2140,6 @@ html.writing {
 /* A bundle in a list or on its own page: its tabs, then the tab's text. */
 .bundle .tabs {
   margin-top: var(--space-1);
-}
-.bundle-tools {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0;
 }
 .bundle-files a.file-name {
   color: var(--fg);
@@ -2548,6 +2589,10 @@ summary::before {
   .footer-links ul {
     min-width: 0;
   }
+  /* As wide as the screen allows, wherever its button is. */
+  .settings-popup {
+    left: var(--page-gutter);
+  }
   /* A heading's controls go under it, from the left edge like the rows. */
   .section-heading .actions {
     justify-content: flex-start;
@@ -2564,6 +2609,16 @@ summary::before {
   }
   .item-body {
     padding-left: 0;
+  }
+  /* Code wraps too, without its numbers: sideways, a phone shows half a line. */
+  .numbered-text .line-numbers {
+    display: none;
+  }
+  .numbered-text pre:last-child {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   /* The link first, at the full width; the code under it, for the other
      device to scan (this one is usually the phone). */

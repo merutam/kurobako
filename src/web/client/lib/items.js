@@ -51,13 +51,18 @@ const lineNumbers = (text) => {
   return Array.from({ length: count }, (_, index) => index + 1).join("\n");
 };
 
+const PROSE = new Set(["", "txt", "md", "markdown"]);
+
+/** Code in lines keeps their numbers where there is room; anything else wraps, as in the editor. */
 export const highlightedText = (text, title) =>
-  h(
-    "div",
-    { class: "numbered-text" },
-    h("pre", { class: "line-numbers", "aria-hidden": "true" }, lineNumbers(text)),
-    h("pre", {}, highlightedCode(text, title, linkAddresses)),
-  );
+  !PROSE.has(extensionOf(title)) && text.trimEnd().includes("\n")
+    ? h(
+        "div",
+        { class: "text-box numbered-text" },
+        h("pre", { class: "line-numbers", "aria-hidden": "true" }, lineNumbers(text)),
+        h("pre", {}, highlightedCode(text, title, linkAddresses)),
+      )
+    : h("pre", { class: "text-box" }, highlightedCode(text, title, linkAddresses));
 
 export const describeOpened = (metadata) => ({
   ...metadata,

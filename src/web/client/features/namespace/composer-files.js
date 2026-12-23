@@ -5,7 +5,7 @@
 // sizes, and renamed so a text can refer to them as they are.
 import { ASSETS, uniqueNames } from "../../../../protocol/bundle.js";
 import { safeName } from "../../../../sdk/k.mjs";
-import { copyText, element, formatBytes } from "../../lib/common.js";
+import { copyText, formatBytes } from "../../lib/common.js";
 import { h } from "../../shared/dom.js";
 
 /** So pasted names sort in order. */
@@ -42,9 +42,9 @@ const fileListOf = (files) => {
 };
 
 /** `onChange` runs whenever what is held changes; `limit` is the largest a file may be. */
-export const createComposerFiles = ({ status, limit, onChange }) => {
-  const fileInput = element("#file");
-  const fileList = element("#file-list");
+export const createComposerFiles = ({ part, status, limit, onChange }) => {
+  const fileInput = part("file");
+  const fileList = part("file-list");
 
   /** Copies the whole path, even where the name shows cut short, as on a phone. */
   const copyPathButton = (file) => {

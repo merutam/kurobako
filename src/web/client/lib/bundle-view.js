@@ -46,30 +46,81 @@ const tabbed = (tabs, { label }) => {
   );
 };
 
-const markdownPanel = (text, path, resolve, onError) => {
-  const rendered = h("div");
-  loadMarkdown().then(
-    (renderMarkdown) => rendered.replaceChildren(renderMarkdown(text, { resolve })),
-    // Unrendered, it still reads.
-    (error) => {
-      rendered.replaceChildren(highlightedText(text, path));
-      onError(error.message);
-    },
-  );
-  let source = null;
-  const toggle = h(
+/** Text that Markdown would show otherwise than as written. */
+const MARKDOWN = /^ {0,3}(?:#{1,6} |[-*+] |\d+[.)] |> |```|\|.*\|)|\*\*\S|\]\(|`[^`\n]+`/m;
+
+/**
+ * A text to read, whole: Markdown also rendered, one press away (`rendered`:
+ * at first), and one taller than its box can be opened to its full height.
+ */
+export const textView = (
+  text,
+  name,
+  { resolve = () => null, onError = () => {}, rendered = false } = {},
+) => {
+  const holder = h("div", { class: "text-holder" });
+  const whole = h(
     "button",
-    { type: "button", class: "tertiary", "aria-pressed": "false" },
-    "source",
+    { type: "button", class: "tertiary", "aria-pressed": "false", hidden: true },
+    "show all",
   );
-  const holder = h("div", {}, rendered);
-  toggle.addEventListener("click", () => {
-    const showSource = toggle.getAttribute("aria-pressed") !== "true";
-    source ??= highlightedText(text, path);
-    holder.replaceChildren(showSource ? source : rendered);
-    toggle.setAttribute("aria-pressed", String(showSource));
+  whole.addEventListener("click", () => {
+    const all = holder.classList.toggle("whole");
+    whole.textContent = all ? "show less" : "show all";
+    whole.setAttribute("aria-pressed", String(all));
+    if (!all) holder.scrollIntoView({ block: "nearest" });
   });
-  return h("div", { class: "bundle-text" }, h("p", { class: "bundle-tools" }, toggle), holder);
+  // Offered only when some of it is out of sight; measured again as widths change.
+  new ResizeObserver(() => {
+    const box = holder.querySelector(".text-box");
+    if (!holder.classList.contains("whole"))
+      whole.hidden = !box || box.scrollHeight <= box.clientHeight + 1;
+  }).observe(holder);
+
+  let source = null;
+  const showSource = () => {
+    source ??= highlightedText(text, name);
+    holder.replaceChildren(source);
+  };
+  let page = null;
+  const showPage = () => {
+    if (page) {
+      holder.replaceChildren(page);
+      return;
+    }
+    loadMarkdown().then(
+      (renderMarkdown) => {
+        page = renderMarkdown(text, { resolve });
+        if (rendered) showPage();
+      },
+      // Unrendered, it still reads.
+      (error) => {
+        showSource();
+        onError(error.message);
+      },
+    );
+  };
+
+  const tools = h("p", { class: "text-tools" });
+  if (isMarkdown(name) && (rendered || MARKDOWN.test(text))) {
+    const label = rendered ? "source" : "preview";
+    const toggle = h(
+      "button",
+      { type: "button", class: "tertiary", "aria-pressed": "false" },
+      label,
+    );
+    toggle.addEventListener("click", () => {
+      rendered = !rendered;
+      toggle.setAttribute("aria-pressed", String(toggle.getAttribute("aria-pressed") !== "true"));
+      if (rendered) showPage();
+      else showSource();
+    });
+    tools.append(toggle);
+  }
+  tools.append(whole);
+  if (rendered) showPage();
+  else showSource();
+  return h("div", { class: "text-view" }, holder, tools);
 };
 
 /** The caller frees the file addresses along with its own. */
@@ -102,9 +153,7 @@ export const bundleView = (bytes, { objectUrl = objectAddress, onError = () => {
     entry.path,
     () => {
       const text = decoder.decode(entry.bytes);
-      return isMarkdown(entry.path)
-        ? markdownPanel(text, entry.path, resolve, onError)
-        : highlightedText(text, entry.path);
+      return textView(text, entry.path, { resolve, onError, rendered: isMarkdown(entry.path) });
     },
   ]);
   if (files.length) {

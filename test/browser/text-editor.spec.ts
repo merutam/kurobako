@@ -93,7 +93,10 @@ test.describe("on a phone", () => {
     const box = await page.locator("#send-form > fieldset").boundingBox();
     expect(box?.y).toBe(0);
     expect(box?.height).toBe(844);
-    await expect(page.locator("#writing-done")).toBeVisible();
+    await expect(page.locator("#writing-close")).toBeVisible();
+    await page.locator("#send-settings").tap();
+    await expect(page.locator("#settings-popup")).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Done", exact: true }).tap();
     await expect(page.locator("#send-button")).toBeInViewport();
 
     await page.goBack();
@@ -102,7 +105,7 @@ test.describe("on a phone", () => {
 
     await page.locator("#text").tap();
     await expect(form).toHaveClass(/writing/);
-    await page.locator("#writing-done").tap();
+    await page.locator("#writing-close").tap();
     await expect(form).not.toHaveClass(/writing/);
     await expect(page.locator("#text")).not.toBeFocused();
   });

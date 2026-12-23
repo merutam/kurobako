@@ -187,7 +187,7 @@ export const itemRow = (
       actions.push(actionButton("view", "media", "Open in the media feed"));
     }
     if (!opened && (info.kind === "text" || info.isBundle) && canWrite) {
-      actions.push(actionButton("edit", "edit", "Edit in the composer"));
+      actions.push(actionButton("edit", "edit", "Edit it here"));
     }
     if (info.kind === "text" || (info.isImage && canCopyImages)) {
       actions.push(actionButton("copy", "copy", "Copy to the clipboard"));
@@ -239,7 +239,8 @@ export const itemRow = (
       h(
         "p",
         { class: "item-meta" },
-        `${kindLabel(info)}, ${formatBytes(info.size ?? item.size)}, `,
+        // Its size is in the row.
+        `${kindLabel(info)}, `,
         h(
           "time",
           { datetime: item.createdAt, "data-local-date": true },

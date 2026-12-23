@@ -3,15 +3,9 @@
 
 // The queue as rows: rendered once per change, keeping unchanged rows (and
 // the server's, at first) with their previews and open state.
-import { bundleView } from "../../lib/bundle-view.js";
+import { bundleView, textView } from "../../lib/bundle-view.js";
 import { copyText, element, formatAge, formatExpiry } from "../../lib/common.js";
-import {
-  audioPlayer,
-  canCopyImages,
-  highlightedText,
-  limitedItem,
-  videoPlayer,
-} from "../../lib/items.js";
+import { audioPlayer, canCopyImages, limitedItem, videoPlayer } from "../../lib/items.js";
 import { createMediaFeed } from "../../lib/media-feed.js";
 import { h } from "../../shared/dom.js";
 import { isMedia, itemRow, localizeDates, rowHash, rowState } from "../../shared/item-row.js";
@@ -28,6 +22,7 @@ export const createItemList = ({
   access,
   refreshUnlessLive,
   onEdit,
+  editingId = () => null,
   startOpen = false,
   numbered = true,
 }) => {
@@ -105,7 +100,11 @@ export const createItemList = ({
   const showPreview = async (preview, entry) => {
     const { item, info } = entry;
     if (info.kind === "text") {
-      preview.replaceChildren(highlightedText(await actions.textOf(entry), info.title));
+      preview.replaceChildren(
+        textView(await actions.textOf(entry), info.title, {
+          onError: (message) => status.error(message),
+        }),
+      );
     } else if (info.isBundle) {
       const bytes = new Uint8Array(await (await actions.blobOf(entry)).arrayBuffer());
       preview.replaceChildren(
@@ -296,7 +295,8 @@ export const createItemList = ({
       const position = entry.opened ? 0 : (positions.get(id) ?? 0);
       const made = rowState(entry.item, entry.info, entry.opened, canWrite());
       const kept = rows.get(id);
-      if (kept && kept.made === made) {
+      // An item being edited keeps its row, whatever happens to it meanwhile.
+      if (kept && (kept.made === made || id === editingId())) {
         kept.node.querySelector(".item-position").textContent = position ? String(position) : "";
         next.set(id, kept);
         continue;
@@ -311,6 +311,15 @@ export const createItemList = ({
             : renderItem(entry, position),
       });
     }
+    const nodes = [...next.values()].map((row) => row.node);
+    // Deleted elsewhere while it is edited: what was written stays, in its place.
+    const held = !next.has(editingId()) && rows.get(editingId());
+    if (held) {
+      let after = held.node.nextElementSibling;
+      while (after && !nodes.includes(after)) after = after.nextElementSibling;
+      nodes.splice(after ? nodes.indexOf(after) : nodes.length, 0, held.node);
+      next.set(editingId(), held);
+    }
     for (const id of rows.keys()) {
       if (next.has(id)) continue;
       actions.freeObjectUrls(id);
@@ -322,10 +331,13 @@ export const createItemList = ({
       serverRows = new Map();
       updateExpiries();
     }
-    const nodes = [...next.values()].map((row) => row.node);
-    const current = [...itemsList.children];
-    if (nodes.length !== current.length || nodes.some((node, index) => node !== current[index])) {
-      itemsList.replaceChildren(...nodes);
+    // Only what changed moves: a row taken out and put back would lose its focus.
+    const kept = new Set(nodes);
+    for (const node of [...itemsList.children]) if (!kept.has(node)) node.remove();
+    let place = itemsList.firstElementChild;
+    for (const node of nodes) {
+      if (node === place) place = place.nextElementSibling;
+      else itemsList.insertBefore(node, place);
     }
     queueShown();
   };
@@ -365,6 +377,7 @@ export const createItemList = ({
       config = value;
     },
     renderItems,
+    showAgain: () => renderItems(serverItems, { force: true }),
     updateExpiries,
     isItemsShown: () => itemsShown,
     getServerItems: () => serverItems,

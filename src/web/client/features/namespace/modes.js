@@ -291,7 +291,7 @@ export const sealedMode = async ({ secretName, readToken }, writeHeaders) => {
       if (opened.metadata.kind !== "text") throw new Error("Only texts can be edited.");
       const bytes = new TextEncoder().encode(text);
       const changedTitle =
-        title ??
+        (title === "" ? defaultTextName(text) : title) ??
         (opened.metadata.title === defaultTextName(original)
           ? defaultTextName(text)
           : opened.metadata.title);

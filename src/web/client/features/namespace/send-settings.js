@@ -8,7 +8,6 @@ import { createPicker } from "../../lib/picker.js";
 export const createSendSettings = () => {
   const burnInput = element("#burn");
   const expiresInput = element("#expires-in");
-  const settingsBox = element("#send-settings");
   const settingsState = element("#settings-state");
   createPicker(expiresInput);
   // Says what differs from the defaults, so a send never surprises.
@@ -26,8 +25,5 @@ export const createSendSettings = () => {
   return {
     values: () => ({ burn: burnInput.checked, expiresIn: expiresInput.value || null }),
     /** Burn and expiry are a send's; an edit keeps the item's. */
-    setHidden(hidden) {
-      settingsBox.hidden = hidden;
-    },
   };
 };

@@ -16,18 +16,18 @@ const countdown = async (seconds, tick) => {
   }
 };
 
+export const checkTextSize = (text, max) => {
+  if (encoder.encode(text).byteLength > max) {
+    throw new Error(`Text too large. Max ${formatBytes(max)}.`);
+  }
+};
+
 export const createSending = ({ status, mode, config, settings, fileLimit }) => {
   const sentMessage = async (response) =>
     response.status === 200 && (await response.json()).existing ? MOVED : "Sent.";
 
-  const checkTextSize = (text) => {
-    if (encoder.encode(text).byteLength > config().maxTextBytes) {
-      throw new Error(`Text too large. Max ${formatBytes(config().maxTextBytes)}.`);
-    }
-  };
-
   const sendText = async (text, name) => {
-    checkTextSize(text);
+    checkTextSize(text, config().maxTextBytes);
     status.progress("Sending…");
     return sentMessage(await mode().sendText(text, { ...settings(), name }));
   };
@@ -90,5 +90,5 @@ export const createSending = ({ status, mode, config, settings, fileLimit }) => 
     return sentMessage(await mode().sendFile(file, settings()));
   };
 
-  return { checkTextSize, sendText, sendFiles, sendBundle };
+  return { sendText, sendFiles, sendBundle };
 };

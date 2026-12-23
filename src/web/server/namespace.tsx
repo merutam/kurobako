@@ -75,7 +75,7 @@ export const NamespacePage = ({
         </Heading>
         {/* forms.js decides how a send goes, by what it holds. */}
         {/* A send may be texts, files or both, which native validation cannot express. */}
-        <form id="send-form" novalidate>
+        <form id="send-form" class="composer-form" novalidate>
           <fieldset>
             {/* One frame: the tabs on top, the text or the files, the text's bar. */}
             <div class="composer">
@@ -104,6 +104,7 @@ export const NamespacePage = ({
                 <button
                   id="files-tab"
                   type="button"
+                  class="files-tab"
                   role="tab"
                   aria-selected="false"
                   aria-controls="files-panel"
@@ -131,15 +132,15 @@ export const NamespacePage = ({
                     preview
                   </button>
                   {/* A phone expands on its own when the text is touched (writing-mode.js). */}
-                  <button id="expand-toggle" type="button" class="tertiary">
+                  <button id="expand-toggle" type="button" class="tertiary expand-toggle">
                     expand
                   </button>
-                  <p id="text-limit" class="hint">
+                  <p id="text-limit" class="hint text-limit">
                     {textSizeText(0, maxTextBytes)}
                   </p>
                 </div>
               </div>
-              <div id="files-panel" role="tabpanel" hidden>
+              <div id="files-panel" class="files-panel" role="tabpanel" hidden>
                 <FileField
                   id="file"
                   multiple
@@ -153,7 +154,11 @@ export const NamespacePage = ({
                 </p>
               </div>
             </div>
+            {/* Over the text while it fills a phone's screen (writing-mode.js). */}
             <div class="form-footer">
+              <button id="writing-close" type="button" class="tertiary" hidden>
+                close
+              </button>
               <button
                 id="send-settings"
                 type="button"
@@ -201,12 +206,6 @@ export const NamespacePage = ({
                 </p>
               </div>
               <p id="send-summary" class="hint" aria-live="polite" />
-              <button id="writing-done" type="button" class="tertiary" hidden>
-                done
-              </button>
-              <button id="cancel-edit" type="button" hidden>
-                Cancel
-              </button>
               {/* Enabled by the script: sent natively, the text would be lost in the URL. */}
               <button id="send-button" type="submit" class="primary" disabled>
                 Send

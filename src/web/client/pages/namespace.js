@@ -4,6 +4,7 @@
 import { secretNameProblem, splitFragment } from "../../../sdk/k.mjs";
 import { createAccess } from "../features/namespace/access.js";
 import { createForms } from "../features/namespace/forms.js";
+import { createItemEditor } from "../features/namespace/item-editor.js";
 import { createItemList } from "../features/namespace/item-list.js";
 import { createLive } from "../features/namespace/live.js";
 import { plainMode, sealedMode } from "../features/namespace/modes.js";
@@ -28,7 +29,14 @@ items = createItemList({
   status,
   access,
   refreshUnlessLive: () => live.refreshUnlessLive(),
-  onEdit: (entry) => forms.edit(entry),
+  onEdit: (entry) => editor.edit(entry),
+  editingId: () => editor.editingId(),
+});
+// Before the send form is wired: it copies its markup.
+const editor = createItemEditor({
+  status,
+  refreshUnlessLive: () => live.refreshUnlessLive(),
+  onClosed: items.showAgain,
 });
 const initial = document.getElementById("queue-data");
 live = createLive({
@@ -83,6 +91,7 @@ try {
   items.setConfig(config);
   live.setConfig(config);
   forms.setConfig(config);
+  editor.setConfig(config);
 
   const path = window.location.pathname.slice(SITE.length);
   let mode;
@@ -106,6 +115,7 @@ try {
   items.setMode(mode);
   live.setMode(mode);
   forms.setMode(mode);
+  editor.setMode(mode);
   showPage(mode);
   if (pushAvailable(config)) {
     const toggle = element("#notify-toggle");

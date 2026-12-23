@@ -4,7 +4,7 @@
 // The composer's texts: tabs with names and languages, the editor, the
 // Markdown preview and the size under it. The files tab is listed here too.
 import { safeName, suggestedTextFileBase, textFileBase } from "../../../../sdk/k.mjs";
-import { element, formatBytes, storage } from "../../lib/common.js";
+import { formatBytes, storage } from "../../lib/common.js";
 import { extensionOf } from "../../lib/items.js";
 import { isMarkdown } from "../../lib/markdown.js";
 import { createPicker } from "../../lib/picker.js";
@@ -16,27 +16,34 @@ import {
 import { h } from "../../shared/dom.js";
 import { textSizeText } from "../../shared/limits.js";
 import { createComposerPreview } from "./preview.js";
-import { createWritingMode } from "./writing-mode.js";
 
 const LANGUAGE_KEY = "kurobako-text-language";
 const encoder = new TextEncoder();
 
 /**
- * `files` and `fileCount` read the composer's files (the preview shows them,
+ * `part(id)` finds a control. `files` and `fileCount` read the composer's files (the preview shows them,
  * the files tab counts them); `onFiles` takes files pasted or dropped on the
  * text; `onChange` runs when the texts or the shown tab change.
  */
-export const createTextComposer = ({ config, files, fileCount, onFiles, onChange }) => {
-  const addTab = element("#add-tab");
-  const textInput = element("#text");
-  const textLanguage = element("#text-language");
-  const textPanel = element("#text-panel");
-  const filesPanel = element("#files-panel");
-  const textTabs = element("#text-tabs");
-  const filesTab = element("#files-tab");
-  const previewToggle = element("#preview-toggle");
-  const markdownPreview = element("#markdown-preview");
-  const textLimit = element("#text-limit");
+export const createTextComposer = ({
+  part,
+  config,
+  files,
+  fileCount,
+  onFiles,
+  onChange,
+  remember = true,
+}) => {
+  const addTab = part("add-tab");
+  const textInput = part("text");
+  const textLanguage = part("text-language");
+  const textPanel = part("text-panel");
+  const filesPanel = part("files-panel");
+  const textTabs = part("text-tabs");
+  const filesTab = part("files-tab");
+  const previewToggle = part("preview-toggle");
+  const markdownPreview = part("markdown-preview");
+  const textLimit = part("text-limit");
 
   const loadLanguages = fillLanguages(textLanguage, storage.get(LANGUAGE_KEY) ?? "md", () =>
     languagePicker.sync(),
@@ -50,7 +57,6 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
   });
   textInputParent.insertBefore(editor.editor, textInputNext);
   textLanguage.parentElement.append(editor.position);
-  createWritingMode({ form: textInput.form, textarea: textInput, editor });
 
   const newTab = (base = "text", language = textLanguage.value) => ({
     base,
@@ -102,6 +108,8 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
   };
 
   const startRename = (index, button) => {
+    // A name's extension picks among the languages listed.
+    loadLanguages();
     const tab = tabs[index];
     const input = h("input", {
       type: "text",
@@ -167,7 +175,7 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
             type: "button",
             role: "tab",
             "aria-selected": String(index === active),
-            "aria-controls": "text-panel",
+            "aria-controls": textPanel.id,
             "data-tab": index,
             title: "Click again, double-click or press F2 to rename",
             tabindex: index === active || (active === "files" && index === 0) ? "0" : "-1",
@@ -285,11 +293,12 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
     }
   };
   const applyLanguage = () => {
-    storage.set(LANGUAGE_KEY, textLanguage.value);
+    if (remember) storage.set(LANGUAGE_KEY, textLanguage.value);
     save();
     showLanguage();
     showTabs();
     editor.refresh({ immediate: true });
+    onChange();
   };
   textLanguage.addEventListener("change", applyLanguage);
 
@@ -358,10 +367,26 @@ export const createTextComposer = ({ config, files, fileCount, onFiles, onChange
       textInput.dispatchEvent(new Event("input"));
     },
     focus: (options) => textInput.focus(options),
-    /** An edited text is one item: no other tabs, no files. */
-    setSingle(single) {
-      addTab.hidden = single;
-      filesTab.hidden = single;
+    loadLanguages,
+    tabs: () => tabs,
+    /** To tell whether anything changed. */
+    contents: () => tabs.map((tab) => [tab.automatic || fileNameOf(tab), tab.language, tab.text]),
+    /** The shown text's name, typed elsewhere than in its tab; none: by its first words. */
+    renameShown(typed) {
+      const tab = current();
+      if (!tab) return;
+      if (typed.trim()) {
+        if (typed.trim() === fileNameOf(tab)) return;
+        rename(tab, typed);
+      } else {
+        tab.automatic = true;
+        tab.language = "";
+      }
+      textLanguage.value = tab.language;
+      applyLanguage();
+      suggestName();
     },
+    /** For the writing mode. */
+    surface: { textarea: textInput, editor },
   };
 };

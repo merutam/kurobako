@@ -1,19 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// The send form over the whole screen while writing, as social apps do. On a
-// phone it opens as soon as the text is touched, and fits the part of the
-// screen the keyboard leaves (the visual viewport), so the text is never
-// under it; Back or [done] closes it. On a larger screen it opens with
-// [expand] and closes with [done] or Escape.
-import { element } from "../../lib/common.js";
+// A form over the whole screen while writing, as social apps do, with its
+// buttons in a bar on top. On a phone it opens as soon as the text is touched,
+// and fits the part of the screen the keyboard leaves (the visual viewport),
+// so neither the text nor the bar is ever under it; Back or [close] closes it.
+// On a larger screen [expand] opens it, and [shrink] or Escape closes it.
 
 const PHONE = "(pointer: coarse) and (max-width: 799px)";
 
-/** `editor` is createTextEditor's: it fills the screen while open. */
-export const createWritingMode = ({ form, textarea, editor }) => {
-  const expand = element("#expand-toggle");
-  const done = element("#writing-done");
+/**
+ * `editor` is createTextEditor's: it fills the screen while open. `close` and
+ * `footer` are the send form's: its button to close, and what becomes the bar.
+ * `onBack` takes Back over (an item's edit, which may have changes to lose).
+ */
+export const createWritingMode = ({
+  form,
+  part,
+  textarea,
+  editor,
+  close = null,
+  footer = null,
+  onBack = null,
+}) => {
+  const expand = part("expand-toggle");
+  const fieldset = form.querySelector("fieldset");
   const root = document.documentElement;
   const phone = window.matchMedia(PHONE);
   let open = false;
@@ -25,29 +36,31 @@ export const createWritingMode = ({ form, textarea, editor }) => {
     root.style.setProperty("--writing-top", `${view?.offsetTop ?? 0}px`);
     root.style.setProperty("--writing-height", `${view?.height ?? window.innerHeight}px`);
   };
+  const hold = () => {
+    window.history.pushState({ writing: true }, "", window.location.href);
+    pushed = true;
+  };
+  const show = (on) => {
+    open = on;
+    root.classList.toggle("writing", on);
+    form.classList.toggle("writing", on);
+    editor.setFill(on);
+    expand.textContent = on ? "shrink" : "expand";
+    if (close) close.hidden = !on || !phone.matches;
+    if (footer) fieldset[on ? "prepend" : "append"](footer);
+  };
 
   const enter = () => {
     if (open) return;
-    open = true;
     follow();
-    root.classList.add("writing");
-    form.classList.add("writing");
-    editor.setFill(true);
-    done.hidden = false;
-    if (phone.matches) {
-      window.history.pushState({ writing: true }, "", window.location.href);
-      pushed = true;
-    }
+    show(true);
+    if (phone.matches) hold();
   };
 
   /** `back`: false when Back already took the history entry. */
   const leave = ({ back = true } = {}) => {
     if (!open) return;
-    open = false;
-    root.classList.remove("writing");
-    form.classList.remove("writing");
-    editor.setFill(false);
-    done.hidden = true;
+    show(false);
     if (pushed) {
       pushed = false;
       if (back) window.history.back();
@@ -66,20 +79,21 @@ export const createWritingMode = ({ form, textarea, editor }) => {
     if (phone.matches) enter();
   });
   expand.addEventListener("click", () => {
-    enter();
+    if (open) leave();
+    else enter();
     textarea.focus();
   });
-  done.addEventListener("click", () => leave());
-  // What a send says (sent, or why not) shows on the page.
-  form.addEventListener("submit", () => leave());
+  close?.addEventListener("click", () => leave());
   window.addEventListener("popstate", () => {
-    if (pushed && window.history.state?.writing !== true) {
-      pushed = false;
-      leave({ back: false });
-    }
+    if (!pushed || window.history.state?.writing === true) return;
+    pushed = false;
+    if (onBack) onBack();
+    else leave({ back: false });
   });
   form.addEventListener("keydown", (event) => {
+    // On a phone, an edit's Escape cancels it, as Back does.
     if (event.key !== "Escape" || !open || event.defaultPrevented) return;
+    if (onBack && phone.matches) return;
     // Escape closes an open popup first (the send settings).
     if (form.querySelector(":popover-open")) return;
     event.preventDefault();
@@ -87,5 +101,14 @@ export const createWritingMode = ({ form, textarea, editor }) => {
     if (!phone.matches) textarea.focus();
   });
 
-  return { leave };
+  return {
+    leave,
+    /** Back is ours again, after `onBack` kept it open. */
+    hold,
+    isOpen: () => open,
+    /** Open from the start where touching the text would open it. */
+    begin() {
+      if (phone.matches) enter();
+    },
+  };
 };

@@ -9,22 +9,23 @@
 
 :root {
   color-scheme: light dark;
-  /* The mugens neutrals: warm paper and ink, at night ink on a violet dark. */
-  --bg: light-dark(#f3f0e8, #14121a);
-  --fg: light-dark(#17141d, #efeae0);
-  --dim: light-dark(#3e3946, #cfc9d6);
-  --muted: light-dark(#5f5967, #a39dab);
+  /* The mugens neutrals, as in yami (ui/tokens.css): warm grey paper and
+     near-black ink, the same reversed at night. */
+  --bg: light-dark(#f2f0eb, #131312);
+  --fg: light-dark(#151515, #ece9e2);
+  --dim: light-dark(#3b3935, #cbc7be);
+  --muted: light-dark(#65625c, #9d998f);
   /* Fields and buttons: 3:1 against the page. */
-  --border: light-dark(#8f8879, #6e6879);
+  --border: light-dark(#89857b, #6e6b63);
   /* Thin rules between rows; the strong one ends a list, top and bottom. */
-  --rule: light-dark(#d6d0c3, #34303d);
-  --rule-strong: light-dark(#17141d, #8d8698);
-  --panel: light-dark(#faf8f3, #1d1a24);
-  --chip: light-dark(#ebe4d2, #26222e);
+  --rule: light-dark(#d6d2c8, #34322e);
+  --rule-strong: light-dark(#151515, #8d8980);
+  --panel: light-dark(#fbfaf7, #1c1b19);
+  --chip: light-dark(#e8e5dd, #24231f);
   /* Kurobako's one accent. */
   --accent: light-dark(#8a5200, #e8b04f);
   --accent-hover: light-dark(#6f4200, #f2c779);
-  --on-accent: light-dark(#ffffff, #14121a);
+  --on-accent: light-dark(#ffffff, #131312);
   --ok: light-dark(#2b7a4f, #7fcf9f);
   --err: light-dark(#a3321f, #e7806c);
 
@@ -45,7 +46,7 @@
      (dark on light, to scan). */
   --media-bg: #000000;
   --media-fg: #ffffff;
-  --qr-bg: #faf8f3;
+  --qr-bg: #fbfaf7;
 
   /* Spacing */
   --space-1: 4px;

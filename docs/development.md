@@ -75,7 +75,7 @@ listing of views (`/p`) is on hold.
 
 ## Design
 
-Kurobako follows the mugens identity: warm paper and ink, thin rules, titles
+Kurobako follows the mugens identity: yami's warm grey paper and near-black ink, thin rules, titles
 in a serif and one accent, amber. Every value lives in
 `src/web/client/styles/tokens.css`: colors, the lines made of them
 (`--line-thin`, `--line-strong`, `--line-field`, `--focus`), type sizes,
@@ -131,6 +131,13 @@ layout last.
 - A select on a namespace page is drawn by the site (`lib/picker.js`): its value
   in brackets, `[Markdown]`, opening a popup of ruled rows. The `<select>` stays
   underneath, holding the value, and is what shows without a script.
+- An item is edited in its own place (`item-editor.js`): its row gives way to a
+  copy of the composer under one bar, `[cancel]`, the name, Save. The send form
+  keeps what it holds, and leaving asks only when something changed. On a phone
+  the editor, like the send form while writing, fills the screen with that bar
+  on top, clear of the keyboard, and Back leaves it.
+- A text opens whole: it wraps, and one taller than its box has `[show all]`.
+  Only code of several lines has line numbers, and not on a phone.
 - On a phone an item is two lines: position, name and facts, then its actions
   under the name.
 - An error a person meets (a GET that accepts HTML) is a page; clients get the
