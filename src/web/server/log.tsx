@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { type AccessLogEntry, locationOf } from "../../domain/visits";
+import { type AccessLogEntry, deviceOf, locationOf } from "../../domain/visits";
 import { BackLink, Heading, Layout, type SiteView } from "./components/layout";
 
 /** "2026-12-13T07:18:01.746Z" as "2026-12-13 07:18": the page says the zone once. */
@@ -44,18 +44,22 @@ const LogContent = ({
             <p class="log-line">
               <code class="log-ip">{entry.ip}</code>
               {locationOf(entry) ? <span class="log-where">{locationOf(entry)}</span> : null}
-              <span class="log-seen">
-                <span class="log-hits">{entry.hits}</span> request{entry.hits === 1 ? "" : "s"},{" "}
-                <time datetime={entry.lastSeenAt}>{minuteOf(entry.lastSeenAt)}</time>
+              <span class="log-hits">
+                {entry.hits} request{entry.hits === 1 ? "" : "s"}
               </span>
+              <time class="log-seen" datetime={entry.lastSeenAt}>
+                {minuteOf(entry.lastSeenAt)}
+              </time>
             </p>
             <p class="log-line log-last">
-              <span class="log-method">{entry.lastMethod}</span>
-              <code class="log-path" title={entry.lastPath}>
-                {entry.lastPath}
-              </code>
+              <span class="log-request">
+                <span class="log-method">{entry.lastMethod}</span>{" "}
+                <code class="log-path" title={entry.lastPath}>
+                  {entry.lastPath}
+                </code>
+              </span>
               <span class="log-agent" title={entry.userAgent}>
-                {entry.userAgent || "—"}
+                {deviceOf(entry.userAgent) || "—"}
               </span>
             </p>
           </li>
@@ -85,6 +89,7 @@ export const LogPage = ({
     site={site}
     title={`${title} access log · Kurobako`}
     scripts={["log"]}
+    back="none"
     // Its title comes from the page's fragment, so it waits like the namespace does.
     decrypting={backHref === null ? "Decrypting access log…" : undefined}
   >

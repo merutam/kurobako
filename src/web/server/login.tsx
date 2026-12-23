@@ -13,7 +13,7 @@ export const LoginPage = ({
   next?: string;
   error?: string;
 }) => (
-  <Layout site={site} title="Log in · Kurobako" scripts={[]} noIndex>
+  <Layout site={site} title="Log in · Kurobako" scripts={[]} noIndex back="none">
     <Heading level={1} jp="非公開">
       Private
     </Heading>

@@ -116,3 +116,23 @@ test("on a phone, a song's name keeps its line in the details view", async ({ pa
   await expect(page.locator(".media-feed-item audio")).toBeVisible();
   expect((await page.locator(".media-feed-title").boundingBox())?.height).toBeLessThan(30);
 });
+
+test("the footer's pages lead back to the page before them, past their own sections", async ({
+  page,
+}) => {
+  const namespace = `${production}/back${Date.now()}`;
+  await page.goto(namespace);
+  await page.locator(".footer-links").getByRole("link", { name: "protocol" }).click();
+  await page.locator(".page-parts a").first().click();
+  await expect(page).toHaveURL(/protocol#/);
+  await page.locator(".back-link a").click();
+  await expect(page).toHaveURL(namespace);
+  await page.locator(".back-link a").first().click();
+  await expect(page).toHaveURL(`${production}/`);
+});
+
+test("opened from outside, a footer's page leads home", async ({ page }) => {
+  await page.goto(`${production}/k/licenses`);
+  await page.locator(".back-link a").click();
+  await expect(page).toHaveURL(`${production}/`);
+});

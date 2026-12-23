@@ -54,6 +54,7 @@ export const Layout = ({
   noIndex = false,
   decrypting,
   mainClass,
+  back = "home",
   children,
 }: {
   site: SiteView;
@@ -65,6 +66,11 @@ export const Layout = ({
   /** Shown alone until the script calls finishUnlocking, so nothing flashes undecrypted. */
   decrypting?: string;
   mainClass?: string;
+  /**
+   * The way back above the title: home, or for a page the footer leads to, the
+   * page before it. "none" for home itself and for a page with its own.
+   */
+  back?: "home" | "previous" | "none";
   children: Child;
 }) => {
   const { basePath } = site;
@@ -116,6 +122,11 @@ export const Layout = ({
               <span>{decrypting}</span>
             </div>
           ) : null}
+          {back === "none" ? null : (
+            <BackLink href={`${basePath}/`} previous={back === "previous"}>
+              {back === "previous" ? "back" : "kurobako"}
+            </BackLink>
+          )}
           {children}
         </main>
         <footer class="site-footer">
@@ -212,6 +223,7 @@ export const BackLink = ({
   id,
   rowId,
   hidden,
+  previous,
   children,
 }: {
   href: string;
@@ -219,10 +231,12 @@ export const BackLink = ({
   /** For a script that shows the row once it knows where back is. */
   rowId?: string;
   hidden?: boolean;
+  /** To the page visited before, where there is one (head/parts/back-link.js). */
+  previous?: boolean;
   children: Child;
 }) => (
   <p class="back-link" id={rowId} hidden={hidden}>
-    <a id={id} href={href}>
+    <a id={id} href={href} data-back={previous ? "" : undefined}>
       <span aria-hidden="true">← </span>
       {children}
     </a>

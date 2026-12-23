@@ -116,6 +116,7 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
       const alphaLog = await (await call(`/${alpha}/log`)).text();
       expect(alphaLog).toContain("203.0.113.42");
       expect(alphaLog).toContain("Itabirito, Minas Gerais, BR");
+      expect(alphaLog).toContain("Alpha Browser");
       expect(alphaLog).not.toContain("198.51.100.20");
       expect(alphaLog).toContain(
         `href="/${alpha}"><span aria-hidden="true">← </span><span id="log-title">/${alpha}</span></a>`,

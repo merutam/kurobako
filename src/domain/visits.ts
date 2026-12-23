@@ -23,6 +23,35 @@ export type AccessLogEntry = Omit<AccessEvent, "region" | "city"> & {
 export const locationOf = (entry: Pick<AccessEvent, "city" | "region" | "country">) =>
   [entry.city, entry.region, entry.country].filter(Boolean).join(", ");
 
+/** The first that matches: most browsers also claim to be Chrome or Safari. */
+const BROWSERS: [RegExp, string][] = [
+  [/\bEdg(?:A|iOS)?\//, "Edge"],
+  [/\bOPR\//, "Opera"],
+  [/\bSamsungBrowser\//, "Samsung Internet"],
+  [/\b(?:Firefox|FxiOS)\//, "Firefox"],
+  [/\b(?:Chrome|CriOS)\//, "Chrome"],
+  [/\bVersion\/.*\bSafari\//, "Safari"],
+];
+const SYSTEMS: [RegExp, string][] = [
+  [/\bAndroid\b/, "Android"],
+  [/\biPhone\b/, "iPhone"],
+  [/\biPad\b/, "iPad"],
+  [/\bWindows\b/, "Windows"],
+  [/\bMac OS X\b/, "macOS"],
+  [/\bCrOS\b/, "ChromeOS"],
+  [/\bLinux\b/, "Linux"],
+];
+
+/** "Firefox on Android" for a browser's User-Agent; anything else (curl, a bot) as it was sent. */
+export const deviceOf = (userAgent: string) => {
+  if (/bot|crawl|spider|compatible/i.test(userAgent)) return userAgent;
+  const nameIn = (known: [RegExp, string][]) =>
+    known.find(([pattern]) => pattern.test(userAgent))?.[1];
+  const browser = nameIn(BROWSERS);
+  const system = nameIn(SYSTEMS);
+  return browser && system ? `${browser} on ${system}` : userAgent;
+};
+
 /** Proxies add theirs after the original (X-Forwarded-For: client, proxy, …). */
 export const firstValue = (value: string | null | undefined) =>
   value?.split(",")[0]?.trim() || undefined;

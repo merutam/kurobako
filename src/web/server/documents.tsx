@@ -31,7 +31,13 @@ const DocumentPage = ({
   mainClass: string;
   html: string;
 }) => (
-  <Layout site={site} title={`${title} · Kurobako`} scripts={[]} mainClass={mainClass}>
+  <Layout
+    site={site}
+    title={`${title} · Kurobako`}
+    scripts={[]}
+    mainClass={mainClass}
+    back="previous"
+  >
     {body(site, html)}
   </Layout>
 );

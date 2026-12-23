@@ -106,7 +106,7 @@ layout last.
   out in their HTML), except where the title carries its own small print
   (Items 5/20).
 - One kind of link: the surrounding text's color, a faint underline in it, the
-  accent on hover. One way back: `BackLink` (`← /name`) above the title. A page's counts and links under its title (`page-meta`,
+  accent on hover. One way back: `BackLink` above the title, which `Layout` puts on every page but home (`← kurobako`, or `← back` on the pages the footer leads to; the access log names its namespace). A page's counts and links under its title (`page-meta`,
   `namespace-intro`) are small and muted; no `*` or `#` prefixes anywhere.
 - Lists and tables are rows between a strong rule at each end and thin rules
   between: no boxes, no cards. Rules are continuous, never dashed.

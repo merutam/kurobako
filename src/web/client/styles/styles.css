@@ -2173,6 +2173,11 @@ html.writing {
 .prose > p {
   margin-bottom: var(--gap);
 }
+/* As on every other page. */
+.prose > .back-link {
+  margin-bottom: var(--space-4);
+  font-size: var(--size-small);
+}
 .prose > :is(h2, hgroup.heading-2) {
   margin-top: var(--gap-section);
 }
@@ -2443,16 +2448,16 @@ summary::before {
   overflow-wrap: anywhere;
 }
 
-/* --- The access log: one entry in two lines, who and what ------------------ */
+/* --- The access log: one entry in two lines, who and what; on a phone each
+   fact has its place (see the end) ----------------------------------------- */
 
 .log-entry {
   padding: var(--row-pad) 0;
 }
 .log-line {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px var(--space-3);
+  gap: var(--space-3);
   min-width: 0;
   margin: 0;
 }
@@ -2461,34 +2466,35 @@ summary::before {
   padding: 0;
   background: none;
 }
-.log-ip,
-.log-hits {
+.log-ip {
+  flex: none;
   color: var(--fg);
 }
 .log-where,
+.log-hits,
 .log-seen,
-.log-agent {
+.log-last {
   color: var(--muted);
   font-size: var(--size-small);
 }
-.log-seen {
+.log-hits {
   margin-left: auto;
 }
-.log-last {
-  flex-wrap: nowrap;
-  gap: var(--space-2);
-  font-size: var(--size-small);
+.log-hits,
+.log-seen {
+  flex: none;
 }
 .log-method {
-  flex: none;
   color: var(--accent);
 }
 .log-path {
-  flex: none;
-  max-width: 50%;
   color: var(--dim);
 }
-.log-path,
+.log-request {
+  flex: none;
+  max-width: 60%;
+}
+.log-request,
 .log-agent {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2599,6 +2605,45 @@ summary::before {
   }
   .footer-links ul {
     min-width: 0;
+  }
+  /* Who at the left; how much and when at the right; then, whole, what was
+     asked for and from which device. */
+  .log-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+  .log-line {
+    display: contents;
+  }
+  .log-ip {
+    overflow-wrap: anywhere;
+  }
+  .log-hits,
+  .log-seen {
+    grid-column: 2;
+    text-align: right;
+  }
+  .log-hits {
+    grid-row: 1;
+  }
+  .log-seen {
+    grid-row: 2;
+  }
+  .log-where {
+    grid-row: 2;
+  }
+  .log-request,
+  .log-agent {
+    grid-column: 1 / -1;
+    max-width: none;
+    font-size: var(--size-small);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .log-agent {
+    color: var(--muted);
   }
   /* As wide as the screen allows, wherever its button is. */
   .settings-popup {

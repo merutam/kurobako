@@ -27,7 +27,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
     ? `${items} items, ${formatDuration(ttl)} each.`
     : `${items} items, kept until deleted.`;
   return (
-    <Layout site={site} title="Kurobako" scripts={["home"]} config>
+    <Layout back="none" site={site} title="Kurobako" scripts={["home"]} config>
       <div class="home-hero">
         <div>
           <Heading level={1} id="page-title" jp="黒箱">

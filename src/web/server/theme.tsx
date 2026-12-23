@@ -50,6 +50,7 @@ export const ThemePage = ({ site }: { site: SiteView }) => {
       scripts={["theme"]}
       data={{ id: "theme-presets", value: presets }}
       noIndex
+      back="previous"
     >
       <Heading level={1} id="page-title" jp="テーマ">
         Theme
