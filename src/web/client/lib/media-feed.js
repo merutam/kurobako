@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// The media feed's stand-in: most visits never open it, so its code
-// (media-feed-page.js) loads the first time it shows, by a click, by Back or
-// Forward, or from an address with ?media=.
+// The media feed's stand-in: its code (media-feed-page.js) loads apart, once
+// the page is idle and has media to show. Not on the first click: a page open
+// since before a deployment would ask for a file that is gone.
 import { h } from "../shared/dom.js";
 import { choiceGroup, element, storage } from "./common.js";
 import { viewImage } from "./image-viewer.js";
@@ -33,27 +33,31 @@ export const createMediaFeed = ({ sourceOf, onError }) => {
         feed.update(entries);
       },
       () => {
-        // A deployment may have replaced the file: try again next time.
         loading = null;
-        onError("Could not load the media view. Reload the page.");
       },
     );
     return loading;
   };
+  const show = async () => {
+    if (!feed) await load();
+    if (!feed) onError("Could not load the media view. Reload the page.");
+  };
+  const whenIdle = window.requestIdleCallback ?? ((run) => setTimeout(run, 500));
 
-  if (asked()) void load();
+  if (asked()) void show();
   window.addEventListener("popstate", () => {
-    if (!feed && asked()) void load();
+    if (!feed && asked()) void show();
   });
 
   return {
     open: async (entry) => {
-      if (!feed) await load();
+      await show();
       feed?.open(entry);
     },
     update(next) {
       entries = next;
       feed?.update(next);
+      if (next.length && !loading) whenIdle(() => void load());
     },
   };
 };

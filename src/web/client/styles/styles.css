@@ -1694,6 +1694,9 @@ main.media-feed-open > :not(#media-feed) {
   height: auto;
   background: none;
 }
+.media-feed-list[data-view="details"] .media-feed-slot .audio-player {
+  margin: 0;
+}
 .media-feed-list[data-view="details"] figcaption {
   display: flex;
   flex-direction: column;
@@ -2617,6 +2620,11 @@ summary::before {
   }
   .item-body {
     padding-left: 0;
+  }
+  /* A player needs the width: its name goes under it. */
+  .media-feed-list[data-view="details"] .media-feed-item:has(audio) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
   /* Code wraps too, without its numbers: sideways, a phone shows half a line. */
   .numbered-text .line-numbers {

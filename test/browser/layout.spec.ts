@@ -91,3 +91,28 @@ test("the media view opens from its address, by its link, and closes with Back",
   await page.goForward();
   await expect(page.locator(".media-feed-item img")).toBeVisible();
 });
+
+test("the media view opens in a page left open through a deployment", async ({ page, request }) => {
+  const ns = `deployed${Date.now()}`;
+  await request.put(`${production}/${ns}/tone.mp3`, { data: Buffer.from("ID3\u0004\0\0\0\0\0\0") });
+  await page.goto(`${production}/${ns}`);
+  await expect(page.locator("#open-media")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // The deployment took this version's files away.
+  await page.route(/\.js$/, (route) => route.fulfill({ status: 404 }));
+  await page.locator("#open-media").click();
+  await expect(page.locator(".media-feed-item")).toBeVisible();
+  await expect(page.locator("#status")).not.toHaveClass(/error/);
+});
+
+test("on a phone, a song's name keeps its line in the details view", async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const ns = `song${Date.now()}`;
+  await request.put(`${production}/${ns}/a-song-with-a-name.mp3`, {
+    data: Buffer.from("ID3\u0004\0\0\0\0\0\0"),
+  });
+  await page.goto(`${production}/${ns}?media`);
+  await page.locator('#media-view [data-choice="details"]').click();
+  await expect(page.locator(".media-feed-item audio")).toBeVisible();
+  expect((await page.locator(".media-feed-title").boundingBox())?.height).toBeLessThan(30);
+});
