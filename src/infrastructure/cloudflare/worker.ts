@@ -44,7 +44,13 @@ export default {
     // Under a base path, asset URLs (/k/k/assets/…) find no asset and land here; so do the tests.
     const inside = sitePath(basePath, new URL(request.url).pathname);
     if (inside && (isFixedFile(inside) || isAssetPath(inside))) {
-      return env.ASSETS.fetch(new Request(new URL(inside, request.url), request));
+      const file = await env.ASSETS.fetch(new Request(new URL(inside, request.url), request));
+      if (file.status < 400) return file;
+      // public/_headers marks the whole folder immutable, a 404 too: a browser that
+      // asked in the middle of a deploy would keep the failure for a year.
+      const missing = new Response(file.body, file);
+      missing.headers.set("Cache-Control", "no-store");
+      return missing;
     }
     return built.fetch(request, env, ctx);
   },

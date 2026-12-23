@@ -100,7 +100,7 @@ test("leaving the media feed goes back instead of adding history", async ({ page
 test("highlight.js loads only once there is code to color", async ({ page }) => {
   const highlighters: string[] = [];
   page.on("response", async (response) => {
-    if (!/\/k\/assets\/chunk-[a-z0-9]+\.js$/.test(response.url())) return;
+    if (!/\/k\/assets\/lazy-[a-z0-9]+\.js$/.test(response.url())) return;
     if ((await response.text()).includes("registerLanguage")) highlighters.push(response.url());
   });
   await page.goto(`${production}/hl${Date.now()}`);

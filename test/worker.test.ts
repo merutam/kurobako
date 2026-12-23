@@ -360,6 +360,10 @@ describe("site", () => {
     for (const path of [...FIXED_FILES, ...ICON_FILES]) {
       expect((await env.ASSETS.fetch(`https://assets.invalid/${path}`)).status, path).toBe(200);
     }
+    // Asked for mid-deploy, before the file is out: a browser that kept the answer would never ask again.
+    const missing = await call(`${ASSETS_PATH}/lazy-missing.js`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("no-store");
     // The browser's sources are not served.
     expect((await env.ASSETS.fetch("https://assets.invalid/common.js")).status).toBe(404);
   });

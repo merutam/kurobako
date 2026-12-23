@@ -81,7 +81,8 @@ export const bundle = async (): Promise<Bundle> => {
         external: ["node:*"],
         // Leaves out k.mjs's command line (see its last lines).
         define: { KUROBAKO_PAGE: "true" },
-        naming: { entry: "[name]-[hash].[ext]", chunk: "chunk-[hash].[ext]" },
+        // Not "chunk-": browsers may hold a 404 for those names, cached as immutable up to v0.8.28.
+        naming: { entry: "[name]-[hash].[ext]", chunk: "lazy-[hash].[ext]" },
       });
       if (!result.success)
         throw new AggregateError(result.logs, "The browser's code did not build.");
