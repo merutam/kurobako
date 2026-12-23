@@ -45,10 +45,8 @@ export const createTextComposer = ({
   const markdownPreview = part("markdown-preview");
   const textLimit = part("text-limit");
 
-  const loadLanguages = fillLanguages(textLanguage, storage.get(LANGUAGE_KEY) ?? "md", () =>
-    languagePicker.sync(),
-  );
-  const languagePicker = createPicker(textLanguage, { onOpen: loadLanguages });
+  fillLanguages(textLanguage, storage.get(LANGUAGE_KEY) ?? "md");
+  const languagePicker = createPicker(textLanguage);
   // The editor takes the textarea in, so its place is found first.
   const textInputParent = textInput.parentNode;
   const textInputNext = textInput.nextSibling;
@@ -108,8 +106,6 @@ export const createTextComposer = ({
   };
 
   const startRename = (index, button) => {
-    // A name's extension picks among the languages listed.
-    loadLanguages();
     const tab = tabs[index];
     const input = h("input", {
       type: "text",
@@ -251,7 +247,7 @@ export const createTextComposer = ({
     textPanel.hidden = !tab;
     filesPanel.hidden = Boolean(tab);
     if (tab) {
-      // The picker may not list it yet.
+      // An item's own extension may be none of the languages'.
       if (![...textLanguage.options].some((option) => option.value === tab.language)) {
         textLanguage.append(h("option", { value: tab.language }, `.${tab.language}`));
       }
@@ -367,7 +363,6 @@ export const createTextComposer = ({
       textInput.dispatchEvent(new Event("input"));
     },
     focus: (options) => textInput.focus(options),
-    loadLanguages,
     tabs: () => tabs,
     /** To tell whether anything changed. */
     contents: () => tabs.map((tab) => [tab.automatic || fileNameOf(tab), tab.language, tab.text]),

@@ -9,8 +9,8 @@ import { h } from "../shared/dom.js";
 
 let pickers = 0;
 
-/** `onOpen` runs as the list opens. Call `sync` after changing the select from a script. */
-export const createPicker = (select, { onOpen = () => {} } = {}) => {
+/** Call `sync` after changing the select from a script. */
+export const createPicker = (select) => {
   const id = `picker-${++pickers}`;
   const label = select.labels[0];
   const name =
@@ -71,9 +71,7 @@ export const createPicker = (select, { onOpen = () => {} } = {}) => {
   };
 
   list.addEventListener("beforetoggle", (event) => {
-    if (event.newState !== "open") return;
-    showOptions();
-    onOpen();
+    if (event.newState === "open") showOptions();
   });
   list.addEventListener("toggle", () => {
     button.setAttribute("aria-expanded", String(isOpen()));

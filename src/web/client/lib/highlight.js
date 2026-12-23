@@ -10,6 +10,8 @@ let loading = null;
 export const loadHighlighter = () => {
   loading ??= import("../vendor/highlight.js").then(
     ({ default: loaded }) => {
+      // Objective-C's own extension, which highlight.js leaves out.
+      loaded.registerAliases("m", { languageName: "objectivec" });
       hljs = loaded;
       return loaded;
     },
@@ -23,8 +25,3 @@ export const loadHighlighter = () => {
 };
 
 export const highlighter = () => hljs;
-
-export const withHighlighter = (then) => {
-  if (hljs) then(hljs);
-  else loadHighlighter().then(then, () => {});
-};

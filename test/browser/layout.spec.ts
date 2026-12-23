@@ -36,12 +36,13 @@ for (const width of [320, 360, 412]) {
 }
 
 test("the syntax list is the site's own: by keyboard, whole, and remembered", async ({ page }) => {
+  // Whole at the first click, without waiting for highlight.js.
+  await page.route(/\/assets\/lazy-/, (route) => route.abort());
   await page.goto(`${production}/pick${Date.now()}`);
   const picker = page.getByRole("button", { name: "Syntax highlighting" });
   await expect(picker).toHaveText("Markdown");
   await picker.press("ArrowDown");
-  // The rest comes with highlight.js.
-  await expect(page.getByRole("option", { name: "Python", exact: true })).toBeVisible();
+  expect(await page.getByRole("option").count()).toBeGreaterThan(30);
   await page.keyboard.type("pyt");
   await expect(page.getByRole("option", { name: "Python", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");

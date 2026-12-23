@@ -2,76 +2,24 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { h } from "../shared/dom.js";
-import { highlighter, withHighlighter } from "./highlight.js";
 import { highlightedCode, MAX_HIGHLIGHT_CHARACTERS } from "./items.js";
+import { LANGUAGES } from "./languages.js";
 import { addressAt, markAddresses } from "./links.js";
 
 // The textarea keeps selection, forms and accessibility; a copy below only
 // paints colors. As in GNOME's Text Editor: no line numbers, every line
 // wraps, and the box grows with the text up to its CSS max-height.
 
-const PREFERRED_EXTENSIONS = {
-  bash: "sh",
-  csharp: "cs",
-  javascript: "js",
-  kotlin: "kt",
-  markdown: "md",
-  objectivec: "m",
-  perl: "pl",
-  python: "py",
-  ruby: "rb",
-  rust: "rs",
-  typescript: "ts",
-  vbnet: "vb",
-  xml: "html",
-  yaml: "yml",
-};
-
 export { MAX_HIGHLIGHT_CHARACTERS };
 
-const languageOptions = (selected) => {
-  const hljs = highlighter();
-  const options = [h("option", { value: "" }, "Plain text")];
-  for (const language of hljs?.listLanguages() ?? []) {
-    // Already first, above.
-    if (language === "plaintext") continue;
-    const details = hljs.getLanguage(language);
-    const extension = PREFERRED_EXTENSIONS[language] ?? language;
-    // The name alone: the tab's file name already shows the extension.
-    options.push(h("option", { value: extension }, details?.name ?? language));
+/** `selected` is listed too when it is no language's own extension (a file named x.log). */
+export const fillLanguages = (select, selected) => {
+  const listed = [["", "Plain text"], ...LANGUAGES];
+  if (selected && !listed.some(([extension]) => extension === selected)) {
+    listed.splice(1, 0, [selected, `.${selected}`]);
   }
-  if (selected && !options.some((option) => option.value === selected)) {
-    // Before the highlighter loads, the server's own name for the default.
-    const name = hljs?.getLanguage(selected)?.name ?? (selected === "md" ? "Markdown" : null);
-    options.splice(1, 0, h("option", { value: selected }, name ?? `.${selected}`));
-  }
-  return options;
-};
-
-/**
- * Returns what loads the whole list, for when someone opens the picker: it
- * needs highlight.js, so until then it holds Plain text and the chosen language.
- */
-export const fillLanguages = (select, selected, onFill) => {
-  // Later fills keep what has been picked since.
-  let first = true;
-  const fill = () => {
-    const value = first ? selected : select.value || selected;
-    first = false;
-    select.replaceChildren(...languageOptions(selected));
-    select.value = value;
-  };
-  fill();
-  let whole = Boolean(highlighter());
-  return () => {
-    if (whole) return;
-    withHighlighter(() => {
-      if (whole) return;
-      whole = true;
-      fill();
-      onFill();
-    });
-  };
+  select.replaceChildren(...listed.map(([value, name]) => h("option", { value }, name)));
+  select.value = selected;
 };
 
 /** The textarea's letters are transparent, so the copy must follow every keystroke. */

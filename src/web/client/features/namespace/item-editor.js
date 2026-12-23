@@ -171,7 +171,6 @@ export const createItemEditor = ({ status, refreshUnlessLive, onClosed }) => {
       },
     });
 
-    name.addEventListener("focus", text.loadLanguages);
     name.addEventListener("change", takeName);
     name.addEventListener("blur", showName);
     cancel.addEventListener("click", () => void drop());
