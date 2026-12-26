@@ -5,8 +5,9 @@ import { deviceOf, locationOf } from "../../../domain/visits";
 // A box over one of the site's own modes (lib/modes.js): how its items are stored,
 // encrypted or not, is the mode's; how requests travel is the transport's.
 import { BUNDLE_MIME, readBundle } from "../../../protocol/bundle.js";
-import { imageAddress, objectAddress } from "../../client/lib/addresses.js";
+import { imageAddress, objectAddress, SVG_TYPE } from "../../client/lib/addresses.js";
 import { limitedItem } from "../../client/shared/item-row.js";
+import { looksOf } from "../lib/thumbhash";
 import {
   type Abilities,
   type Contents,
@@ -28,11 +29,14 @@ type Info = {
   mime?: string;
   size?: number;
   isImage?: boolean;
+  thumbhash?: string;
 };
 type Settings = {
   burn: boolean;
   expiresIn: string | null;
   name?: string;
+  /** An image's (lib/thumbhash.ts). */
+  thumbhash?: string;
   pushSkip: string | null;
   /** false: kept even if the same contents are there. */
   deduplicate?: boolean;
@@ -116,7 +120,7 @@ export const modeSource = ({
   /** This device, so that it is not notified of its own sends. */
   pushSkip?: () => string | null;
   abilities: (rawOf: (item: Item) => Raw) => Abilities;
-  /** An address that plays an encrypted medium as it arrives, where there is one. */
+  /** An address that shows an encrypted medium as it arrives, where there is one. */
   play?: (stream: object) => Promise<string | null>;
 }): Source => {
   const base = `${origin}${mode.basePath}`;
@@ -166,7 +170,9 @@ export const modeSource = ({
       };
     }
     const kind = info.isImage ? "image" : "file";
-    return { ...rest, url, kind, size, mime: info.mime, filename: info.filename ?? info.title };
+    const filename = info.filename ?? info.title;
+    const { mime, thumbhash } = info;
+    return { ...rest, url, kind, size, mime, filename, ...(thumbhash ? { thumbhash } : {}) };
   };
   const listingOf = async (items: Raw[], status: string | null): Promise<Listing> => ({
     items: await Promise.all(items.map(itemOf)),
@@ -201,7 +207,8 @@ export const modeSource = ({
     const limited = limitedItem(raw);
     if (!shown && !limited) return {};
     if (!mode.encrypted && !limited) return { [shown as string]: mediaOf(item.id) };
-    if (shown && shown !== "image" && !limited && mode.streamOf && play) {
+    // An SVG goes whole, by an address with no origin (client/lib/addresses.js).
+    if (shown && mime !== SVG_TYPE && !limited && mode.streamOf && play) {
       const address = await play(await mode.streamOf(raw));
       if (address) return { [shown]: address };
     }
@@ -247,9 +254,10 @@ export const modeSource = ({
     sendText: told(async (_box, text, name, options) =>
       sent(await patiently(() => mode.sendText(text, settingsOf(options, name)))),
     ),
-    sendFile: told(async (_box, file, options) =>
-      sent(await patiently(() => mode.sendFile(file, settingsOf(options)))),
-    ),
+    sendFile: told(async (_box, file, options) => {
+      const settings = { ...settingsOf(options), ...(await looksOf(file, options)) };
+      return sent(await patiently(() => mode.sendFile(file, settings)));
+    }),
     edit: told(async (_box, item, { text, name }) => {
       let raw = rawOf(item);
       if (text === undefined) {

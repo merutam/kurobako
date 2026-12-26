@@ -113,6 +113,7 @@ export const plainMode = (namespace, writeHeaders) => {
         headers: {
           "Content-Type": "application/octet-stream",
           "X-Filename": encodeURIComponent(file.name),
+          ...(settings.thumbhash ? { "X-Thumbhash": settings.thumbhash } : {}),
           ...sendHeaders(settings),
           ...writeHeaders(),
         },
@@ -281,7 +282,10 @@ export const sealedMode = async (
     sendFile: async (file, settings) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
       // The same rules as the server's: images by their bytes.
-      return send(bytes, fileMetadata(bytes, file.name), settings);
+      const metadata = fileMetadata(bytes, file.name);
+      const { thumbhash } = settings;
+      const isImage = metadata.mime.startsWith("image/");
+      return send(bytes, isImage && thumbhash ? { ...metadata, thumbhash } : metadata, settings);
     },
     editText: async (item, text, { original, title }) => {
       const opened = await openItem(item);

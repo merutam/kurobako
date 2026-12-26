@@ -59,34 +59,36 @@ export const Editor = ({
   };
   return (
     <Panel label="Edit" tall onClose={leave}>
-      <textarea
-        ref={field}
-        class={css.field}
-        aria-label="Text"
-        value={text}
-        onInput={(event) => {
-          setText(event.currentTarget.value);
-          setLeaving(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) save();
-        }}
-      />
-      {error && (
-        <p class={css.error} role="alert">
-          {error}
-        </p>
-      )}
-      <div class={css.bar}>
-        <Button danger={leaving} onClick={leave}>
-          {leaving ? "Tap again to discard" : "Cancel"}
-        </Button>
-        <Button main wide disabled={busy || !text.trim()} onClick={save}>
-          {busy ? "Saving" : "Save"}
-        </Button>
-      </div>
-      <div class={options.options}>
-        <Format value={format} onChange={setFormat} />
+      <div class={css.writer}>
+        <textarea
+          ref={field}
+          class={css.field}
+          aria-label="Text"
+          value={text}
+          onInput={(event) => {
+            setText(event.currentTarget.value);
+            setLeaving(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) save();
+          }}
+        />
+        {error && (
+          <p class={css.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div class={css.bar}>
+          <Button danger={leaving} onClick={leave}>
+            {leaving ? "Tap again to discard" : "Cancel"}
+          </Button>
+          <Button main wide disabled={busy || !text.trim()} onClick={save}>
+            {busy ? "Saving" : "Save"}
+          </Button>
+        </div>
+        <div class={options.options}>
+          <Format value={format} onChange={setFormat} />
+        </div>
       </div>
     </Panel>
   );

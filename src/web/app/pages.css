@@ -391,6 +391,11 @@ hgroup {
 }
 
 /* Home: a box whose items say what Kurobako is. */
+.home .top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .home .main {
   display: flex;
   flex-direction: column;
@@ -464,12 +469,17 @@ hgroup {
 @media (min-width: 700px) {
   /* The name is in the side already. */
   .home .top {
+    display: block;
     position: absolute;
     width: 1px;
     height: 1px;
     padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
+
+    & .mark {
+      display: none;
+    }
   }
   .home .main {
     padding-top: 28px;

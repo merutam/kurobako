@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { type NamespaceRef, SHARE_TOKEN_PATTERN, type StoredItem } from "../domain/model";
+import type { NamespaceRef, StoredItem } from "../domain/model";
+import { readShareToken } from "../domain/tokens";
 import type { AccessEvent } from "../domain/visits";
 import type { Deps } from "./deps";
 
@@ -14,8 +15,10 @@ export type Share = { token: string; ref: NamespaceRef; itemId: string };
 export const createShares = ({ hub, namespace }: Pick<Deps, "hub" | "namespace">) => {
   const cache = new Map<string, { expires: number; ref: NamespaceRef; itemId: string }>();
 
-  const resolve = async (token: string): Promise<Share | null> => {
-    if (!SHARE_TOKEN_PATTERN.test(token)) return null;
+  /** `text`: a token as someone may have typed it. */
+  const resolve = async (text: string): Promise<Share | null> => {
+    const token = readShareToken(text);
+    if (!token) return null;
     const cached = cache.get(token);
     if (cached && cached.expires > Date.now()) {
       return { token, ref: cached.ref, itemId: cached.itemId };
@@ -30,9 +33,11 @@ export const createShares = ({ hub, namespace }: Pick<Deps, "hub" | "namespace">
     return { token, ...share };
   };
 
-  const forget = (token: string) => {
+  const forget = async (text: string) => {
+    const token = readShareToken(text);
+    if (!token) return;
     cache.delete(token);
-    return hub().forgetShare(token);
+    await hub().forgetShare(token);
   };
 
   /** `stale`: the token's item is gone, so the caller forgets it. */

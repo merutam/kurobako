@@ -13,6 +13,7 @@ export const Panel = ({
   label,
   title = label,
   tall,
+  typing = tall,
   foot,
   onClose,
   children,
@@ -22,6 +23,11 @@ export const Panel = ({
   title?: string | null;
   /** The whole screen of a phone, from the top: a keyboard comes up under it. */
   tall?: boolean;
+  /**
+   * One types in it: a phone on its side shows only a strip of it over its keyboard, so it starts
+   * at the top, with what is typed first.
+   */
+  typing?: boolean;
   foot?: ComponentChildren;
   onClose: () => void;
   children: ComponentChildren;
@@ -31,7 +37,7 @@ export const Panel = ({
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a dialog by itself.
     <dialog
       {...dialog}
-      class={[css.panel, tall && css.tall].filter(Boolean).join(" ")}
+      class={[css.panel, tall && css.tall, typing && css.typing].filter(Boolean).join(" ")}
       aria-label={label}
       onClick={(event) => {
         // Only the backdrop: everything inside is a child.

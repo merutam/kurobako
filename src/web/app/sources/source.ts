@@ -17,6 +17,8 @@ export type Item = {
   /** A text's, if it was given one: its extension says how to color it. */
   name?: string;
   filename?: string;
+  /** An image's, if it was sent with one (lib/thumbhash.ts). */
+  thumbhash?: string;
   burn?: boolean;
   readsLeft?: number;
   /** Its own address on the server. */

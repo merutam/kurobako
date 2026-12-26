@@ -64,6 +64,16 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - The app's look follows mado and yami (their `ui/`), in `tokens.css`. A phone has
   the actions at its foot, a desktop in a left column. Each file sent is an item
   of its own: the app opens bundles, and makes none.
+- Links are made and read in `domain/tokens.ts`; only there is it known that
+  former ones look different.
+- A photo is fetched when its tile nears the screen (`components/photo.tsx`), an
+  encrypted one through the service worker (`public/sw.js`), as videos are. Its
+  blur (`lib/thumbhash.ts`) is made by the browser that sends it: the server
+  neither opens images nor sees an encrypted one's.
+- A phone on its side leaves some 100 px over its keyboard: there, panels one types
+  in (`Panel`'s `typing`) start at the top, with the field and its buttons first.
+- What only one place has (the site or Claude) comes after what all have: `more` in
+  `components/site-tools.tsx`.
 - `client/lib/modes.js` documents what a box and a shared link have in common.
 - `NamespaceCore` is one Durable Object (one SQLite file on Bun). Its tables
   have their own modules beside it; the Cloudflare adapter serializes domain

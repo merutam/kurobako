@@ -12,6 +12,7 @@ import {
 import {
   describePlainFile,
   InvalidUtf8Error,
+  type ObjectInput,
   peek,
   sha256Of,
   strictUtf8,
@@ -24,6 +25,7 @@ import {
   publicItem,
   SEALED_METADATA_PATTERN,
   TEXT_PREVIEW_CHARS,
+  THUMBHASH_PATTERN,
 } from "../domain/model";
 import type { ItemRef, Saved } from "../domain/namespace";
 import { type Api, type AppContext, jsonError, readLimited, writeVerifier } from "./context";
@@ -200,12 +202,16 @@ export const createUploads = (api: Api) => {
     if (expiresIn instanceof Response) return expiresIn;
     const reads = requestedReads(c);
     if (reads instanceof Response) return reads;
+    const thumbhash = c.req.header("x-thumbhash");
+    if (thumbhash !== undefined && !THUMBHASH_PATTERN.test(thumbhash)) {
+      return jsonError(c, 400, "X-Thumbhash must be a ThumbHash in base64url.");
+    }
     const upload = await streamedBody(c, config.maxFileBytes);
     if (upload instanceof Response) return upload;
     const saved = await items.saveObject(
       ref,
       upload,
-      describePlainFile(upload, filename),
+      { ...describePlainFile(upload, filename), thumbhash } as ObjectInput,
       await sendOptions(c, expiresIn, reads),
       defer(c),
     );
@@ -273,7 +279,7 @@ export const createUploads = (api: Api) => {
     c: AppContext,
     ref: NamespaceRef,
     bytes: Uint8Array<ArrayBuffer>,
-    asked: Asked & { filename: string | null },
+    asked: Asked & { filename: string | null; thumbhash?: string },
   ): Promise<Saved> => {
     const upload = {
       body: new Blob([bytes]).stream(),
@@ -283,7 +289,7 @@ export const createUploads = (api: Api) => {
     const saved = await items.saveObject(
       ref,
       upload,
-      describePlainFile(upload, asked.filename),
+      { ...describePlainFile(upload, asked.filename), thumbhash: asked.thumbhash } as ObjectInput,
       await askedOptions(c, asked),
       defer(c),
     );

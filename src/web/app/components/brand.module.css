@@ -10,16 +10,3 @@
   font-weight: 900;
   text-decoration: none;
 }
-.top {
-  fill: color-mix(in srgb, currentColor 14%, var(--bg));
-}
-.front {
-  fill: var(--bg);
-}
-.side {
-  fill: color-mix(in srgb, currentColor 7%, var(--bg));
-}
-.cursor {
-  fill: var(--kind-file);
-  stroke: var(--kind-file);
-}

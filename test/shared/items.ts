@@ -141,6 +141,8 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(again.status).toBe(304);
       expect(again.headers.get("etag")).toBe(etag);
 
+      // Once: a bundle carries the time it was made at.
+      const two = bundle("two");
       const edited = await parse<FileItem>(
         call(`/${ns}/${file.id}/e`, {
           method: "POST",
@@ -148,13 +150,13 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
             "content-type": "application/octet-stream",
             "if-match": JSON.stringify(file.createdAt),
           },
-          body: bundle("two"),
+          body: two,
         }),
       );
       const changed = await call(`/${ns}/${edited.id}`, { headers: { "if-none-match": etag } });
       expect(changed.status).toBe(200);
       expect(changed.headers.get("etag")).not.toBe(etag);
-      expect(new Uint8Array(await changed.arrayBuffer())).toEqual(bundle("two"));
+      expect(new Uint8Array(await changed.arrayBuffer())).toEqual(two);
 
       const limited = await json<FileItem>(`/${ns}/new`, {
         method: "POST",
@@ -188,6 +190,33 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
     });
   });
 
+  test("an image keeps the blur it is sent with, unless its reads are limited", async () => {
+    const ns = fresh("blur");
+    const thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+    const send = (headers: Record<string, string>, body: Uint8Array<ArrayBuffer> = png) =>
+      call(`/${ns}/new`, { method: "POST", headers: { "X-Filename": "a.png", ...headers }, body });
+    const once = await parse<Item>(send({ "X-Thumbhash": thumbhash, Burn: "1" }));
+    expect(once).not.toHaveProperty("thumbhash");
+    const file = await parse<Item>(send({ "X-Thumbhash": thumbhash }, new Uint8Array([1, 2, 3])));
+    expect(file).not.toHaveProperty("thumbhash");
+    const image = await parse<Item>(send({ "X-Thumbhash": thumbhash }));
+    expect(image).toMatchObject({ kind: "image", thumbhash });
+    await call(`/${ns}/${image.id}/n`, { method: "POST", body: "b.png" });
+    expect((await json<Item[]>(`/${ns}/ls`))[0]).toMatchObject({ filename: "b.png", thumbhash });
+    expect(await json(`${await shareLink(`/${ns}/${image.id}/s`)}.json`)).toMatchObject({
+      thumbhash,
+    });
+    for (const wrong of ["abc", "url(x)abcdefg", "a".repeat(41)]) {
+      expect((await send({ "X-Thumbhash": wrong })).status).toBe(400);
+    }
+    // Backed up and restored with it.
+    const archive = await (await call(`/${ns}/zip`)).arrayBuffer();
+    const other = fresh("blurred");
+    expect((await call(`/${other}/import`, { method: "POST", body: archive })).status).toBe(200);
+    const restored = await json<Item[]>(`/${other}/ls`);
+    expect(restored.find(({ kind }) => kind === "image")).toMatchObject({ thumbhash });
+  });
+
   describe("share links", () => {
     const share = (path: string, id: string) => shareLink(`${path}/${id}/s`, { method: "POST" });
 
@@ -197,7 +226,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       await sendText(ns, "not this one");
 
       const url = await share(`/${ns}`, text.id);
-      expect(url).toMatch(/^\/i\/[A-Za-z0-9_-]{14}$/);
+      expect(url).toMatch(/^\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/);
       expect(await share(`/${ns}`, text.id)).toBe(url);
 
       const page = await (await call(url)).text();
@@ -216,6 +245,9 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
         expect(body).not.toContain(text.id);
       }
       expect(await (await call(`${url}/c`)).text()).toBe("just this one");
+      // As someone may type it.
+      const typed = url.slice("/i/".length).toUpperCase().replaceAll("-", "").replaceAll("0", "O");
+      expect(await (await call(`/i/${typed}/c`)).text()).toBe("just this one");
       const disposition = (await call(`${url}/d`)).headers.get("content-disposition");
       expect(disposition).toContain('filename="just this one.txt"');
       expect(disposition).not.toContain(text.id);

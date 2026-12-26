@@ -280,6 +280,163 @@ test("a random name opens an encrypted box, whose name and contents stay here", 
   expect(asked.join()).not.toContain("diário");
 });
 
+test("on its side, a phone's keyboard leaves in sight what one types and sends with", async ({
+  page,
+}) => {
+  /** What was left of the page over the keyboard, on a phone of 904 × 407. */
+  const STRIP = 125;
+  await page.setViewportSize({ width: 780, height: 330 });
+  const box = fresh();
+  await put(box, "um");
+  await page.goto(`${SITE}/${box}`);
+  const over = async (name: string) => {
+    const place = await button(page, name, true).boundingBox();
+    expect((place?.y ?? 0) + (place?.height ?? STRIP), name).toBeLessThan(STRIP);
+  };
+  await button(page, "Open a box").click();
+  await page.getByLabel("Box name").fill("um-nome-bem-comprido-de-caixa");
+  for (const name of ["Open", "Random name"]) await over(name);
+  const field = await page.getByLabel("Box name").boundingBox();
+  expect(field?.y).toBeLessThan(40);
+  expect(field?.width).toBeGreaterThan(200);
+  await shot(page, "side-another");
+  await button(page, "Back", true).click();
+  await button(page, "Write").click();
+  await page.keyboard.type("uma linha\noutra");
+  for (const name of ["Send", "Cancel"]) await over(name);
+  await shot(page, "side-write");
+});
+
+test("Koma is on a phone's box and home, once", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  for (const path of [`/${fresh()}`, "/#about"]) {
+    await page.goto(`${SITE}${path}`);
+    await expect(page.locator(".top .mark")).toBeVisible();
+    await expect(page.locator(".mark:visible")).toHaveCount(1);
+    await shot(page, path === "/#about" ? "koma-home" : "koma-box");
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".side .mark")).toBeVisible();
+});
+
+test("photos come as they near the screen, over their blur; encrypted ones in parts", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await page.goto(`${SITE}/${fresh()}`);
+  const COUNT = 20;
+  const drawn = await page.evaluate((count) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 480;
+    canvas.height = 360;
+    const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+    return Array.from({ length: count }, (_, index) => {
+      const sky = context.createLinearGradient(0, 0, 480, 360);
+      sky.addColorStop(0, `hsl(${index * 18} 80% 70%)`);
+      sky.addColorStop(1, `hsl(${index * 18 + 90} 70% 25%)`);
+      context.fillStyle = sky;
+      context.fillRect(0, 0, 480, 360);
+      return canvas.toDataURL("image/png").split(",")[1] as string;
+    });
+  }, COUNT);
+  const files = drawn.map((data, index) => ({
+    name: `${index}.png`,
+    mimeType: "image/png",
+    buffer: Buffer.from(data, "base64"),
+  }));
+  const secret = `fotos na gaveta ${Date.now()}`;
+  for (const [box, encrypted] of [
+    [`${SITE}/${fresh()}`, false],
+    [`${SITE}/e#${encodeURIComponent(secret)}`, true],
+  ] as const) {
+    await page.goto(box);
+    await page.getByLabel("Photo", { exact: true }).setInputFiles(files);
+    await button(page, "Send", true).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.locator("li")).toHaveCount(COUNT);
+
+    await page.reload();
+    const photos = page.locator("li img");
+    await expect(page.locator("li")).toHaveCount(COUNT);
+    await expect(photos.last()).toBeVisible();
+    expect(await photos.count()).toBeLessThan(COUNT);
+    expect(await photos.last().getAttribute("src")).toMatch(
+      encrypted ? /\/k\/stream\/[0-9a-f]{32}$/ : /\/[a-z]{6}$/,
+    );
+    // The oldest, far above: only its blur is here.
+    const far = page.locator("li").first();
+    await expect(far.locator("img")).toHaveCount(0);
+    await expect(far.locator("[style*='data:image/png']")).toHaveCount(1);
+    await far.scrollIntoViewIfNeeded();
+    await expect(far.locator("img")).toHaveCount(1);
+    await expect
+      .poll(() => far.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(480);
+    // Shown, it needs no blur behind it.
+    await expect(far.locator("[style*='data:image/png']")).toHaveCount(0);
+    await shot(page, encrypted ? "photos-encrypted" : "photos");
+    // A dot for each still fits on a phone.
+    await button(page, "Open 0.png", true).click();
+    const placeOf = async (name: string) => {
+      const { x, y, width, height } = (await button(page, name, true).boundingBox()) ?? {
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+      };
+      return { left: x, right: x + width, middle: y + height / 2 };
+    };
+    const inRow = async (number: number) => {
+      const close = await placeOf("Close");
+      const dot = await placeOf(`${number} of ${COUNT}: ${number - 1}.png`);
+      const download = (await page.getByLabel("Download").boundingBox())?.x ?? 0;
+      return (
+        close.left < 20 &&
+        close.right < dot.left &&
+        dot.right < download &&
+        // Come to rest where the edge does not fade it.
+        (number === 1 || dot.left - close.right > 36) &&
+        (number === COUNT || download - dot.right > 36) &&
+        Math.abs(close.middle - dot.middle) < 1
+      );
+    };
+    // The lit one is always in sight, whichever it is, and even on a small phone.
+    for (const width of [320, PHONE.width]) {
+      await page.setViewportSize({ ...PHONE, width });
+      for (const number of [1, 10, 20]) {
+        const lit = page.locator("dialog [aria-current]");
+        for (let step = 0; step < COUNT; step += 1) {
+          const now = Number.parseInt((await lit.getAttribute("aria-label")) ?? "", 10);
+          if (now === number) break;
+          await page.keyboard.press(now < number ? "ArrowRight" : "ArrowLeft");
+          await expect(lit).not.toHaveAttribute("aria-label", new RegExp(`^${now} of`));
+        }
+        await expect.poll(() => inRow(number), `${number} at ${width}`).toBe(true);
+        await shot(page, `media-many-${width}-${number}`);
+      }
+      expect((await placeOf("More")).right).toBeGreaterThan(width - 20);
+    }
+    await button(page, "Close", true).click();
+  }
+});
+
+test("a photo that does not come keeps its blur, with its name", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  await fetch(`${SITE}/${box}/new`, {
+    method: "POST",
+    headers: { "X-Filename": "praia.png", "X-Thumbhash": "1QcSHQRnh493V4dIh4eXh1h4kJUI" },
+    body: new Uint8Array(png),
+  });
+  const [{ id } = { id: "" }] = await itemsOf(box);
+  await page.route(`**/${box}/${id}`, (route) => route.abort());
+  await page.goto(`${SITE}/${box}`);
+  await expect(page.locator("li [style*='data:image/png']")).toHaveCount(1);
+  await expect(page.locator("li img")).toHaveCount(0);
+  await expect(page.locator("li").getByText("praia.png")).toHaveCSS("opacity", "1");
+  await shot(page, "blur-only");
+});
+
 test("a wrong or missing secret name asks for one", async ({ page }) => {
   await page.goto(`${SITE}/e`);
   await expect(page.getByLabel("Box name")).toBeVisible();
@@ -489,7 +646,7 @@ test("a photo fills the screen and a video plays in it, on both kinds of screen"
   }
 });
 
-test("arrows, keys and a finger go from one picture to the next, in the wall's order", async ({
+test("dots, keys and a finger go from one picture to the next, in the wall's order", async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
@@ -506,15 +663,32 @@ test("arrows, keys and a finger go from one picture to the next, in the wall's o
   // On a phone the newest is last.
   await button(page, "Open one.png").click();
   await showing("one.png");
-  await expect(button(page, "Previous", true)).toBeDisabled();
-  await button(page, "Next", true).click();
+  const dots = page.getByRole("button", { name: /^\d of 3: / });
+  await expect(dots).toHaveCount(3);
+  await expect(dots.nth(0)).toHaveAttribute("aria-current", "true");
+  await dots.nth(1).click();
+  // Not even for a moment.
+  await page.evaluate(() => {
+    const seen = window as unknown as { flashed: boolean };
+    const look = () => {
+      for (const said of document.querySelectorAll("dialog [role=status]")) {
+        if (Number(getComputedStyle(said).opacity) > 0) seen.flashed = true;
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await showing("two.png");
   await page.keyboard.press("ArrowRight");
   await showing("three.png");
-  await expect(button(page, "Next", true)).toBeDisabled();
+  await expect(dots.nth(2)).toHaveAttribute("aria-current", "true");
+  await expect(dots.nth(1)).not.toHaveAttribute("aria-current", "true");
   await page.keyboard.press("ArrowRight");
   await showing("three.png");
-  await shot(page, "media-arrows");
+  await shot(page, "media-dots");
+  expect(await page.evaluate(() => (window as unknown as { flashed?: boolean }).flashed)).toBe(
+    undefined,
+  );
 
   const touch = await page.context().newCDPSession(page);
   const swipe = async (fromX: number, toX: number, toY = 300) => {
@@ -549,11 +723,11 @@ test("arrows, keys and a finger go from one picture to the next, in the wall's o
   await button(page, "Close", true).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // Alone, it has no arrows.
+  // Alone, it has no dots.
   const alone = fresh();
   await fetch(`${SITE}/${alone}/one.png`, { method: "PUT", body: png });
   await page.goto(`${SITE}/${alone}`);
   await button(page, "Open one.png").click();
   await showing("one.png");
-  await expect(button(page, "Next", true)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^\d of / })).toHaveCount(0);
 });

@@ -8,14 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newViewId } from "../../public/k.mjs";
 import { stylesOf } from "../../src/assets";
-import {
-  routeOf,
-  SLOT_COUNT,
-  slotOf,
-  slotOwners,
-  slotPrefix,
-  tokenSlot,
-} from "../../src/domain/routing";
+import { routeOf, SLOT_COUNT, slotOf, slotOwners } from "../../src/domain/routing";
+import { newShareToken, readShareToken, tokenSlot } from "../../src/domain/tokens";
 import { startRouter } from "../../src/infrastructure/bun/router";
 import { startServer } from "../../src/infrastructure/bun/server";
 import { bundle } from "../../src/web/client/build";
@@ -222,7 +216,19 @@ describe("slots", () => {
     expect(routeOf("/notes/ls")).toBe(slotOf({ space: "plain", name: "notes" }));
     expect(routeOf("/notes")).toBe(routeOf("/notes/1/d"));
     expect(routeOf(`/e/${sealed}/live`)).toBe(slotOf({ space: "sealed", name: sealed }));
-    expect(routeOf(`/i/${slotPrefix(1234)}abcdefghijkl.json`)).toBe(1234);
+    // A link made before they could be typed.
+    expect(routeOf("/i/TSabcdefghijkl.json")).toBe(1234);
+    for (const slot of [0, 1234, 4095]) {
+      const token = newShareToken(slot);
+      expect(token).toMatch(/^[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/);
+      expect(tokenSlot(token)).toBe(slot);
+      expect(routeOf(`/v/${token.toUpperCase().replaceAll("-", "")}/1/c`)).toBe(slot);
+    }
+    expect(readShareToken("K7M2PX9QR4TN3WD")).toBe("k7m2p-x9qr4-tn3wd");
+    expect(readShareToken("oooil-x9qr4-tn3wd")).toBe("00011-x9qr4-tn3wd");
+    for (const wrong of ["", "k7m2p-x9qr4-tn3w", "k7m2p-x9qr4-tn3wdd", "k7m2u-x9qr4-tn3wd"]) {
+      expect(readShareToken(wrong)).toBeNull();
+    }
     for (const path of [
       "/",
       "/e",

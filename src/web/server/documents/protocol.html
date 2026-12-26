@@ -252,6 +252,13 @@
   </table>
 </div>
 <h4>Share links</h4>
+<p>
+  A <code>&lt;token&gt;</code> is 15 characters of Crockford's base32 in three
+  groups, as <code>k7m2p-x9qr4-tn3wd</code>. It is read in any case, with or
+  without its hyphens, with <code>o</code> as <code>0</code> and <code>i</code>
+  or <code>l</code> as <code>1</code>. Tokens made before have 14 characters of
+  base64url, whose case matters, and keep working.
+</p>
 <div class="table-scroll">
   <table class="data-table">
     <thead>
@@ -308,7 +315,7 @@
   </li>
   <li>
     <code>image</code> or <code>file</code>, with <code>filename</code> and
-    <code>mime</code>.
+    <code>mime</code>. An image sent with a <code>thumbhash</code> has it too.
   </li>
 </ul>
 <p>Types come from the bytes, not from the name:</p>
@@ -337,6 +344,13 @@
   named by <code>X-Text-Name</code>, percent-encoded, or else by its first
   words, up to 80 characters. Any other type sends a file, named by
   percent-encoded <code>X-Filename</code>.
+</p>
+<p>
+  <strong>Blurs.</strong> <code>X-Thumbhash</code>, optional, is an image's
+  <a class="external-link" href="https://evanw.github.io/thumbhash/" target="_blank" rel="noopener">ThumbHash</a>
+  in base64url without padding: what to show until the image arrives. The
+  server never opens images, so it comes from whoever sends them. It is kept
+  for images only, and never for read-limited ones.
 </p>
 <p>
   <strong>Nothing is empty.</strong> A send or an edit without contents
@@ -652,7 +666,9 @@
   <li>
     <code>{"filename": "…", "mime": "…"}</code> for a file, typed by the
     same rules as plain files, with <code>mime</code> left out for
-    <code>application/octet-stream</code>.
+    <code>application/octet-stream</code>. An image may add
+    <code>"thumbhash": "…"</code>, as in <code>X-Thumbhash</code>, unless it is
+    read-limited.
   </li>
 </ul>
 <p>

@@ -93,14 +93,18 @@
 .photo {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  background: center / cover;
 
-  /* Once there is a picture, it says it all. */
-  & ~ .act > * {
-    opacity: 0;
+  & img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
+}
+/* Over a photo, or over its blur. */
+.covers,
+.behind {
   & ~ .act,
   & ~ span,
   & ~ .more {
@@ -115,6 +119,21 @@
   }
   & ~ .more > svg {
     border-radius: 999px;
+    background: var(--kind-image);
+  }
+}
+/* A picture says it all. */
+.covers ~ .act > * {
+  opacity: 0;
+}
+/* Its blur alone does not. */
+.behind ~ .act {
+  align-items: flex-start;
+  gap: 4px;
+
+  & > * {
+    padding: 2px 8px;
+    border-radius: var(--r-sm, 8px);
     background: var(--kind-image);
   }
 }

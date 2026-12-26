@@ -40,15 +40,34 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+/* Only of what takes a while: from one picture to the next it would flash. */
+.opening {
+  animation: appear 0.2s 0.5s both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
 .buttons {
   position: absolute;
   bottom: calc(18px + env(safe-area-inset-bottom));
-  left: 50%;
+  right: 16px;
+  left: 16px;
   display: flex;
+  align-items: center;
   gap: 10px;
-  transform: translateX(-50%);
+  /* Between them, a finger is on the picture. */
+  pointer-events: none;
 
-  & > * {
+  & > * > *,
+  & > button,
+  & > a {
+    pointer-events: auto;
+  }
+  & > button,
+  & > a {
+    flex: none;
     display: grid;
     place-items: center;
     width: 52px;
@@ -71,6 +90,12 @@
       color: rgba(236, 233, 226, 0.35);
     }
   }
+}
+.middle {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
 }
 .facts {
   margin-bottom: 8px;

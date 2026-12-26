@@ -57,10 +57,17 @@ export const defaultTextName = (text: string): string => {
 export const nameOf = (item: StoredItem): string | null =>
   "filename" in item ? item.filename : item.kind === "text" ? (item.name ?? null) : null;
 
+/**
+ * What an image looks like in a few bytes (a ThumbHash, in base64url), from whoever sent it: no
+ * server opens images. They only have to look like one.
+ */
+export const THUMBHASH_PATTERN = /^[A-Za-z0-9_-]{7,40}$/;
+
 export type ImageItem = CommonItem & {
   kind: "image";
   mime: string;
   filename: string;
+  thumbhash?: string;
   object: string;
 };
 
@@ -97,13 +104,6 @@ export const NAMESPACE_MAX_LENGTH = 64;
 /** Static files and JSON have a dot, which names never do, so they need no entry. */
 export const RESERVED_NAMESPACES = new Set(["e", "i", "k", "v"]);
 
-/**
- * The slot (two characters, see routing.ts) routes a link to its server; 72
- * random bits make it unguessable. A slot is shared by thousands of namespaces,
- * so it reveals none.
- */
-export const SHARE_TOKEN_BYTES = 9;
-export const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{14}$/;
 export const NAMESPACE_PATTERN = new RegExp(
   `^[a-z0-9](?:[a-z0-9_-]{0,${NAMESPACE_MAX_LENGTH - 2}}[a-z0-9])?$`,
 );

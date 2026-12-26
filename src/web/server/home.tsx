@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { raw } from "hono/html";
 import type { AppConfig } from "../../config";
 import { formatBytes, formatDuration } from "../client/shared/format.js";
+import { mark } from "../client/shared/mark.js";
 import type { SiteView } from "./components/layout";
 import { Page } from "./components/page";
 
@@ -20,6 +22,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
   return (
     <Page site={site} title="Kurobako" description={ABOUT} className="home" config>
       <header class="top">
+        {raw(mark(44))}
         <h1>Kurobako</h1>
       </header>
       <main class="main">

@@ -6,6 +6,7 @@ import { limitedItem } from "../../client/shared/item-row.js";
 import { type Mode, patiently, type Raw } from "../sources/mode-source";
 import { siteMode } from "../sources/site";
 import type { Cloned } from "../sources/source";
+import { looksOf } from "./thumbhash";
 
 const fresh = async (url: string) => (await request(url, { cache: "no-store" })).json();
 
@@ -53,7 +54,8 @@ export const cloneInto = async (
       await patiently(() => target.sendText(contents, { ...settings, name }));
     } else {
       const file = new File([contents], filename || "file", { type: contents.type });
-      await patiently(() => target.sendFile(file, settings));
+      const looks = await looksOf(file, settings);
+      await patiently(() => target.sendFile(file, { ...settings, ...looks }));
     }
     done.copied += 1;
   }

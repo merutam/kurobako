@@ -1,33 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { useState } from "preact/hooks";
 import { formatAge } from "../../client/shared/format.js";
 import type { Reader } from "../hooks/use-box";
-import { useLoaded } from "../hooks/use-loaded";
 import { show } from "../lib/item";
 import type { Item } from "../sources/source";
 import { Icon } from "./icon";
+import { Photo } from "./photo";
 import css from "./tile.module.css";
 
 /** A larger photo shows once it is opened; from near, sooner. */
 const MAX_THUMBNAIL_BYTES = 1_200_000;
 const MAX_NEAR_THUMBNAIL_BYTES = 10_000_000;
-
-const Photo = ({ item, read }: { item: Item; read: Reader }) => {
-  const { value } = useLoaded(() => read(item));
-  // Some kinds, as a phone's HEIC, no other browser draws: the tile then keeps its name.
-  const [broken, setBroken] = useState(false);
-  return value?.image && !broken ? (
-    <img
-      class={css.photo}
-      src={value.image}
-      alt=""
-      loading="lazy"
-      onError={() => setBroken(true)}
-    />
-  ) : null;
-};
 
 export const Tile = ({
   item,
@@ -54,13 +38,10 @@ export const Tile = ({
   const file = kind === "image" || kind === "file";
   const copies = copy !== null || (near && !file && kind !== "once");
   const name = label.slice(0, 80);
+  const fits = item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES);
   return (
     <li class={`${css.tile} ${css[kind]}`}>
-      {kind === "image" &&
-        read &&
-        item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES) && (
-          <Photo item={item} read={read} />
-        )}
+      {kind === "image" && <Photo item={item} read={fits ? read : null} />}
       <button
         type="button"
         class={css.act}

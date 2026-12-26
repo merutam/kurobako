@@ -2,14 +2,9 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // /v/<token>: a read-only list the writer can rotate; each item has its own share link.
-import {
-  type NamespaceRef,
-  objectName,
-  SHARE_TOKEN_PATTERN,
-  type StoredItem,
-  sharedItem,
-} from "../domain/model";
+import { type NamespaceRef, objectName, type StoredItem, sharedItem } from "../domain/model";
 import type { ViewEntry } from "../domain/namespace/views";
+import { readShareToken } from "../domain/tokens";
 import type { AccessEvent } from "../domain/visits";
 import type { Deps } from "./deps";
 
@@ -49,11 +44,12 @@ export const createViews = ({
   config,
 }: Pick<Deps, "hub" | "namespace" | "config">) => {
   const describe = async (
-    token: string,
+    text: string,
     visitor: AccessEvent,
     { summary = false, limit }: { summary?: boolean; limit?: number } = {},
   ) => {
-    if (!SHARE_TOKEN_PATTERN.test(token)) return null;
+    const token = readShareToken(text);
+    if (!token) return null;
     const ref = await hub().resolveView(token);
     if (!ref) return null;
     const view = await namespace(ref).viewContents(token, visitor);
@@ -80,8 +76,9 @@ export const createViews = ({
    * One entry, by position (1 is the first) or by its link's token, as a
    * namespace finds its items. Only its own share link is made.
    */
-  const entry = async (token: string, visitor: AccessEvent, selector: string) => {
-    if (!SHARE_TOKEN_PATTERN.test(token)) return null;
+  const entry = async (text: string, visitor: AccessEvent, selector: string) => {
+    const token = readShareToken(text);
+    if (!token) return null;
     const ref = await hub().resolveView(token);
     if (!ref) return null;
     const view = await namespace(ref).viewContents(token, visitor);
@@ -107,12 +104,9 @@ export const createViews = ({
   };
 
   /** -1 unless the token is a share link of this view's own namespace and items. */
-  const indexOfShare = async (
-    entries: { item: StoredItem }[],
-    ref: NamespaceRef,
-    shareToken: string,
-  ) => {
-    if (!SHARE_TOKEN_PATTERN.test(shareToken)) return -1;
+  const indexOfShare = async (entries: { item: StoredItem }[], ref: NamespaceRef, text: string) => {
+    const shareToken = readShareToken(text);
+    if (!shareToken) return -1;
     const share = (await hub().resolveShare(shareToken)) as {
       ref: NamespaceRef;
       itemId: string;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { formatBytes, formatExpiry } from "../../client/shared/format.js";
 import type { Actions } from "../hooks/use-box";
 import { useDialog } from "../hooks/use-dialog";
@@ -11,6 +11,7 @@ import { useTask } from "../hooks/use-task";
 import { downloadOf } from "../lib/download";
 import type { Abilities, Contents, Item } from "../sources/source";
 import { Button } from "./button";
+import { Dots } from "./dots";
 import { Icon } from "./icon";
 import { ItemActions } from "./item-actions";
 import css from "./media-view.module.css";
@@ -44,16 +45,20 @@ const Media = ({ name, load }: { name: string; load: (() => Promise<Contents>) |
       />
     );
   }
+  const opening = !error && !value && load;
   return (
-    <p class={css.said} role="status">
-      {error ?? (value || !load ? `${name} cannot be shown here.` : "Opening")}
+    <p class={opening ? `${css.said} ${css.opening}` : css.said} role="status">
+      {opening ? "Opening" : (error ?? `${name} cannot be shown here.`)}
     </p>
   );
 };
 
+/** What is beside is fetched ahead, up to this size. */
+const MAX_AHEAD_BYTES = 10_000_000;
+
 /**
  * A picture or a video on the whole screen, with nothing else but a few buttons by the thumb. The
- * others of the box are to its sides, in the order of the wall: by arrow, key or finger.
+ * others of the box are to its sides, in the order of the wall: by finger, key or dot.
  */
 export const MediaView = ({
   item,
@@ -95,8 +100,22 @@ export const MediaView = ({
     const to = beside(way);
     if (to) onGo(to);
   };
-  const swipe = useSwipe(go, (way) => Boolean(beside(way)));
   useEffect(() => {
+    // Through Claude each one takes its turn: only what is asked for.
+    if (!current || !abilities.near) return;
+    for (const next of [beside(1), beside(-1)]) {
+      if (!next?.mime?.startsWith("image/") || next.size > MAX_AHEAD_BYTES) continue;
+      actions.read(next).then(
+        ({ image }) => {
+          if (image) new Image().src = image;
+        },
+        () => {},
+      );
+    }
+  }, [item.id]);
+  const swipe = useSwipe(go, (way) => Boolean(beside(way)));
+  // Before the next paint: a second key, right after the first, goes on from there.
+  useLayoutEffect(() => {
     if (more) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -108,17 +127,6 @@ export const MediaView = ({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   });
-  const arrow = (way: 1 | -1) =>
-    all.length > 1 && (
-      <button
-        type="button"
-        aria-label={way > 0 ? "Next" : "Previous"}
-        disabled={!beside(way)}
-        onClick={() => go(way)}
-      >
-        <Icon name={way > 0 ? "next" : "previous"} />
-      </button>
-    );
   return (
     <>
       <dialog {...dialog} class={css.view} aria-label={name}>
@@ -131,10 +139,12 @@ export const MediaView = ({
           </p>
         )}
         <div class={css.buttons}>
-          {arrow(-1)}
           <button type="button" aria-label="Close" onClick={onClose}>
             <Icon name="x" />
           </button>
+          <div class={css.middle}>
+            {all.length > 1 && <Dots item={item} all={all} onGo={onGo} />}
+          </div>
           {download?.href ? (
             <a
               href={download.href}
@@ -168,7 +178,6 @@ export const MediaView = ({
           >
             <Icon name="more" />
           </button>
-          {arrow(1)}
         </div>
       </dialog>
       {more && (

@@ -31,6 +31,24 @@
   grid-auto-rows: minmax(120px, auto);
   gap: var(--gap);
 }
+.mark {
+  display: block;
+  flex: none;
+
+  & .lid {
+    fill: color-mix(in srgb, currentColor 14%, var(--bg));
+  }
+  & .left {
+    fill: var(--bg);
+  }
+  & .right {
+    fill: color-mix(in srgb, currentColor 7%, var(--bg));
+  }
+  & .cursor {
+    fill: var(--kind-file);
+    stroke: var(--kind-file);
+  }
+}
 @media (max-width: 699.98px) {
   /* An odd one out is the oldest, never a hole by the newest. */
   .wall > :first-child:nth-last-child(odd) {

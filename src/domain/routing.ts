@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // Each namespace belongs to one of SLOT_COUNT slots, and each slot to one
-// server, which keeps everything about it. A share token starts with its slot,
-// so a link reaches the right server without asking anyone.
+// server, which keeps everything about it. A share token starts with its slot
+// (tokens.ts), so a link reaches the right server without asking anyone.
 
-import { type NamespaceRef, objectName, plainName, SHARE_TOKEN_PATTERN, sealedName } from "./model";
+import { type NamespaceRef, objectName, plainName, sealedName } from "./model";
+import { readShareToken, tokenSlot } from "./tokens";
 
 /** Fixed, whatever the base path, so clients can find any server. */
 export const WELL_KNOWN_PATH = "/.well-known/kurobako";
@@ -28,7 +29,6 @@ export const sitePath = (base: string, pathname: string): string | null => {
 };
 
 export const SLOT_COUNT = 4096;
-const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /** Small and well mixed, so a router in any language can compute the same. */
 const hash32 = (text: string) => {
@@ -49,12 +49,6 @@ export const slotOfKey = (key: string) => hash32(key) % SLOT_COUNT;
 
 export const slotOf = (ref: NamespaceRef) => slotOfKey(objectName(ref));
 
-/** Two base64url characters (64 × 64 = SLOT_COUNT). */
-export const slotPrefix = (slot: number) => `${BASE64URL[slot >> 6]}${BASE64URL[slot & 63]}`;
-
-export const tokenSlot = (token: string): number =>
-  BASE64URL.indexOf(token[0] ?? "") * 64 + BASE64URL.indexOf(token[1] ?? "");
-
 /** Null when any server can answer it. */
 export const routeOf = (pathname: string): number | null => {
   const [first = "", second = ""] = pathname.split("/").slice(1);
@@ -63,8 +57,8 @@ export const routeOf = (pathname: string): number | null => {
     return name ? slotOf({ space: "sealed", name }) : null;
   }
   if (first === "i" || first === "v") {
-    const token = /^[A-Za-z0-9_-]+/.exec(second)?.[0] ?? "";
-    return SHARE_TOKEN_PATTERN.test(token) ? tokenSlot(token) : null;
+    const token = readShareToken(/^[A-Za-z0-9_-]+/.exec(second)?.[0] ?? "");
+    return token ? tokenSlot(token) : null;
   }
   const name = plainName(decodeURIComponent(first));
   return name ? slotOf({ space: "plain", name }) : null;

@@ -24,7 +24,5 @@ export const PATHS = {
   dice: "M5 5h14v14H5zM9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 12h.01",
   copy: "M9 9h11v11H9zM15 9V4H4v11h5",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
-  next: "M9 6l6 6-6 6",
-  previous: "M15 6l-6 6 6 6",
   x: "M6 6l12 12M18 6 6 18",
 } as const;

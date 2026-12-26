@@ -213,13 +213,15 @@ describe("bun server", () => {
     // <item>.json: details, position and a share link with the item's key.
     const described = JSON.parse(await k(`${link}/1.json`));
     expect(described).toMatchObject({ kind: "image", position: 1, filename: "picture.png" });
-    expect(described.shareUrl).toMatch(/\/i\/[A-Za-z0-9_-]{14}#.+/);
+    expect(described.shareUrl).toMatch(
+      /\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#.+/,
+    );
     expect((await run([described.shareUrl])).out).toEqual(png);
 
     // A share link carries the item's key and works on its own.
     const url = (await k(`${link}/1/s`)).trim();
     expect((await k("-X", "POST", `${link}/1/s`)).trim()).toBe(url);
-    expect(url).toMatch(/\/i\/[A-Za-z0-9_-]{14}#/);
+    expect(url).toMatch(/\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#/);
     expect((await run([url])).out).toEqual(png);
     expect(JSON.parse(await k(`${url}/ls`))).toMatchObject([{ kind: "image" }]);
 
@@ -315,7 +317,9 @@ describe("bun server", () => {
     expect(missing.out).toHaveLength(0);
     expect(await k(`${base}/${ns}/1`)).toBe("plain text");
     expect(await k(`${base}/${ns}`)).toContain("plain text");
-    expect((await k(`${base}/${ns}/1/s`)).trim()).toMatch(/\/i\/[A-Za-z0-9_-]{14}$/);
+    expect((await k(`${base}/${ns}/1/s`)).trim()).toMatch(
+      /\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/,
+    );
     expect(JSON.parse(await k(`${base}/${ns}/1.json`))).toMatchObject({
       text: "plain text",
       position: 1,
@@ -475,7 +479,9 @@ describe("bun server", () => {
     };
     await k("-d", "one", `${link}/new`);
     const first = await k("-X", "POST", `${link}/views`);
-    expect(first.url).toMatch(/\/v\/[A-Za-z0-9_-]{14}#[A-Za-z0-9_-]{22}$/);
+    expect(first.url).toMatch(
+      /\/v\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#[A-Za-z0-9_-]{22}$/,
+    );
     const viewJsonUrl = new URL(first.url);
     viewJsonUrl.pathname += ".json";
     expect((await k(viewJsonUrl.toString())).items).toHaveLength(1);
@@ -504,7 +510,9 @@ describe("bun server", () => {
     expect((await raw(`${second.url}/3/c`)).out).toBe("one");
     const details = await k(`${second.url}/2.json`);
     expect(details).toMatchObject({ position: 2, text: "two" });
-    expect(details.shareUrl).toMatch(/\/i\/[A-Za-z0-9_-]{14}#[A-Za-z0-9_-]{22}$/);
+    expect(details.shareUrl).toMatch(
+      /\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#[A-Za-z0-9_-]{22}$/,
+    );
     const shared = (await raw(`${second.url}/2/s`)).out.trim();
     expect(shared).toBe(details.shareUrl);
     expect((await raw(shared)).out).toBe("two");

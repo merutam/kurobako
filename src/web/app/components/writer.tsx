@@ -94,71 +94,73 @@ export const Writer = ({
 
   return (
     <Panel label={pasting ? "Paste to send" : "New"} tall onClose={onClose}>
-      <textarea
-        ref={field}
-        class={css.field}
-        aria-label="Text to send"
-        placeholder={
-          pasting ? "Hold here, then tap Paste. It sends right away." : "Write something"
-        }
-        value={text}
-        onInput={(event) => change({ text: event.currentTarget.value })}
-        onPaste={(event) => {
-          const pictures = [...(event.clipboardData?.files ?? [])];
-          const pasted = event.clipboardData?.getData("text/plain");
-          if (!pasted && pictures.length && limits) {
-            event.preventDefault();
-            attach(pictures);
-          } else if (pasting && !text && pasted) {
-            event.preventDefault();
-            send(pasted);
+      <div class={css.writer}>
+        <textarea
+          ref={field}
+          class={css.field}
+          aria-label="Text to send"
+          placeholder={
+            pasting ? "Hold here, then tap Paste. It sends right away." : "Write something"
           }
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(text);
-        }}
-      />
-      {files.length > 0 && (
-        <ul class={css.files}>
-          {files.map((file, index) => (
-            <Attached
-              key={`${file.name} ${index}`}
-              file={file}
-              onRemove={() => change({ files: files.filter((other) => other !== file) })}
-            />
-          ))}
-        </ul>
-      )}
-      {error && (
-        <p class={css.error} role="alert">
-          {error}
-        </p>
-      )}
-      <div class={css.bar}>
-        <Button aria-label="Cancel" onClick={() => onChange(null)}>
-          <Icon name="x" />
-        </Button>
-        <FileButton disabled={!limits || Boolean(sending)} onFiles={attach}>
-          <Icon name="file" />
-          File
-        </FileButton>
-        <Button
-          main
-          wide
-          disabled={Boolean(sending) || !(text.trim() || files.length)}
-          onClick={() => send(text)}
-        >
-          {sending ?? "Send"}
-        </Button>
-      </div>
-      {limits && (
-        <SendOptions
-          value={settings}
-          limits={limits}
-          text={!files.length || Boolean(text)}
-          onChange={(next) => change({ settings: next })}
+          value={text}
+          onInput={(event) => change({ text: event.currentTarget.value })}
+          onPaste={(event) => {
+            const pictures = [...(event.clipboardData?.files ?? [])];
+            const pasted = event.clipboardData?.getData("text/plain");
+            if (!pasted && pictures.length && limits) {
+              event.preventDefault();
+              attach(pictures);
+            } else if (pasting && !text && pasted) {
+              event.preventDefault();
+              send(pasted);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(text);
+          }}
         />
-      )}
+        {files.length > 0 && (
+          <ul class={css.files}>
+            {files.map((file, index) => (
+              <Attached
+                key={`${file.name} ${index}`}
+                file={file}
+                onRemove={() => change({ files: files.filter((other) => other !== file) })}
+              />
+            ))}
+          </ul>
+        )}
+        {error && (
+          <p class={css.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div class={css.bar}>
+          <Button aria-label="Cancel" onClick={() => onChange(null)}>
+            <Icon name="x" />
+          </Button>
+          <FileButton disabled={!limits || Boolean(sending)} onFiles={attach}>
+            <Icon name="file" />
+            File
+          </FileButton>
+          <Button
+            main
+            wide
+            disabled={Boolean(sending) || !(text.trim() || files.length)}
+            onClick={() => send(text)}
+          >
+            {sending ?? "Send"}
+          </Button>
+        </div>
+        {limits && (
+          <SendOptions
+            value={settings}
+            limits={limits}
+            text={!files.length || Boolean(text)}
+            onChange={(next) => change({ settings: next })}
+          />
+        )}
+      </div>
     </Panel>
   );
 };

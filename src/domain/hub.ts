@@ -2,11 +2,11 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { AppConfig } from "../config";
-import { toBase64Url } from "./encoding";
 import type { Remote, Sql, SqlValue } from "./host";
 import { logError } from "./log";
-import { type NamespaceRef, objectName, SHARE_TOKEN_BYTES } from "./model";
-import { slotOf, slotPrefix } from "./routing";
+import { type NamespaceRef, objectName } from "./model";
+import { slotOf } from "./routing";
+import { newShareToken } from "./tokens";
 
 /** Never tied to a namespace or a visitor, so the stats stay public. */
 const ACTIVITY_EVENTS = ["sentText", "sentFile", "sentEncrypted", "openedOnce"] as const;
@@ -290,8 +290,7 @@ export class HubCore {
     )[0];
     if (existing) return { token: existing.token, created: false };
 
-    const bytes = crypto.getRandomValues(new Uint8Array(SHARE_TOKEN_BYTES));
-    const token = slotPrefix(slotOf(ref)) + toBase64Url(bytes);
+    const token = newShareToken(slotOf(ref));
     this.sql.exec(
       "INSERT INTO item_shares (token, space, name, item_id, expires_at) VALUES (?, ?, ?, ?, ?)",
       token,

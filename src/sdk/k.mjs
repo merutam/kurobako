@@ -81,9 +81,13 @@ const importWrappingKey = (raw) =>
  * Only what cannot be told otherwise: the size comes from the body. Each
  * replacement gets a random `bodyId` so concurrent edits never share a body key.
  */
-const packMetadata = ({ kind, title, filename, mime, rev, bodyId }) => ({
+const packMetadata = ({ kind, title, filename, mime, thumbhash, rev, bodyId }) => ({
   ...(kind === "file"
-    ? { filename, ...(mime && mime !== OCTET_STREAM ? { mime } : {}) }
+    ? {
+        filename,
+        ...(mime && mime !== OCTET_STREAM ? { mime } : {}),
+        ...(thumbhash ? { thumbhash } : {}),
+      }
     : title
       ? { title }
       : {}),
@@ -116,6 +120,7 @@ const unpackMetadata = (packed, bodySize) => {
         title: packed.filename,
         filename: packed.filename,
         mime: packed.mime ?? OCTET_STREAM,
+        ...(typeof packed.thumbhash === "string" ? { thumbhash: packed.thumbhash } : {}),
         size,
         rev,
         ...(rev ? { bodyId: packed.bodyId } : {}),
@@ -844,7 +849,7 @@ const parseLink = (text) => {
     if (problem) throw new Error(problem);
     return { kind: "sealed", site, name, path };
   }
-  const shared = /^((?:\/[^/]+)*)\/i\/([A-Za-z0-9_-]{14})(.*)$/.exec(url.pathname);
+  const shared = /^((?:\/[^/]+)*)\/i\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
   if (shared && fragment) {
     const key = splitSharedFragment(fragment);
     if (shared[3] && key.suffix) throw new Error("Use one path, before or after #.");
@@ -855,7 +860,7 @@ const parseLink = (text) => {
       keyText: key.keyText,
     };
   }
-  const view = /^((?:\/[^/]+)*)\/v\/([A-Za-z0-9_-]{14})(.*)$/.exec(url.pathname);
+  const view = /^((?:\/[^/]+)*)\/v\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
   if (view) {
     const key = splitSharedFragment(fragment);
     if (view[3] && key.suffix) throw new Error("Use one path, before or after #.");
@@ -1305,6 +1310,7 @@ const itemJson = (item, metadata) => {
     // As in the plain API.
     ...(metadata?.kind === "text" && !isLimited(item) ? { name: metadata.title } : {}),
     ...(metadata?.kind === "file" ? { mime: metadata.mime, filename: metadata.filename } : {}),
+    ...(isImage && metadata.thumbhash ? { thumbhash: metadata.thumbhash } : {}),
     size: metadata?.size ?? item.size,
   };
 };

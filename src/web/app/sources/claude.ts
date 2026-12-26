@@ -4,6 +4,7 @@
 // The boxes through the viewer's Kurobako connector (src/http/mcp.ts on the server).
 import { base64Of } from "../lib/files";
 import { isEncrypted } from "../lib/places";
+import { looksOf } from "../lib/thumbhash";
 import { encryptedBoxes } from "./claude-encrypted";
 import type { CallOptions, Mcp, McpError, ToolResult } from "./claude-mcp";
 import {
@@ -156,7 +157,13 @@ const plainSource = (mcp: Mcp): Source => {
       return itemOf(box, await call("send_text", input));
     },
     async sendFile(box, file, options) {
-      const input = { box, filename: file.name, data: await base64Of(file), ...asked(options) };
+      const input = {
+        box,
+        filename: file.name,
+        data: await base64Of(file),
+        ...(await looksOf(file, options)),
+        ...asked(options),
+      };
       return itemOf(box, await call("send_file", input));
     },
     async edit(box, item, change) {

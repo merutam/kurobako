@@ -24,7 +24,8 @@ import {
   type PushTarget,
   parseTarget,
 } from "../push";
-import { slotOf, slotPrefix } from "../routing";
+import { slotOf } from "../routing";
+import { newShareToken } from "../tokens";
 import type { AccessEvent, AccessLogEntry } from "../visits";
 import { ACCESS_LOG_SCHEMA, AccessLog } from "./access-log";
 import { Journal } from "./journal";
@@ -518,8 +519,7 @@ export class NamespaceCore {
     }
     if (this.exists() && this.views.all().length >= 100)
       throw new DomainError("too_many_views", 409, "Too many views.");
-    const bytes = crypto.getRandomValues(new Uint8Array(9));
-    const token = `${slotPrefix(slotOf(ref))}${toBase64Url(bytes)}`;
+    const token = newShareToken(slotOf(ref));
     // Route registration precedes publication. A losing rotation removes it.
     await this.host.hub().registerView(ref, token);
     let published = false;

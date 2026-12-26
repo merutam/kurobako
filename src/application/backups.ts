@@ -34,6 +34,7 @@ import {
   SEALED_METADATA_PATTERN,
   type StoredItem,
   sealedName,
+  THUMBHASH_PATTERN,
 } from "../domain/model";
 import type { RestoreAccess, Restored, SaveInput } from "../domain/namespace";
 import type { Deps } from "./deps";
@@ -57,6 +58,7 @@ type ManifestItem = {
   name?: string;
   filename?: string;
   mime?: string;
+  thumbhash?: string;
   /** X-Sealed-Metadata, so restoring needs no key. */
   metadata?: string;
 };
@@ -180,6 +182,7 @@ const manifestItem = ({ item, path }: Candidate): ManifestItem => ({
   name: (item.kind === "text" && item.name) || undefined,
   filename: "filename" in item ? item.filename : undefined,
   mime: "filename" in item ? item.mime : undefined,
+  thumbhash: item.kind === "image" ? item.thumbhash : undefined,
   metadata: item.kind === "sealed" ? item.metadata : undefined,
 });
 
@@ -399,7 +402,8 @@ export const createBackups = ({
     if (described.kind !== "image" && described.kind !== "file") return null;
     const { object, sha256 } = await put(rest, described.mime);
     const { kind, mime, filename } = described;
-    return { kind, mime, filename, object, size, sha256 };
+    const thumbhash = THUMBHASH_PATTERN.test(item.thumbhash ?? "") ? item.thumbhash : undefined;
+    return { kind, mime, filename, thumbhash, object, size, sha256 };
   };
 
   const inputOf = (owner: Owner, entry: ReadEntry, uploaded: string[]) => {

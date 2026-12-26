@@ -235,6 +235,18 @@ test.describe("on a phone", () => {
     }
     await button(page, "Box").click();
     expect(await top("Close")).toBeGreaterThan(reach);
+    // What only Claude has comes last: the rest is in the site's order.
+    const menu = page.getByRole("dialog").locator("button, a");
+    expect((await menu.allInnerTexts()).slice(0, 7)).toEqual([
+      expect.stringContaining("Share this box"),
+      "Access log",
+      "Send settings",
+      "Backup, JSON",
+      "Theme",
+      "Refresh",
+      "Open on the site",
+    ]);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claude-menu.png` });
     for (const [name, back] of [
       ["Share this box", "Back"],
       ["Access log", "Back"],

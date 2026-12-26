@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.dots {
+  --before: 0px;
+  --after: 0px;
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--before),
+    #000 calc(100% - var(--after)),
+    transparent
+  );
+  scroll-behavior: smooth;
+
+  &[data-before] {
+    --before: 36px;
+  }
+  &[data-after] {
+    --after: 36px;
+  }
+  & button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+
+    &::before {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(236, 233, 226, 0.5);
+      /* So that they show over a light picture too. */
+      box-shadow: 0 0 3px rgba(0, 0, 0, 0.8);
+      content: "";
+    }
+    &:hover::before {
+      background: rgba(236, 233, 226, 0.75);
+    }
+    &[aria-current]::before {
+      width: 8px;
+      height: 8px;
+      background: #ece9e2;
+    }
+    &:focus-visible {
+      outline-color: #ece9e2;
+      outline-offset: -2px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots {
+    scroll-behavior: auto;
+  }
+}

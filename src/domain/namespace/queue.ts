@@ -24,6 +24,8 @@ export type SaveInput = (
       kind: "image" | "file";
       mime: string;
       filename: string;
+      /** An image's (model.ts). */
+      thumbhash?: string;
       object: string;
       size: number;
       /** A default name never renames an item. */
@@ -224,6 +226,10 @@ export const newItem = (
     kind: input.kind,
     mime: input.mime,
     filename: input.filename,
+    // It shows what the image is: never of one that opens a limited number of times.
+    ...(input.kind === "image" && input.thumbhash && !limited
+      ? { thumbhash: input.thumbhash }
+      : {}),
     object: input.object,
     size: input.size,
   };

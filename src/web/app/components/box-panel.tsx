@@ -28,6 +28,7 @@ export const BoxPanel = ({
 }) => (
   <Panel
     label={label}
+    typing
     onClose={onClose}
     foot={
       <div class={css.foot}>

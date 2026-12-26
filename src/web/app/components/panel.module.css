@@ -65,6 +65,33 @@
     width: min(640px, 100% - 64px);
   }
 }
+/* A phone on its side. */
+@media (min-width: 560px) and (max-height: 500px) {
+  .panel {
+    max-height: calc(100dvh - 16px);
+  }
+  .typing {
+    width: min(760px, 100%);
+    max-height: 100dvh;
+    margin: 0 auto auto;
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+
+    & .body {
+      padding-top: 0;
+    }
+    & .title {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    & .contents {
+      padding-top: 8px;
+    }
+    & .foot {
+      order: -1;
+      padding-top: 8px;
+    }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .panel {
     animation: none;

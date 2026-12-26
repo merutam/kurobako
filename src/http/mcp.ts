@@ -16,6 +16,7 @@ import {
   readLimitedItem,
   type StoredItem,
   summaryItem,
+  THUMBHASH_PATTERN,
 } from "../domain/model";
 import { MCP_PATH } from "../domain/routing";
 import { deviceOf, locationOf } from "../domain/visits";
@@ -183,6 +184,10 @@ const TOOLS = [
         box: BOX,
         filename: { type: "string", description: 'Its name, as in "photo.jpg".' },
         data: { type: "string", description: "Its contents, in base64." },
+        thumbhash: {
+          type: "string",
+          description: "Only for an image: its ThumbHash in base64url, shown while it loads.",
+        },
         ...SEND_OPTIONS,
       },
       required: ["box", "filename", "data"],
@@ -405,7 +410,7 @@ export const mcpRoutes = (
     },
     async send_file(c, args) {
       const ref = boxOf(args);
-      const { filename, data } = args;
+      const { filename, data, thumbhash } = args;
       if (typeof filename !== "string" || !filename.trim()) {
         throw new ToolError("The file needs a name.");
       }
@@ -416,7 +421,13 @@ export const mcpRoutes = (
           `The limit here is ${maxFileBytes} bytes. The site takes larger files.`,
         );
       }
-      const asked = { ...askedOf(args), filename };
+      if (
+        thumbhash !== undefined &&
+        !(typeof thumbhash === "string" && THUMBHASH_PATTERN.test(thumbhash))
+      ) {
+        throw new ToolError("The thumbhash must be a ThumbHash in base64url.");
+      }
+      const asked = { ...askedOf(args), filename, thumbhash };
       return send(c, ref, bytes.byteLength, () => sendFile(c, ref, bytes, asked));
     },
     async read_item(c, args) {

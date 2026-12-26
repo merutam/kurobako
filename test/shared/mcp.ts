@@ -127,10 +127,14 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
       const box = fresh();
       const png =
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-      const sent = await tool("send_file", { box, filename: "praia.png", data: png });
+      const thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+      const sent = await tool("send_file", { box, filename: "praia.png", data: png, thumbhash });
       const item = sent?.structuredContent?.item;
       expect(item?.kind).toBe("image");
       expect(item?.filename).toBe("praia.png");
+      expect(item).toMatchObject({ thumbhash });
+      const wrong = { box, filename: "x.png", data: png, thumbhash: "?" };
+      expect((await tool("send_file", wrong))?.isError).toBe(true);
       const read = await tool("read_item", { box, id: item?.id });
       expect(read?.content?.[1]).toEqual({ type: "image", data: png, mimeType: "image/png" });
       expect(JSON.stringify(read?.structuredContent)).not.toContain(png);
