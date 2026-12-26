@@ -36,7 +36,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       const styles = html.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
       const css = await (await call(defined(styles, "the app's stylesheet"))).text();
       const fonts = [...css.matchAll(/url\(([^)"]+\.woff2)\)/g)];
-      expect(fonts).toHaveLength(3);
+      expect(fonts).toHaveLength(2);
       for (const [, file] of fonts) {
         expect((await call(`/k/assets/${defined(file, "a font")}`)).status).toBe(200);
       }

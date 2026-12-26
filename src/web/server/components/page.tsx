@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { Child } from "hono/jsx";
-import { stylesOf } from "../../../assets";
+import { stylesOf, TEXT_STYLES } from "../../../assets";
 import { assetUrl, entryOf, Head, ScriptData, Scripts, type SiteView } from "./layout";
 
 /**
@@ -20,6 +20,7 @@ export const Page = ({
   data,
   noIndex = false,
   locked = false,
+  text = false,
   children,
 }: {
   site: SiteView;
@@ -36,6 +37,8 @@ export const Page = ({
   noIndex?: boolean;
   /** Nothing can be sent before logging in. */
   locked?: boolean;
+  /** Words and forms: its .main is a .text. */
+  text?: boolean;
   children: Child;
 }) => (
   <html lang="en" data-base={site.basePath}>
@@ -43,7 +46,9 @@ export const Page = ({
       <Head site={site} title={title} />
       {description ? <meta name="description" content={description} /> : null}
       {noIndex ? <meta name="robots" content="noindex" /> : null}
-      <link rel="stylesheet" href={assetUrl(site, entryOf(site, stylesOf(entry)).file)} />
+      {[stylesOf(entry), ...(text ? [TEXT_STYLES] : [])].map((styles) => (
+        <link rel="stylesheet" href={assetUrl(site, entryOf(site, styles).file)} />
+      ))}
       <Scripts site={site} entries={[entry, ...scripts]} />
       {config ? <ScriptData id="config" value={site.publicConfig} /> : null}
       {data ? <ScriptData id={data.id} value={data.value} /> : null}
@@ -63,7 +68,7 @@ export const TextPage = ({
   children,
   ...page
 }: Omit<Parameters<typeof Page>[0], "title"> & { heading: string; title?: string }) => (
-  <Page title={`${heading} · Kurobako`} noIndex {...page}>
+  <Page title={`${heading} · Kurobako`} noIndex text {...page}>
     <main class="main text">
       <h1>{heading}</h1>
       {children}
@@ -85,7 +90,7 @@ export const DocumentPage = ({
   sections: readonly Section[];
   children: Child;
 }) => (
-  <Page site={site} title={title}>
+  <Page site={site} title={title} text>
     <main class="main text docs">
       <div>
         {children}

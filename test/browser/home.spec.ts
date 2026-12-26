@@ -188,7 +188,7 @@ test("a box, home and the documents have the same side, in the same place", asyn
           return `${fontFamily.split(",")[0]} ${fontSize} ${fontWeight}`;
         }),
         path,
-      ).toBe('"Zen Maru Gothic" 30px 900');
+      ).toBe('"Zen Maru Gothic" 30px 700');
       const shell = await page.locator(".shell").boundingBox();
       places.push(JSON.stringify([brand, paste, shell?.x, shell?.width]));
       expect(shell?.width).toBeLessThanOrEqual(1280);

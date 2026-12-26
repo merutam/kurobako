@@ -59,7 +59,8 @@ JSX. Bun and Cloudflare share everything but their adapters.
   paste, attach and write.
 - A shared link is a source like any other (`sources/shared.ts`), for reading
   only. A shared item's page has it as HTML first, to be read without a script.
-- `pages.css` dresses plain tags only inside `.text`, so that the side and the
+- `text.css`, only for the pages of words and forms, dresses plain tags inside
+  `.text` alone, so that the side and the
   panels are the same on every page. Sizes come from the `--t-*` of `tokens.css`.
 - The app's look follows mado and yami (their `ui/`), in `tokens.css`. A phone has
   the actions at its foot, a desktop in a left column. Each file sent is an item
@@ -128,7 +129,7 @@ Zen Maru Gothic. Every value lives in `src/web/app/tokens.css`; what is
 Kurobako's own is the color of each kind of item.
 
 - One type scale (`--t-*`): a page's name at 30px, whatever the page. Words in
-  500, what acts and small labels in 700, titles in 900.
+  500, titles, what acts and small labels in 700.
 - On a phone the actions, the newest item and a panel's way out are at the foot,
   by the thumb; nothing at the top is to be pressed. On a desktop the same
   actions are in the left column.

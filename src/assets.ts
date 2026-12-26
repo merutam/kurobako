@@ -10,6 +10,8 @@ export const MANIFEST_FILE = "manifest.json";
 
 /** Those of a page made with the app (src/web/app/entries). */
 export const stylesOf = (entry: string) => `${entry}-styles`;
+/** Of the pages of words and forms (src/web/app/text.css), over those of "home". */
+export const TEXT_STYLES = stylesOf("text");
 
 export type Manifest = {
   build: string;

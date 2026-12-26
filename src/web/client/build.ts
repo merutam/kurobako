@@ -14,7 +14,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { type Manifest, stylesOf } from "../../assets";
+import { type Manifest, stylesOf, TEXT_STYLES } from "../../assets";
 
 const CLIENT_DIR = import.meta.dir;
 
@@ -53,13 +53,15 @@ export const pageSizes = ({ manifest, files }: Bundle) => {
     .filter(([, entry]) => entry.kind === "module")
     .map(([name, entry]) => {
       const scripts = [entry.file, ...entry.preload];
-      const styles = manifest.files[stylesOf(APPS.includes(name) ? name : "home")]?.file ?? "";
+      const styles = (APPS.includes(name) ? [stylesOf(name)] : [stylesOf("home"), TEXT_STYLES]).map(
+        (styles) => manifest.files[styles]?.file ?? "",
+      );
       return {
         name,
         js: scripts.reduce((sum, file) => sum + sizeOf(file), 0),
         jsGzip: scripts.reduce((sum, file) => sum + gzipOf(file), 0),
-        css: sizeOf(styles),
-        cssGzip: gzipOf(styles),
+        css: styles.reduce((sum, file) => sum + sizeOf(file), 0),
+        cssGzip: styles.reduce((sum, file) => sum + gzipOf(file), 0),
       };
     })
     .sort((a, b) => b.js - a.js);
@@ -70,10 +72,11 @@ export const bundle = async (): Promise<Bundle> => {
   const manifest: Manifest = { build: "", files: {} };
 
   /** With its fonts beside it in /k/assets, named by contents: relative, so a base path changes nothing. */
-  const addStyles = async (entry: string, source: string, fontsDir: string) => {
+  const addStyles = async (entry: string, source: string, fontsDir?: string) => {
     let css = source;
-    for (const name of readdirSync(fontsDir).filter((name) => name.endsWith(".woff2"))) {
-      const body = await Bun.file(join(fontsDir, name)).bytes();
+    const fonts = fontsDir ? readdirSync(fontsDir).filter((name) => name.endsWith(".woff2")) : [];
+    for (const name of fonts) {
+      const body = await Bun.file(join(fontsDir as string, name)).bytes();
       const file = `${name.replace(/\.woff2$/, "")}-${contentHash(body)}.woff2`;
       const reference = `fonts/${name}`;
       if (!css.includes(reference)) throw new Error(`The styles do not use ${reference}.`);
@@ -147,6 +150,9 @@ export const bundle = async (): Promise<Bundle> => {
       }
     }
   }
+
+  const text = await Bun.build({ entrypoints: [join(APP_DIR, "text.css")], minify: true });
+  await addStyles(TEXT_STYLES, (await text.outputs[0]?.text()) ?? "");
 
   const over = pageSizes({ manifest, files }).filter((page) => page.js > PAGE_JS_BUDGET);
   if (over.length) {

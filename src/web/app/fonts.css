@@ -14,9 +14,3 @@
   font-display: swap;
   src: url("./fonts/zen-maru-gothic-latin-700.woff2") format("woff2");
 }
-@font-face {
-  font-family: "Zen Maru Gothic";
-  font-weight: 900;
-  font-display: swap;
-  src: url("./fonts/zen-maru-gothic-latin-900.woff2") format("woff2");
-}

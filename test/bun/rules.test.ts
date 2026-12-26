@@ -24,7 +24,7 @@ import {
   textDownloadName,
 } from "../../public/k.mjs";
 import { SECURITY_HEADERS } from "../../src/app";
-import { FIXED_FILES, ICON_FILES, stylesOf } from "../../src/assets";
+import { FIXED_FILES, ICON_FILES, stylesOf, TEXT_STYLES } from "../../src/assets";
 import { loadConfig } from "../../src/config";
 import { detectMedia, safeFileName, safeMediaName } from "../../src/domain/media";
 import { defaultTextName, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
@@ -98,6 +98,7 @@ describe("rules kept in two places", () => {
         ...scripts("pages"),
         ...scripts("head"),
         ...["box", "home", "share", "shared-item"].flatMap((name) => [name, stylesOf(name)]),
+        TEXT_STYLES,
       ].sort(),
     );
     for (const [name, built] of Object.entries(manifest.files)) {

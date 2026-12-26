@@ -21,7 +21,7 @@
   & h1 {
     overflow: hidden;
     font-size: var(--t-name);
-    font-weight: 900;
+    font-weight: 700;
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
