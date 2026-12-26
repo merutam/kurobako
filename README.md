@@ -188,7 +188,8 @@ beyond a platform's limits are refused at start.
 Also: `EMPTY_NAMESPACE_TTL_SECONDS`, `MAX_LIVE_CONNECTIONS`,
 `ADMIN_SESSION_HOURS`, `ACCESS_SESSION_DAYS`, `MAX_PUSH_SUBSCRIPTIONS`,
 `VAPID_SUBJECT`; and, self-hosted only, `DATA_DIR`, `HOST`, `PORT`,
-`PUBLIC_URL`, `SQLITE_MAX_OPEN` and `SQLITE_IDLE_SECONDS`.
+`PUBLIC_URL`, `SQLITE_MAX_OPEN`, `SQLITE_IDLE_SECONDS` and `CLIENT_DIR` (the pages'
+scripts made ahead, which the container and the Nix package set themselves).
 
 ### A private instance
 

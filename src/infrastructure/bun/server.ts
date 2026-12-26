@@ -11,7 +11,8 @@ import { type AppConfig, loadConfig } from "../../config";
 import type { BlobStore } from "../../domain/host";
 import { sitePath } from "../../domain/routing";
 import { firstValue } from "../../domain/visits";
-import { type Bundle, bundle } from "../../web/client/build";
+import type { Bundle } from "../../web/client/build";
+import { readClient } from "./client";
 import { logRequestLine, printJsonLines } from "./log";
 import { type BunEnv, createBunPlatform } from "./platform";
 import { s3Store } from "./s3";
@@ -27,8 +28,13 @@ const CONTENT_TYPES: Record<string, string> = {
 };
 const ONE_DAY_SECONDS = 86_400;
 
-/** Once per process: every server in it shares it. */
+/** Made from the source, once per process: every server in it shares it. */
 let bundled: Promise<Bundle> | null = null;
+/** Only here is it imported: where it is made ahead (client.ts), what makes it is not installed. */
+const fromSource = () => {
+  bundled ??= import("../../web/client/build").then(({ bundle }) => bundle());
+  return bundled;
+};
 
 export type ServerOptions = {
   config: AppConfig;
@@ -40,6 +46,8 @@ export type ServerOptions = {
   publicUrl?: string | null;
   maxOpenDatabases?: number;
   databaseIdleMs?: number;
+  /** Where the browser's code is, made ahead of time (client.ts); without it, it is made now. */
+  clientDir?: string | null;
   /** Tests turn it off. */
   logRequests?: boolean;
 };
@@ -56,8 +64,9 @@ export const startServer = async (options: ServerOptions) => {
     maxOpenDatabases: options.maxOpenDatabases,
     databaseIdleMs: options.databaseIdleMs,
   });
-  bundled ??= bundle();
-  const { manifest, files } = await bundled;
+  const { manifest, files } = await (options.clientDir
+    ? readClient(options.clientDir)
+    : fromSource());
   const assets = await loadAssets(async () => JSON.stringify(manifest));
   const app = createApp(options.config, assets, platform);
 
@@ -183,6 +192,7 @@ if (import.meta.main) {
   const { server } = await startServer({
     config: loadConfig(env),
     dataDir: env.DATA_DIR || "data",
+    clientDir: env.CLIENT_DIR || null,
     blobs,
     port: Number(env.PORT || 3000),
     hostname: env.HOST || "0.0.0.0",

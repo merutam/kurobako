@@ -163,7 +163,7 @@ describe("rules kept in two places", () => {
     ];
     const passed = names(await read("compose.yaml"), /^ {6}([A-Z0-9_]+):/gm);
     // Set inside the container by the Containerfile.
-    const internal = new Set(["DATA_DIR", "HOST", "PORT"]);
+    const internal = new Set(["CLIENT_DIR", "DATA_DIR", "HOST", "PORT"]);
     const missing = [...new Set(read_)].filter((name) => !passed.has(name) && !internal.has(name));
     expect(missing).toEqual([]);
   });

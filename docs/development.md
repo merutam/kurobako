@@ -50,6 +50,12 @@ JSX. Bun and Cloudflare share everything but their adapters.
   `src/http/mcp.ts`. The server says what it can do in `limits` of `list_items`:
   without it, the app only lists and sends texts. Files go as base64 in JSON, so
   1 MB at most.
+- The Bun server makes the browser's code as it starts (`bun run start`), unless
+  `CLIENT_DIR` says where it is already made. The container and the Nix package
+  make it as they are built (`ops/build-server.ts`), so they carry no Preact nor
+  anything else that makes it: what the server itself imports is Hono alone, which
+  `test/bun/packaged.test.ts` starts it with. They need `tsconfig.json` too: it tells
+  Bun whose JSX the server's pages are.
 - Every page has one layout (`app/layout.css`: `.shell`, `.side`, `.top`, `.main`,
   never wider than `--page`) and one side (`components/side.tsx`, with
   `site-tools.tsx`). A box and a shared view are `app.tsx`, whole. Every other
