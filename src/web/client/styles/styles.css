@@ -1227,8 +1227,8 @@ fieldset .status {
 
 /* --- Item list ------------------------------------------------------------ */
 
-/* Rows, as `ls` prints them: position, what it is, name, size and age,
-   actions as words. A row's contents open under it. On narrow screens the
+/* Rows: position, what it is, the item itself (a text's first lines, under
+   its name if someone gave it one; a file's name), size and age, actions as words. A row's contents open under it. On narrow screens the
    actions go to a second line. */
 .items {
   font-size: var(--size-list);
@@ -1236,7 +1236,7 @@ fieldset .status {
 .item-row {
   display: grid;
   grid-template-columns: 2ch minmax(0, 1fr) auto auto;
-  align-items: center;
+  align-items: baseline;
   column-gap: var(--space-3);
   min-height: var(--hit);
   padding: var(--space-1) 0;
@@ -1257,9 +1257,11 @@ fieldset .status {
 /* The name opens the item: it looks like the link it acts as. */
 .item-toggle {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-3);
   min-width: 0;
+  min-height: var(--hit);
+  padding-block: var(--space-2);
   color: var(--fg);
   text-align: left;
 }
@@ -1272,12 +1274,29 @@ fieldset .status {
 .item.burn .item-kind {
   color: var(--err);
 }
-.item-title {
+.item-label {
   flex: 1 1 auto;
   min-width: 0;
+}
+.item-title {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.item-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+/* A name someone chose, over the text it names. */
+.item-title:not(:only-child) {
+  color: var(--muted);
+  font-size: var(--size-small);
 }
 .item-toggle:hover .item-title {
   color: var(--accent);
@@ -1307,17 +1326,21 @@ fieldset .status {
 .burn-note {
   color: var(--err);
 }
-/* Open, a name shows whole, the rest of its row beside its first line. */
-.item.open > .item-row {
-  align-items: baseline;
-}
-.item.open .item-toggle {
-  align-items: baseline;
-  padding-block: var(--space-2);
-}
+/* Open, a name shows whole. The text itself is under the row, so the row does
+   not repeat it; its start stays the button's name for screen readers. */
 .item.open .item-title {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.item.open .item-title ~ .item-excerpt {
+  display: none;
+}
+.item.open.untitled .item-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 /* An item being edited (features/namespace/item-editor.js): the editor takes
    its row's place, [cancel] and Save at its foot. */
@@ -2590,7 +2613,7 @@ summary::before {
   }
   /* The name needs the width more than its kind does, which the open row says
      too: only screen readers get it here, unless it warns (once). */
-  .item:not(.burn) .item-kind {
+  .item:not(.burn, .open.untitled) .item-kind {
     position: absolute;
     width: 1px;
     height: 1px;

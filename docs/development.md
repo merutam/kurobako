@@ -136,6 +136,12 @@ layout last.
   form keeps what it holds, and leaving asks only when something changed. On a
   phone the editor, like the send form while writing, fills the screen the
   keyboard leaves, its buttons at the foot in a thumb's reach, and Back leaves it.
+- A text's row shows the text, its first three lines, not a name: every text
+  has one, but unless someone chose it, it is only the text's first words. A
+  chosen name shows small and muted over them. Open, the text takes their
+  place, so nothing shows twice. An encrypted text's row has only its title
+  until it opens. A file's row shows its name. The same row on a phone and on
+  a desktop; only where its actions sit changes.
 - A text opens whole: it wraps, and one taller than its box has `[show all]`.
   Only code of several lines has line numbers, and not on a phone.
 - On a phone an item is two lines: position, name and facts, then its actions

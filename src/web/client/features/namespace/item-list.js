@@ -3,8 +3,9 @@
 
 // The queue as rows: rendered once per change, keeping unchanged rows (and
 // the server's, at first) with their previews and open state.
+import { defaultTextName } from "../../../../sdk/k.mjs";
 import { bundleView, textView } from "../../lib/bundle-view.js";
-import { copyText, element, formatAge, formatExpiry } from "../../lib/common.js";
+import { copyText, element, formatAge, formatExpiry, HIDDEN_TITLE } from "../../lib/common.js";
 import { audioPlayer, canCopyImages, limitedItem, videoPlayer } from "../../lib/items.js";
 import { createMediaFeed } from "../../lib/media-feed.js";
 import { h } from "../../shared/dom.js";
@@ -100,11 +101,16 @@ export const createItemList = ({
   const showPreview = async (preview, entry) => {
     const { item, info } = entry;
     if (info.kind === "text") {
+      const text = await actions.textOf(entry);
       preview.replaceChildren(
-        textView(await actions.textOf(entry), info.title, {
-          onError: (message) => status.error(message),
-        }),
+        textView(text, info.title, { onError: (message) => status.error(message) }),
       );
+      // Open, a text without a name of its own would show its start twice.
+      const untitled =
+        info.named === undefined
+          ? info.title === HIDDEN_TITLE || info.title === defaultTextName(text)
+          : !info.named;
+      preview.closest(".item").classList.toggle("untitled", untitled);
     } else if (info.isBundle) {
       const bytes = new Uint8Array(await (await actions.blobOf(entry)).arrayBuffer());
       preview.replaceChildren(
@@ -189,8 +195,9 @@ export const createItemList = ({
       toggle.addEventListener("click", (event) => {
         if (event.detail <= 1) toggleOpen();
       });
+      // On the whole button: its first click opens the row, which may hide the title.
       if (title.title) {
-        title.addEventListener("dblclick", (event) => {
+        toggle.addEventListener("dblclick", (event) => {
           event.preventDefault();
           toggleOpen();
           renamer.start(entry, title);

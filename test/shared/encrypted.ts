@@ -280,7 +280,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       expect(page).not.toContain("%CONFIG%");
       expect(page).toContain('id="media-feed-list"');
       expect(page).toContain('id="items" class="items"');
-      expect(page).toContain('class="item-title">two');
+      expect(page).toContain('class="item-title item-excerpt">two');
       // Rows as view.js would make them (named by their link's token), so it keeps them.
       for (const { url, item } of contents.entries) {
         const shown = { ...item, id: url.split("/").pop() };

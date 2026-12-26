@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // Written once for both sides, so the browser can take over the server's rows as they are.
+import { defaultTextName } from "../../../domain/model";
 import { BUNDLE_MIME } from "../../../protocol/bundle.js";
 import {
   compactText,
@@ -14,6 +15,22 @@ import {
 
 export const limitedItem = (item) => Boolean(item.burn || item.readsLeft !== undefined);
 
+/** A text's start as written, for its row; the stylesheet cuts it to a few lines. */
+const excerptOf = (text) => text.trim().replace(/\n\s*\n/g, "\n") || "(blank)";
+
+/**
+ * Every text has a name, its first words unless someone chose another: only a
+ * chosen one says more than the text itself, so only that one shows beside it.
+ */
+const describeText = (item) => {
+  if (limitedItem(item)) return {};
+  const start = item.text ?? item.preview ?? "";
+  return {
+    excerpt: excerptOf(start),
+    named: item.name !== undefined && item.name !== defaultTextName(start),
+  };
+};
+
 /** Long texts arrive as a preview; the whole text is fetched when needed. */
 export const describePlain = (item) =>
   item.kind === "text"
@@ -22,6 +39,7 @@ export const describePlain = (item) =>
         title:
           item.name ??
           (limitedItem(item) ? HIDDEN_TITLE : compactText(item.text ?? item.preview ?? "")),
+        ...describeText(item),
         size: item.size,
         isImage: false,
         isVideo: false,
@@ -148,9 +166,23 @@ export const itemRow = (
   const expandable = !unopenedBurn;
   const kind = unopenedBurn ? "burn" : kindOf(info);
   const renamable = expandable && !opened && info.kind !== "unreadable" && canWrite;
+  // A text is its own title; an encrypted one's contents are not here yet, only its title.
+  const own = info.excerpt !== undefined && !info.named;
   const heading = [
     h("span", { class: "item-kind" }, KIND_NAMES[kind]),
-    h("span", { class: "item-title", title: renamable && "Double-click to rename" }, info.title),
+    h(
+      "span",
+      { class: "item-label" },
+      h(
+        "span",
+        {
+          class: own ? "item-title item-excerpt" : "item-title",
+          title: renamable && "Double-click to rename",
+        },
+        own ? info.excerpt : info.title,
+      ),
+      info.named && h("span", { class: "item-excerpt" }, info.excerpt),
+    ),
   ];
   const facts = h(
     "span",
@@ -256,7 +288,11 @@ export const itemRow = (
   return h(
     "li",
     {
-      class: unopenedBurn ? "item burn" : open && expandable ? "item open" : "item",
+      class: unopenedBurn
+        ? "item burn"
+        : open && expandable
+          ? `item open${own ? " untitled" : ""}`
+          : "item",
       "data-id": item.id,
       "data-made": made,
     },

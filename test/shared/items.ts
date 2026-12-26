@@ -235,7 +235,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(page).not.toContain("</script><b>");
       expect(page).toContain("&lt;/script&gt;&lt;b&gt;");
       // As one open row of a list, readable before any script.
-      expect(page).toContain('class="item open"');
+      expect(page).toContain('class="item open untitled"');
     });
 
     test("renders a shared long text from blob storage in the first response", async () => {

@@ -34,6 +34,33 @@ test("an item is renamed in place", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a text's row is the text: a name shows only if someone chose it", async ({ page }) => {
+  const ns = `ltext${Date.now()}`;
+  const list = "milk\neggs\ncoffee\npaper\nsoap";
+  await send(page, ns, "docker compose up", { "X-Text-Name": "deploy" });
+  await send(page, ns, list);
+  const errors = await open(page, ns, 2);
+  const [plain, named] = [page.locator("#items > li").nth(0), page.locator("#items > li").nth(1)];
+  expect(await plain.locator(".item-title").textContent()).toBe(list);
+  await expect(named.locator(".item-title")).toHaveText("deploy");
+  await expect(named.locator(".item-excerpt")).toHaveText("docker compose up");
+
+  // Open, the text shows once, and the row still closes it.
+  await plain.locator("button.item-toggle").click();
+  await expect(plain).toHaveClass(/untitled/);
+  await expect(plain.locator(".item-preview")).toContainText("soap");
+  expect((await plain.locator(".item-title").boundingBox())?.width).toBeLessThan(2);
+  await plain.locator("button.item-toggle").click();
+  await expect(plain.locator(".item-preview")).toBeHidden();
+  await expect(plain.locator(".item-title")).toBeVisible();
+
+  await named.locator("button.item-toggle").click();
+  await expect(named.locator(".item-preview")).toContainText("docker compose up");
+  await expect(named.locator(".item-title")).toHaveText("deploy");
+  await expect(named.locator(".item-excerpt")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test("open: one closes the others, all opens every row and is remembered", async ({ page }) => {
   const ns = `lexpand${Date.now()}`;
   await send(page, ns, "first");
