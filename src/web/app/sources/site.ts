@@ -67,6 +67,7 @@ export const siteSource = async (
     logHash: mode.encrypted ? window.location.hash : "",
     pushSkip: () => pushSkip,
     play: streamAddress,
+    embedded: embedded?.items,
     abilities: (rawOf) => ({
       near: true,
       opens: true,

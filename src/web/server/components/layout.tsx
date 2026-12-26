@@ -25,14 +25,27 @@ export const entryOf = (site: SiteView, entry: string) => {
 };
 
 /** Every chunk a module imports is preloaded, so the browser fetches them at once. */
-export const Scripts = ({ site, entries }: { site: SiteView; entries: readonly string[] }) => {
+export const Scripts = ({
+  site,
+  entries,
+  first = false,
+}: {
+  site: SiteView;
+  entries: readonly string[];
+  /** Without them there is nothing to see: the page before stays on screen until they have run. */
+  first?: boolean;
+}) => {
   const chunks = new Set(entries.flatMap((entry) => entryOf(site, entry).preload));
   return (
     <>
       {entries.map((entry) => {
         const { file, kind } = entryOf(site, entry);
         return kind === "module" ? (
-          <script type="module" src={assetUrl(site, file)} />
+          <script
+            type="module"
+            src={assetUrl(site, file)}
+            blocking={first ? "render" : undefined}
+          />
         ) : (
           <script src={assetUrl(site, file)} />
         );
@@ -57,6 +70,15 @@ export const Head = ({ site, title }: { site: SiteView; title: string }) => {
       <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       {/* Before the first paint, so the theme never flashes. */}
       <script src={assetUrl(site, entryOf(site, "site").file)} />
+      {site.manifest.fonts.map((font) => (
+        <link
+          rel="preload"
+          href={assetUrl(site, font)}
+          as="font"
+          type="font/woff2"
+          crossorigin="anonymous"
+        />
+      ))}
       {/* 32x32, not "any": with "any", Chrome takes the ICO over the SVG. */}
       <link rel="icon" href={`${basePath}/favicon.ico`} sizes="32x32" />
       <link rel="icon" href={`${basePath}/favicon.svg`} type="image/svg+xml" />

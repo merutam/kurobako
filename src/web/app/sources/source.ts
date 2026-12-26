@@ -87,6 +87,8 @@ export class Problem extends Error {
  */
 export interface Source {
   list(box: string): Promise<Listing>;
+  /** What came with the page, to be drawn at once. */
+  first?: Listing;
   /** Calls back with the items now and as they change, until the returned function is called. */
   watch(box: string, onList: (list: Listing) => void, onProblem: (p: Problem) => void): () => void;
   sendText(box: string, text: string, name: string | null, options: SendOptions): Promise<Item>;

@@ -48,7 +48,9 @@ export type Reader = ReturnType<typeof createReader>;
 
 /** A box's items, kept current, and what can be done with them. */
 export const useBox = (source: Source | null | undefined, box: string | null) => {
-  const [state, setState] = useState<State>(EMPTY);
+  const [state, setState] = useState<State>(() =>
+    source?.first ? { listing: source.first, problem: null } : EMPTY,
+  );
 
   const onList = useCallback((listing: Listing) => setState({ listing, problem: null }), []);
   /** A passing problem keeps what is on screen; any other takes it away. */
@@ -59,7 +61,8 @@ export const useBox = (source: Source | null | undefined, box: string | null) =>
   );
 
   useEffect(() => {
-    setState(EMPTY);
+    // What came with the page stays while it is asked whether it is still so.
+    if (!source?.first) setState(EMPTY);
     if (source && box) return source.watch(box, onList, onProblem);
   }, [source, box, onList, onProblem]);
 

@@ -15,6 +15,8 @@ export const TEXT_STYLES = stylesOf("text");
 
 export type Manifest = {
   build: string;
+  /** What every page writes with, asked for ahead: found in the styles, it comes after the first paint. */
+  fonts: readonly string[];
   /** `preload`: the chunks a page imports, fetched all at once. */
   files: Record<
     string,

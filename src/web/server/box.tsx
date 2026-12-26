@@ -38,7 +38,7 @@ export const BoxPage = ({
       <Head site={site} title={title} />
       {noIndex ? <meta name="robots" content="noindex" /> : null}
       <link rel="stylesheet" href={assetUrl(site, entryOf(site, stylesOf("box")).file)} />
-      <Scripts site={site} entries={["box"]} />
+      <Scripts site={site} entries={["box"]} first />
       <ScriptData id="config" value={site.publicConfig} />
       {queue ? <ScriptData id="queue-data" value={queue} /> : null}
     </head>

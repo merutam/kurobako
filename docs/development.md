@@ -82,7 +82,12 @@ JSX. Bun and Cloudflare share everything but their adapters.
   moves between the item's sheet and a hidden place, and stops if it is ever out
   of the page. Going to another page ends it.
 - Installed, links to the site open in the page's place (`lib/new-tab.ts`), or a
-  phone's Back would close the app.
+  phone's Back would close the app. `lib/leaving.ts` ends the live connection before
+  the page goes: Firefox keeps for Back only a page without one, and reloads any
+  other, which shows as a blink.
+- A box's first frame is the box: its items come in the page (`Source.first`), its
+  fonts are asked for ahead, and its script holds the paint (`Scripts`' `first`).
+  Without any of the three, a wrong frame blinks when one comes back to it.
 - `client/lib/modes.js` documents what a box and a shared link have in common.
 - `NamespaceCore` is one Durable Object (one SQLite file on Bun). Its tables
   have their own modules beside it; the Cloudflare adapter serializes domain

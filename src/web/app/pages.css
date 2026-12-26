@@ -74,7 +74,7 @@ html {
       background: var(--kind-image);
     }
     &.file {
-      background: var(--kind-file);
+      background: var(--kind-pdf);
     }
     & > * {
       display: block;

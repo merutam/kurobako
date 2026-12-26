@@ -3,6 +3,7 @@
 
 import { SITE } from "../../client/lib/common.js";
 import { forgetNamespace, recentNamespaces, rememberNamespace } from "../../client/lib/recent.js";
+import { goTo } from "./leaving";
 import { isEncrypted, type Places, secretOf } from "./places";
 
 export const pathOf = (box: string) =>
@@ -19,7 +20,7 @@ export const sitePlaces: Places = {
     forgetNamespace(urlOf(box));
     return sitePlaces.known();
   },
-  go: (box) => window.location.assign(pathOf(box)),
+  go: (box) => void goTo(pathOf(box)),
   // Without the #, it would open the last box (client/head/parts/last-box.js).
   home: `${SITE}/#about`,
 };

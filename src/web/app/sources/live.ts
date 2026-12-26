@@ -3,6 +3,7 @@
 
 // A box's queue as the site's WebSocket tells it, fetched whole only when something was missed.
 import { applyQueueChange, type QueueChange } from "../../../protocol/queue";
+import { onLeaving } from "../lib/leaving";
 import type { Raw, Watch } from "./mode-source";
 import { Problem } from "./source";
 
@@ -20,6 +21,8 @@ type Message =
 
 const RECONNECT_FIRST_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
+/** Still here this long after setting out: nothing took this page's place, as with a download. */
+const STAYING_MS = 5_000;
 
 export const watchLive =
   ({
@@ -46,6 +49,9 @@ export const watchLive =
     let hiding: ReturnType<typeof setTimeout> | undefined;
     let delay = RECONNECT_FIRST_MS;
     let gone = false;
+    /** On the way to another page, or behind it. */
+    let away = false;
+    let staying: ReturnType<typeof setTimeout> | undefined;
 
     const tell = () => {
       if (queue && !gone) onItems(queue.items, status);
@@ -119,7 +125,7 @@ export const watchLive =
         }
       });
       mine.addEventListener("close", () => {
-        if (socket !== mine || gone) return;
+        if (socket !== mine || gone || away) return;
         clearInterval(pinging);
         // Hidden pages close theirs, since each costs requests: nothing is wrong then.
         if (document.visibilityState !== "visible") return;
@@ -136,18 +142,42 @@ export const watchLive =
           () => socket?.close(1000, "Tab hidden"),
           live.hiddenCloseSeconds * 1000,
         );
-      } else if (!socket || socket.readyState >= WebSocket.CLOSING) connect();
+      } else if (!away && (!socket || socket.readyState >= WebSocket.CLOSING)) connect();
     };
+    const comeBack = () => {
+      if (!away) return;
+      away = false;
+      clearTimeout(staying);
+      if (document.visibilityState === "visible") connect();
+    };
+    const stopLeaving = onLeaving(() => {
+      away = true;
+      clearTimeout(reconnecting);
+      clearInterval(pinging);
+      clearTimeout(staying);
+      staying = setTimeout(comeBack, STAYING_MS);
+      const last = socket;
+      if (!last || last.readyState === WebSocket.CLOSED) return Promise.resolve();
+      return new Promise((resolve) => {
+        // The browser lets go of it just after it says so.
+        last.addEventListener("close", () => setTimeout(resolve), { once: true });
+        last.close(1000, "Page left");
+      });
+    });
 
     tell();
     connect();
     document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pageshow", comeBack);
     return () => {
       gone = true;
       clearTimeout(hiding);
       clearTimeout(reconnecting);
       clearInterval(pinging);
       document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pageshow", comeBack);
+      clearTimeout(staying);
+      stopLeaving();
       socket?.close();
     };
   };

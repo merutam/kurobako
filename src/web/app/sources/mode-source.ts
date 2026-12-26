@@ -97,7 +97,7 @@ export const patiently = async (send: () => Promise<Response>) => {
   }
 };
 
-export const modeSource = ({
+export const modeSource = async ({
   mode,
   request,
   watch,
@@ -107,6 +107,7 @@ export const modeSource = ({
   pushSkip = () => null,
   abilities,
   play,
+  embedded,
 }: {
   mode: Mode;
   /** Rejects unless the answer is a success. */
@@ -122,7 +123,9 @@ export const modeSource = ({
   abilities: (rawOf: (item: Item) => Raw) => Abilities;
   /** An address that shows an encrypted medium as it arrives, where there is one. */
   play?: (stream: object) => Promise<string | null>;
-}): Source => {
+  /** Those that came with the page. */
+  embedded?: Raw[];
+}): Promise<Source> => {
   const base = `${origin}${mode.basePath}`;
   const readOnly = mode.writeKey !== undefined && !mode.writeKey;
   const writeHeaders: Record<string, string> = mode.writeKey ? { "Write-Key": mode.writeKey } : {};
@@ -230,6 +233,7 @@ export const modeSource = ({
     };
 
   return {
+    ...(embedded ? { first: await listingOf(embedded, null) } : {}),
     list: told(async () => {
       const response = await request(`${mode.basePath}/ls`, { cache: "no-store" });
       return listingOf(await response.json(), null);

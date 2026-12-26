@@ -73,11 +73,12 @@ const open = async (box: string) => {
 const path = window.location.pathname.slice(SITE.length);
 if (path.startsWith("/v/")) {
   const items = embedded()?.items ?? [];
-  const source = sharedSource({ path: `${SITE}${path}`, items, config: readConfig() });
-  render(
-    // No box has a name with a slash.
-    <App source={source} absent="" places={places} title="Shared view" start={{ box: path }} />,
-    root,
+  sharedSource({ path: `${SITE}${path}`, items, config: readConfig() }).then((source) =>
+    render(
+      // No box has a name with a slash.
+      <App source={source} absent="" places={places} title="Shared view" start={{ box: path }} />,
+      root,
+    ),
   );
 } else {
   const found = boxOfPage();

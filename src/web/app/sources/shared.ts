@@ -104,7 +104,7 @@ export const sharedSource = ({
   /** Those that came with the page. */
   items: Raw[];
   config: SiteConfig;
-}): Source => {
+}): Promise<Source> => {
   const sealed = items.some(({ kind }) => kind === "sealed");
   const mode = sharedMode({ path, one, sealed });
   return modeSource({
@@ -120,6 +120,8 @@ export const sharedSource = ({
     limits: limitsOf(config),
     origin: window.location.origin,
     play: streamAddress,
+    // An encrypted one opens with its key, which takes a moment and may fail.
+    embedded: sealed ? undefined : items,
     abilities: (rawOf) => ({
       near: true,
       opens: true,

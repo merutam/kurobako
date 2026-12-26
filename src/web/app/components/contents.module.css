@@ -27,6 +27,12 @@
 .contents.audio {
   background: var(--kind-audio);
 }
+.contents.video {
+  background: var(--kind-video);
+}
+.contents.pdf {
+  background: var(--kind-pdf);
+}
 .contents.file {
   background: var(--kind-file);
 }

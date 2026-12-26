@@ -19,8 +19,9 @@ const path = window.location.pathname.replace(/\/$/, "");
 const token = path.slice(path.lastIndexOf("/") + 1);
 const item: Omit<Raw, "id"> = JSON.parse(document.getElementById("item-data")?.textContent ?? "");
 const items = [{ ...item, id: token }];
-const source = sharedSource({ path, one: true, items, config: readConfig() });
-root.replaceChildren();
-render(<SharedItem source={source} token={token} />, root);
+sharedSource({ path, one: true, items, config: readConfig() }).then((source) => {
+  root.replaceChildren();
+  render(<SharedItem source={source} token={token} />, root);
+});
 // Another key.
 window.addEventListener("hashchange", () => window.location.reload());

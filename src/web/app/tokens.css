@@ -46,7 +46,9 @@
   --kind-link: #a9cbff;
   --kind-image: #8fd3e8;
   --kind-audio: #f6d46b;
-  --kind-file: #ffb09f;
+  --kind-video: #cdb7fb;
+  --kind-pdf: #ffb09f;
+  --kind-file: #a8dcb5;
   --on-kind: #151515;
 }
 :root {

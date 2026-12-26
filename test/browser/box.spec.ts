@@ -736,12 +736,14 @@ test("a recording plays, damage is told, and a PDF opens in the browser's reader
     ["tom.wav", wav],
     ["Gravação 1.m4a", empty],
     ["conta.pdf", Buffer.from("%PDF-1.4\n%%EOF\n")],
+    ["dados.bin", Buffer.from([1, 2, 3])],
   ] as const) {
     await fetch(`${SITE}/${box}/${encodeURIComponent(name)}`, { method: "PUT", body });
   }
   await page.goto(`${SITE}/${box}`);
   const tile = (name: string) => page.locator("li").filter({ hasText: name });
   await expect(tile("tom.wav")).toHaveCSS("background-color", "rgb(246, 212, 107)");
+  await expect(tile("dados.bin")).toHaveCSS("background-color", "rgb(168, 220, 181)");
   await expect(tile("conta.pdf")).toHaveCSS("background-color", "rgb(255, 176, 159)");
   await button(page, "Open tom.wav").click();
   const player = page.locator("dialog audio");
@@ -807,6 +809,37 @@ test("a recording plays, damage is told, and a PDF opens in the browser's reader
     "target",
     "_blank",
   );
+});
+
+test("installed, a page of the site takes the box's place, and Back brings it back live", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const { matchMedia } = window;
+    window.matchMedia = (query) =>
+      matchMedia.call(window, query.includes("standalone") ? "all" : query);
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const box = fresh();
+  await put(box, "antes");
+  const [socket] = await Promise.all([page.waitForEvent("websocket"), page.goto(`${SITE}/${box}`)]);
+  await expect(button(page, "Copy antes")).toBeVisible();
+  await button(page, "Backup").click();
+  // Firefox keeps only a page that has no connection left: it ends before the page goes.
+  let ended = false;
+  socket.on("close", () => {
+    ended = true;
+  });
+  await page.route(`**/${box}/ls`, (route) => {
+    expect(ended).toBe(true);
+    return route.continue();
+  });
+  await page.getByRole("link", { name: "Items as JSON" }).click();
+  await expect(page).toHaveURL(`${SITE}/${box}/ls`);
+  await page.goBack();
+  await expect(button(page, "Copy antes")).toBeVisible();
+  await put(box, "depois");
+  await expect(button(page, "Copy depois")).toBeVisible();
 });
 
 test("dots, keys and a finger go from one picture to the next, in the wall's order", async ({

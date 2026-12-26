@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { PDF_MIME } from "../../../domain/media";
 import { defaultTextName } from "../../../sdk/k.mjs";
 import { limitedItem } from "../../client/shared/item.js";
 import type { Item } from "../sources/source";
 
-export type Kind = "text" | "link" | "image" | "audio" | "file" | "once";
+export type Kind = "text" | "link" | "image" | "audio" | "video" | "pdf" | "file" | "once";
 
 export type Shown = {
   kind: Kind;
@@ -18,9 +19,15 @@ export type Shown = {
 };
 
 /** Sent as a file, whatever is in it. */
-export const isFile = (kind: Kind) => kind === "image" || kind === "audio" || kind === "file";
+export const isFile = (kind: Kind) => !["text", "link", "once"].includes(kind);
 
 export const extensionOf = (name: string) => /[^.]\.([a-z0-9_-]{1,12})$/i.exec(name)?.[1] ?? "";
+
+const kindOfFile = (mime = ""): Kind => {
+  if (mime === PDF_MIME) return "pdf";
+  const [first] = mime.split("/");
+  return first === "audio" || first === "video" ? first : "file";
+};
 
 export const show = (item: Item): Shown => {
   if (limitedItem(item)) {
@@ -29,8 +36,7 @@ export const show = (item: Item): Shown => {
   }
   if (item.kind !== "text") {
     const label = item.filename ?? "File";
-    const audio = item.mime?.startsWith("audio/");
-    const kind = item.kind === "image" ? "image" : audio ? "audio" : "file";
+    const kind = item.kind === "image" ? "image" : kindOfFile(item.mime);
     return { kind, label, copy: null, extension: extensionOf(label) || "file" };
   }
   const label = item.text ?? item.preview ?? "";

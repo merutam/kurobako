@@ -45,8 +45,8 @@
     fill: color-mix(in srgb, currentColor 7%, var(--bg));
   }
   & .cursor {
-    fill: var(--kind-file);
-    stroke: var(--kind-file);
+    fill: var(--kind-pdf);
+    stroke: var(--kind-pdf);
   }
 }
 @media (max-width: 699.98px) {

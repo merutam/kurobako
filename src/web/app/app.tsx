@@ -153,8 +153,7 @@ export const App = ({
   const asSheet = Boolean(over && typeof over === "object" && "item" in over && over.asSheet);
   /** A picture, or a video that can play here. One that opens once asks first, in the sheet. */
   const fills = (item: Item) =>
-    show(item).kind === "image" ||
-    (abilities.opens && show(item).kind === "file" && /^video\//.test(item.mime ?? ""));
+    show(item).kind === "image" || (abilities.opens && show(item).kind === "video");
   return (
     <div class="shell">
       <div class="side">

@@ -69,19 +69,21 @@ export const pageSizes = ({ manifest, files }: Bundle) => {
 
 export const bundle = async (): Promise<Bundle> => {
   const files = new Map<string, BuiltFile>();
-  const manifest: Manifest = { build: "", files: {} };
+  const fonts = new Set<string>();
+  const manifest: Manifest = { build: "", fonts: [], files: {} };
 
   /** With its fonts beside it in /k/assets, named by contents: relative, so a base path changes nothing. */
   const addStyles = async (entry: string, source: string, fontsDir?: string) => {
     let css = source;
-    const fonts = fontsDir ? readdirSync(fontsDir).filter((name) => name.endsWith(".woff2")) : [];
-    for (const name of fonts) {
+    const used = fontsDir ? readdirSync(fontsDir).filter((name) => name.endsWith(".woff2")) : [];
+    for (const name of used) {
       const body = await Bun.file(join(fontsDir as string, name)).bytes();
       const file = `${name.replace(/\.woff2$/, "")}-${contentHash(body)}.woff2`;
       const reference = `fonts/${name}`;
       if (!css.includes(reference)) throw new Error(`The styles do not use ${reference}.`);
       css = css.replaceAll(new RegExp(`[./a-z]*${reference}`, "g"), file);
       files.set(file, { body, type: "font/woff2" });
+      fonts.add(file);
     }
     const file = `${entry}-${contentHash(css)}.css`;
     files.set(file, { body: new TextEncoder().encode(css), type: "text/css;charset=utf-8" });
@@ -163,6 +165,7 @@ export const bundle = async (): Promise<Bundle> => {
     );
   }
 
+  manifest.fonts = [...fonts];
   manifest.build = contentHash([...files.keys()].sort().join("\n"));
   return { manifest, files };
 };
