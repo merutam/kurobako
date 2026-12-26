@@ -229,7 +229,8 @@ bun run lint
 ```
 
 How the code is laid out, what it guarantees, the design rules and the test
-suites are in [docs/development.md](docs/development.md).
+suites are in [docs/development.md](docs/development.md). Ideas for later are
+in [docs/ideas.md](docs/ideas.md).
 
 The Worker dev command ignores the self-hosted `.env`; put local Worker
 secrets and overrides in `.dev.vars`. With the default Worker configuration,
