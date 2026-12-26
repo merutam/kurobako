@@ -378,6 +378,7 @@ p {
   fill: color-mix(in srgb, currentColor 7%, var(--logo-ground, var(--bg)));
 }
 .logo-cursor {
+  fill: var(--accent);
   stroke: var(--accent);
 }
 
