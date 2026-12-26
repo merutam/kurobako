@@ -7,7 +7,7 @@ import { logError } from "../../domain/log";
 import { objectName } from "../../domain/model";
 import { NAMESPACE_METHODS, type NamespaceApi } from "../../domain/namespace";
 import type { Platform } from "../platform";
-import { hubOf, VISIT_HEADER } from "./objects";
+import { hubOf, VISIT_HEADER, visitHeader } from "./objects";
 import { r2Store } from "./r2";
 
 const LOGS_URL = "https://dash.cloudflare.com/?to=/:account/workers/observability";
@@ -40,7 +40,7 @@ export const createCloudflarePlatform = (env: Env): Platform => {
       url.searchParams.set("space", ref.space);
       url.searchParams.set("name", ref.name);
       const upgrade = new Request(url, c.req.raw);
-      upgrade.headers.set(VISIT_HEADER, JSON.stringify(visit));
+      upgrade.headers.set(VISIT_HEADER, visitHeader(visit));
       return namespaceOf(ref).fetch(upgrade);
     },
     allowSend: async (_c, key) => (await env.UPLOAD_LIMITER.limit({ key })).success,

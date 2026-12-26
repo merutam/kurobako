@@ -13,7 +13,7 @@ import { ASSETS_PATH, FIXED_FILES, ICON_FILES, MANIFEST_FILE, type Manifest } fr
 import { loadConfig } from "../src/config";
 import type { AccessLogEntry } from "../src/domain/visits";
 import { CLOUDFLARE_LIMITS } from "../src/infrastructure/cloudflare/limits";
-import { HUB_NAME } from "../src/infrastructure/cloudflare/objects";
+import { HUB_NAME, visitHeader } from "../src/infrastructure/cloudflare/objects";
 import worker from "../src/infrastructure/cloudflare/worker";
 import { TEST_ADMIN_KEY } from "./admin-key";
 import { sharedTests } from "./shared/index";
@@ -222,6 +222,20 @@ describe("empty namespace cleanup", () => {
 });
 
 describe("access logs", () => {
+  test("a live upgrade's visit crosses in ASCII, accents and all", () => {
+    const visit = {
+      ip: "127.0.0.1",
+      lastMethod: "GET",
+      lastPath: "/casa/live",
+      userAgent: "test 😀",
+      country: "BR",
+      region: "Minas Gerais",
+      city: "João Monlevade",
+    };
+    expect(visitHeader(visit)).toMatch(/^[ -~]+$/);
+    expect(JSON.parse(visitHeader(visit))).toEqual(visit);
+  });
+
   test("keeps entries as long as the namespace exists, with no time limit", async () => {
     const ns = fresh("log");
     await sendText(ns, "here", { "cf-connecting-ip": "192.0.2.77" });

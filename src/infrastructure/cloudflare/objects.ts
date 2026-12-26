@@ -17,6 +17,12 @@ import { r2Store } from "./r2";
 export const HUB_NAME = "hub";
 /** A live upgrade's visit travels to the object in this header. */
 export const VISIT_HEADER = "x-kurobako-visit";
+/** Headers are ASCII, and a city may not be (São Paulo): JSON's own escapes, which its reader undoes. */
+export const visitHeader = (visit: AccessEvent) =>
+  JSON.stringify(visit).replace(
+    /[^ -~]/g,
+    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 
 const sqlOf = (storage: DurableObjectStorage): Sql => ({
   exec: <T>(query: string, ...params: SqlValue[]) =>
