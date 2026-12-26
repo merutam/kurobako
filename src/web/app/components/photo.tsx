@@ -20,13 +20,19 @@ const Whole = ({
   read: Reader;
   onState: (state: State) => void;
 }) => {
-  const { value, error } = useLoaded(() =>
-    read(item).then((contents) => {
-      if (!contents.image) onState("broken");
-      return contents;
-    }),
+  const { value } = useLoaded(() =>
+    read(item).then(
+      (contents) => {
+        if (!contents.image) onState("broken");
+        return contents;
+      },
+      (problem) => {
+        onState("broken");
+        throw problem;
+      },
+    ),
   );
-  return value?.image && !error ? (
+  return value?.image ? (
     <img
       src={value.image}
       alt=""

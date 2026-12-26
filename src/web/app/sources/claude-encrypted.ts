@@ -3,6 +3,7 @@
 
 // Encrypted boxes inside Claude. The secret name stays in this page, which encrypts and decrypts;
 // through the connector go the box's public ID, its write key and what is already encrypted.
+import { fromBase64 } from "../../../domain/encoding";
 import { sealedMode } from "../../client/lib/modes.js";
 import { base64Of } from "../lib/files";
 import { secretOf } from "../lib/places";
@@ -17,7 +18,7 @@ type Answer = { site: string; limits: Limits; status: number; type: string; body
 const createRequest = (call: Call) => {
   const known: Partial<Answer> = {};
   const request = async (url: string, { method = "GET", headers, body }: RequestInit = {}) => {
-    const [, id, path] = /\/e\/([^/]+)(\/[^?]*)$/.exec(url) ?? [];
+    const [, id, path] = /\/e\/([^/]+)(\/[^?]*)/.exec(url) ?? [];
     const sent = body ? await new Response(body).blob() : null;
     const input = {
       id,
@@ -29,7 +30,7 @@ const createRequest = (call: Call) => {
     const { payload } = await call(TOOL, input, { cache: { refresh: true } });
     const answer = payload as Answer;
     Object.assign(known, answer);
-    const bytes = Uint8Array.from(atob(answer.body), (char) => char.charCodeAt(0));
+    const bytes = fromBase64(answer.body);
     const { status, type } = answer;
     return new Response(bytes.length ? bytes : null, { status, headers: { "content-type": type } });
   };

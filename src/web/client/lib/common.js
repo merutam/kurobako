@@ -42,11 +42,6 @@ export const storage = {
       // The choice still applies to this page view.
     }
   },
-  remove(key) {
-    try {
-      localStorage.removeItem(key);
-    } catch {}
-  },
 };
 
 /** Embedded in each page, so it needs no request. */

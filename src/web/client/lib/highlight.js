@@ -4,7 +4,6 @@
 // Most of a page's code, and only colors texts: it loads after the page, and
 // texts show plain until it arrives.
 
-let hljs = null;
 let loading = null;
 
 export const loadHighlighter = () => {
@@ -12,7 +11,6 @@ export const loadHighlighter = () => {
     ({ default: loaded }) => {
       // Objective-C's own extension, which highlight.js leaves out.
       loaded.registerAliases("m", { languageName: "objectivec" });
-      hljs = loaded;
       return loaded;
     },
     (error) => {
@@ -23,5 +21,3 @@ export const loadHighlighter = () => {
   );
   return loading;
 };
-
-export const highlighter = () => hljs;

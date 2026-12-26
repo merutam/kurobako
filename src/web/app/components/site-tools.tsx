@@ -21,7 +21,6 @@ export const SiteTools = ({
   onPage,
   onOpen,
   children,
-  more,
 }: {
   box?: string;
   places: Places;
@@ -29,8 +28,6 @@ export const SiteTools = ({
   onPage: (page: SitePanel) => void;
   onOpen: (box: string) => void;
   children?: ComponentChildren;
-  /** What only this place has, always after what every place has, which so keeps its order. */
-  more?: ComponentChildren;
 }) => (
   <div>
     <Rows>
@@ -43,7 +40,6 @@ export const SiteTools = ({
           Open a box
         </Row>
       )}
-      {more}
     </Rows>
     <KnownBoxes box={box} places={places} onOpen={onOpen} />
     {places.home && <SiteLinks home={places.home} />}

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { readLimitedItem, type StoredItem, sharedItem } from "../../domain/model";
-import { describePlain, kindOf } from "../client/shared/item-row.js";
+import { describePlain, kindOf } from "../client/shared/item.js";
 import { h } from "./components/html";
 import type { SiteView } from "./components/layout";
 import { Page, TextPage } from "./components/page";
@@ -23,8 +23,9 @@ const contentOf = (item: StoredItem, text: string | null, url: string) => {
     );
   }
   if (item.kind === "text") return text === null ? null : h("pre", {}, text);
-  const { title } = describePlain(item);
-  const kind = kindOf(describePlain(item));
+  const info = describePlain(item);
+  const { title } = info;
+  const kind = kindOf(info);
   const media = { src: `${url}/c`, controls: true, preload: "metadata" };
   if (kind === "image") return h("img", { src: `${url}/c`, alt: title });
   if (kind === "video") return h("video", { ...media, playsinline: true });

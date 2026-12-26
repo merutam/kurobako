@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { defaultTextName } from "../../../sdk/k.mjs";
-import { limitedItem } from "../../client/shared/item-row.js";
+import { limitedItem } from "../../client/shared/item.js";
 import type { Item } from "../sources/source";
 
 export type Kind = "text" | "link" | "image" | "file" | "once";

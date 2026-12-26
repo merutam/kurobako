@@ -17,7 +17,7 @@ export const BoxTools = ({
   onPage,
   onRefresh,
   ...site
-}: Omit<ComponentProps<typeof SiteTools>, "onPage" | "children" | "more"> & {
+}: Omit<ComponentProps<typeof SiteTools>, "onPage" | "children"> & {
   /** null until it is known. */
   listing: Listing | null;
   abilities: Abilities;
@@ -27,28 +27,8 @@ export const BoxTools = ({
   /** Whether the server does all that is offered here. */
   const current = Boolean(listing?.limits);
   const shared = Boolean(listing?.shared);
-  const more = (
-    <>
-      {abilities.follow && <NotifyRow follow={abilities.follow} />}
-      {!abilities.near && (
-        <Row icon="refresh" onClick={onRefresh}>
-          Refresh
-        </Row>
-      )}
-      {!site.places.go && listing && (
-        <LinkRow icon="out" href={listing.url}>
-          Open on the site
-        </LinkRow>
-      )}
-      {listing && !current && (
-        <p class={css.old}>
-          What is greyed out works once this Kurobako server has its newest version.
-        </p>
-      )}
-    </>
-  );
   return (
-    <SiteTools {...site} onPage={onPage} more={more}>
+    <SiteTools {...site} onPage={onPage}>
       <Row icon="share" note="QR code" disabled={!listing} onClick={() => onPage("share")}>
         {shared ? "Share this view" : "Share this box"}
       </Row>
@@ -75,6 +55,23 @@ export const BoxTools = ({
         <Row icon="down" disabled={!listing} onClick={() => onPage("backup")}>
           Backup, JSON
         </Row>
+      )}
+      {/* What only the site or only Claude has: together, so that the rest keeps its order. */}
+      {abilities.follow && <NotifyRow follow={abilities.follow} />}
+      {!abilities.near && (
+        <Row icon="refresh" onClick={onRefresh}>
+          Refresh
+        </Row>
+      )}
+      {!site.places.go && listing && (
+        <LinkRow icon="out" href={listing.url}>
+          Open on the site
+        </LinkRow>
+      )}
+      {listing && !current && (
+        <p class={css.old}>
+          What is greyed out works once this Kurobako server has its newest version.
+        </p>
       )}
     </SiteTools>
   );

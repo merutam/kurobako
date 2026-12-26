@@ -16,12 +16,8 @@
     }
   };
 
-  const applyTheme = (value) => {
-    if (value === "auto") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = value;
-  };
-
-  applyTheme(readTheme());
+  // Not data-theme, which is Claude's to set on the page inside it (app/tokens.css).
+  document.documentElement.dataset.mode = readTheme();
   // The app's (src/web/app/lib/look.ts), which writes it as JSON.
   try {
     const look = JSON.parse(localStorage.getItem("kurobako-look"));

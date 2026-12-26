@@ -4,7 +4,7 @@
 import { BUNDLE_MIME } from "../../../protocol/bundle.js";
 import { textDownloadName } from "../../../sdk/k.mjs";
 import { h } from "../shared/dom.js";
-import { describePlain, limitedItem } from "../shared/item-row.js";
+import { describePlain, limitedItem } from "../shared/item.js";
 import { isShownImage, objectAddress } from "./addresses.js";
 import { asPng, HIDDEN_TITLE, SITE } from "./common.js";
 
@@ -56,6 +56,10 @@ const startStreaming = () => {
     if (event.data?.type === "stream-needed") {
       event.ports[0]?.postMessage({ stream: streams.get(event.data.token) ?? null });
     }
+  });
+  // The keys go with the page; one that comes back is asked for them again.
+  window.addEventListener("pagehide", () => {
+    for (const token of streams.keys()) workers.controller?.postMessage({ type: "forget", token });
   });
   streaming = (async () => {
     try {

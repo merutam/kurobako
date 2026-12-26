@@ -5,7 +5,10 @@ distributed as part of Kurobako's production application:
 
 - `highlight.js-BSD-3-Clause.txt` - Highlight.js
 - `hono-MIT.txt` - Hono
+- `preact-MIT.txt` - Preact
+- `thumbhash-MIT.txt` - ThumbHash
 - `uqr-MIT.txt` - uQR
+- `zen-maru-gothic-OFL-1.1.txt` - Zen Maru Gothic
 
 The optional Garage service is a separate program rather than an application
 library. Its notice and source links are in `garage-AGPL-3.0.md` because the

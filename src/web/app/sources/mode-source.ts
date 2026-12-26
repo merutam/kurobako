@@ -6,7 +6,7 @@ import { deviceOf, locationOf } from "../../../domain/visits";
 // encrypted or not, is the mode's; how requests travel is the transport's.
 import { BUNDLE_MIME, readBundle } from "../../../protocol/bundle.js";
 import { imageAddress, objectAddress, SVG_TYPE } from "../../client/lib/addresses.js";
-import { limitedItem } from "../../client/shared/item-row.js";
+import { limitedItem } from "../../client/shared/item.js";
 import { looksOf } from "../lib/thumbhash";
 import {
   type Abilities,

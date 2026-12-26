@@ -235,16 +235,16 @@ test.describe("on a phone", () => {
     }
     await button(page, "Box").click();
     expect(await top("Close")).toBeGreaterThan(reach);
-    // What only Claude has comes last: the rest is in the site's order.
+    // What only Claude has is together, above Theme: the rest is in the site's order.
     const menu = page.getByRole("dialog").locator("button, a");
     expect((await menu.allInnerTexts()).slice(0, 7)).toEqual([
       expect.stringContaining("Share this box"),
       "Access log",
       "Send settings",
       "Backup, JSON",
-      "Theme",
       "Refresh",
       "Open on the site",
+      "Theme",
     ]);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claude-menu.png` });
     for (const [name, back] of [
@@ -560,4 +560,20 @@ test("an encrypted box's view-only link is made here, and shows what comes next"
   await expect(button(page, "Copy depois")).toBeVisible();
   await expect(button(page, "Write")).toHaveCount(0);
   expect(await page.content()).not.toContain(secret);
+});
+
+test("a photo that Claude does not bring keeps its name over its blur", async ({ page }) => {
+  const box = fresh();
+  const data =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+  await put("send_file", { box, filename: "praia.png", data, thumbhash });
+  await open(page, {
+    box,
+    onCall: (call) => {
+      if (call.startsWith("read_item")) throw new Error("Not now");
+    },
+  });
+  await expect(page.locator("li [style*='data:image/png']")).toHaveCount(1);
+  await expect(page.locator("li").getByText("praia.png")).toHaveCSS("opacity", "1");
 });

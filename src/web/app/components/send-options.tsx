@@ -2,10 +2,23 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { LANGUAGES } from "../../client/lib/languages.js";
-import { expiryOptions } from "../../client/shared/limits.js";
+import { formatDuration } from "../../client/shared/format.js";
 import type { SendSettings } from "../lib/send-settings";
 import type { Limits } from "../sources/source";
 import css from "./send-options.module.css";
+
+const EXPIRY_PRESETS = [
+  60, 300, 900, 1800, 3600, 10_800, 21_600, 43_200, 86_400, 259_200, 604_800, 2_592_000,
+];
+const LONGEST_EXPIRY = 30 * 24 * 60 * 60;
+
+/** How long an item can be asked to last, each with its seconds; "" leaves it to the server. */
+const expiryOptions = (ttlSeconds: number): [string, string][] => [
+  [ttlSeconds ? `Default (${formatDuration(ttlSeconds)})` : "Default (no expiration)", ""],
+  ...EXPIRY_PRESETS.filter((seconds) => seconds <= (ttlSeconds || LONGEST_EXPIRY)).map(
+    (seconds): [string, string] => [formatDuration(seconds), String(seconds)],
+  ),
+];
 
 export const Format = ({
   value,
@@ -66,9 +79,9 @@ export const SendOptions = ({
           onChange({ ...value, expiresInSeconds: Number(event.currentTarget.value) || null })
         }
       >
-        {(expiryOptions(limits.ttlSeconds) as [string, string][]).map(([name, seconds]) => (
+        {expiryOptions(limits.ttlSeconds).map(([name, seconds]) => (
           <option key={seconds} value={seconds}>
-            {seconds ? name : name.replace("Instance default", "Default")}
+            {name}
           </option>
         ))}
       </select>

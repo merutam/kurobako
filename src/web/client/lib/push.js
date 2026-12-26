@@ -5,20 +5,11 @@
 // whole site; the cache lists followed namespaces so sw.js can name a
 // notification and know where a tap leads.
 
+import { fromBase64Url, toBase64Url } from "../../../domain/encoding";
 import { request, SITE } from "./common.js";
 
 const PUSH_CACHE = "kurobako-push";
 const recordAddress = (key) => `${window.location.origin}${SITE}/k/push/${key}`;
-
-const fromBase64Url = (text) =>
-  Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (character) =>
-    character.charCodeAt(0),
-  );
-const toBase64Url = (bytes) =>
-  btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
 
 export const pushAvailable = (config) =>
   Boolean(

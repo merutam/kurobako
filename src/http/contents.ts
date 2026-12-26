@@ -12,6 +12,7 @@ import {
   type StoredItem,
 } from "../domain/model";
 import type { ItemRef } from "../domain/namespace";
+import { isInert } from "../web/client/shared/types.js";
 import type { Api, AppContext } from "./context";
 
 /** RFC 6266: `filename*` for any name, plain `filename` for clients like `curl -J`. */
@@ -59,30 +60,13 @@ const cacheHeaders = (etag: string | null): Record<string, string> =>
   etag ? { ETag: etag, "Cache-Control": "private, no-cache" } : { "Cache-Control": "no-store" };
 
 const matchesEtag = (header: string | undefined, etag: string) =>
-  header !== undefined &&
-  header.split(",").some((tag) => {
+  header?.split(",").some((tag) => {
     const trimmed = tag.trim();
     return trimmed === "*" || trimmed.replace(/^W\//, "") === etag;
-  });
+  }) ?? false;
 
 const contentTypeOf = (item: ObjectItem) =>
   item.kind === "sealed" ? "application/octet-stream" : item.mime;
-
-/** Shown in a tab only when nothing in it can act: plain text, raster images,
- * sound and video. Anything else (an SVG, which can hold scripts and links; a bundle; an
- * unknown file) downloads, even from the inline address, so a page that looks
- * like a sign-in form never opens under this site's name. An <img> or <video>
- * ignores the disposition, so pages show them the same. */
-const INERT_IMAGES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-  "image/avif",
-  "image/heic",
-]);
-const opensInline = (mime: string) =>
-  INERT_IMAGES.has(mime) || /^(video|audio)\//.test(mime) || /^text\/plain(;|$)/.test(mime);
 
 const objectResponse = (
   item: ObjectItem,
@@ -92,8 +76,11 @@ const objectResponse = (
   unnamed: (id: string) => string,
   range: ByteRange | null = null,
 ) => {
+  // Shown in a tab only when nothing in it can act. Anything else (an SVG, a bundle, an unknown file)
+  // downloads, even from the inline address, so a page that looks like a sign-in form never opens
+  // under this site's name. An <img> or <video> ignores the disposition, so pages show them the same.
   const disposition =
-    inline && item.kind !== "sealed" && opensInline(item.mime)
+    inline && item.kind !== "sealed" && isInert(item.mime)
       ? "inline"
       : attachment(
           item.kind === "sealed"

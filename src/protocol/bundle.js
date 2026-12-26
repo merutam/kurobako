@@ -122,16 +122,3 @@ export const readBundle = (bytes) => {
     : entries.find((entry) => entry.text)?.path;
   return { version: manifest.version, main, entries };
 };
-
-export const uniqueNames = (names) => {
-  const taken = new Set([MANIFEST_NAME]);
-  return names.map((wanted) => {
-    const dot = wanted.lastIndexOf(".");
-    const base = dot > 0 ? wanted.slice(0, dot) : wanted;
-    const extension = dot > 0 ? wanted.slice(dot) : "";
-    let name = wanted;
-    for (let count = 2; taken.has(name); count += 1) name = `${base}-${count}${extension}`;
-    taken.add(name);
-    return name;
-  });
-};

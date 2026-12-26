@@ -71,7 +71,8 @@ test("a view shows its box's items, for reading only", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("what is sent later shows when the view is looked at again", async ({ page }) => {
+test("what is sent later shows when the view is looked at again", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
   const { ns } = await openView(page);
   await page.request.post(`${SITE}/${ns}/new`, {
     headers: { "Content-Type": "text/plain" },
@@ -79,6 +80,21 @@ test("what is sent later shows when the view is looked at again", async ({ page 
   });
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByRole("button", { name: "Copy sent later" })).toBeVisible();
+
+  // A long one comes as its beginning, and is still copied whole.
+  const long = "A long line, again and again. ".repeat(200).trim();
+  await page.request.post(`${SITE}/${ns}/new`, {
+    headers: { "Content-Type": "text/plain" },
+    data: long,
+  });
+  const [listed] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/ls?summary")),
+    page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))),
+  ]);
+  expect(await listed.text()).not.toContain(long);
+  await page.getByRole("button", { name: "Copy A long line" }).click();
+  await expect(page.getByText("Copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(long);
 });
 
 test("an encrypted view opens by its whole link, and copies", async ({ page }) => {

@@ -9,7 +9,7 @@
 //                     views ("box"), one shared item, what another app shared, and the side of
 //                     every other page ("home")
 //
-// Each page is bundled whole, with only lazy imports apart (highlight.js, QR):
+// Each page is bundled whole, with only lazy imports apart (highlight.js):
 // shared chunks would cost a request per set of pages sharing a module.
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";

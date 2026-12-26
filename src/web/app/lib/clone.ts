@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { request } from "../../client/lib/common.js";
-import { limitedItem } from "../../client/shared/item-row.js";
+import { limitedItem } from "../../client/shared/item.js";
 import { type Mode, patiently, type Raw } from "../sources/mode-source";
 import { siteMode } from "../sources/site";
 import type { Cloned } from "../sources/source";

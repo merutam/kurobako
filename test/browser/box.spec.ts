@@ -511,10 +511,16 @@ test("what another app shares waits in the writer, and the theme is the site's",
   await button(page, "Momiji").click();
   await button(page, "Dark").click();
   await page.goto(`${SITE}/k/clients`);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-look", "momiji");
   await page.goto(`${SITE}/${box}`);
   await expect(page.locator("html")).toHaveAttribute("data-look", "momiji");
+  // Back to the device's own, at once: here a light one.
+  const scheme = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+  expect(await scheme()).toBe("dark");
+  await button(page, "Theme").click();
+  await button(page, "Auto").click();
+  expect(await scheme()).toBe("light dark");
 });
 
 test("copying starts before the text arrives, and has another way when refused", async ({

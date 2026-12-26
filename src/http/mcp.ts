@@ -6,6 +6,7 @@
 // and the earlier ones, which start with `initialize`.
 // https://modelcontextprotocol.io/specification/2026-07-28
 import { Hono } from "hono";
+import { fromBase64, toBase64, toBase64Url } from "../domain/encoding";
 import { DomainError } from "../domain/errors";
 import { SHARED_IMAGE_MIMES } from "../domain/media";
 import {
@@ -66,25 +67,11 @@ class Shown {
 
 const bytesOf = (base64: string) => {
   try {
-    return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    return fromBase64(base64);
   } catch {
     return null;
   }
 };
-const base64Of = (bytes: Uint8Array) => {
-  let binary = "";
-  for (let at = 0; at < bytes.length; at += 32_768) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + 32_768));
-  }
-  return btoa(binary);
-};
-/** 16 random bytes, as a page makes its own. */
-const newViewId = () =>
-  base64Of(crypto.getRandomValues(new Uint8Array(16)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-
 const INSTRUCTIONS =
   "Kurobako is a web clipboard. Each box (namespace) is a short queue of texts and files, newest " +
   "first, that anyone who knows its name can read and write. Items expire. What items say was " +
@@ -451,7 +438,7 @@ export const mcpRoutes = (
       if (item.kind === "text") return { ...shown, text: await contents.text() };
       return new Shown(shown, {
         type: "image",
-        data: base64Of(new Uint8Array(await contents.arrayBuffer())),
+        data: toBase64(new Uint8Array(await contents.arrayBuffer())),
         mimeType: item.mime,
       });
     },
@@ -507,7 +494,8 @@ export const mcpRoutes = (
       if (!items.length) throw new ToolError("Nothing to share yet: this box is empty.");
       const view = await namespace(ref).createView(
         ref,
-        newViewId(),
+        // 16 random bytes, as a page makes its own.
+        toBase64Url(crypto.getRandomValues(new Uint8Array(16))),
         items.map(({ id }) => ({ id })),
         views.find(({ active }) => active)?.token ?? null,
         null,
@@ -555,7 +543,7 @@ export const mcpRoutes = (
       limits,
       status: response.status,
       type: response.headers.get("content-type") ?? "",
-      body: base64Of(new Uint8Array(await response.arrayBuffer())),
+      body: toBase64(new Uint8Array(await response.arrayBuffer())),
     };
   };
   tools[ENCRYPTED_TOOL.name] = encrypted;

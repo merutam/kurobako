@@ -1202,14 +1202,6 @@ export const safeName = (name, fallback) => {
   return extension ? `${safe}.${extension}` : safe;
 };
 
-/** Its whole first phrase, not a path segment. */
-export const textFileBase = (value) =>
-  safeName(`${value.replace(/[\\/]/g, "-")}.txt`, "text")
-    .replace(/\.txt$/u, "")
-    .replace(/[ ._-]+$/u, "") || "text";
-export const suggestedTextFileBase = (text) =>
-  textFileBase(defaultTextName(text).replace(/[^\p{L}\p{N} ]+/gu, " "));
-
 export const textDownloadName = (title, id = "shared") => {
   const fallback = `text-${id}.txt`;
   if (!title) return fallback;

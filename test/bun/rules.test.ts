@@ -21,9 +21,7 @@ import {
   openSegments,
   openSharedItem,
   safeName,
-  suggestedTextFileBase,
   textDownloadName,
-  textFileBase,
 } from "../../public/k.mjs";
 import { SECURITY_HEADERS } from "../../src/app";
 import { FIXED_FILES, ICON_FILES, stylesOf } from "../../src/assets";
@@ -31,13 +29,7 @@ import { loadConfig } from "../../src/config";
 import { detectMedia, safeFileName, safeMediaName } from "../../src/domain/media";
 import { defaultTextName, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
 import { PROTOCOL_VERSION } from "../../src/domain/routing";
-import {
-  BUNDLE_MIME,
-  isBundle,
-  readBundle,
-  uniqueNames,
-  writeBundle,
-} from "../../src/protocol/bundle.js";
+import { BUNDLE_MIME, isBundle, readBundle, writeBundle } from "../../src/protocol/bundle.js";
 import { bundle } from "../../src/web/client/build";
 import { formatBytes as pageFormatBytes } from "../../src/web/client/lib/common.js";
 import { defined } from "../support";
@@ -89,9 +81,6 @@ describe("rules kept in two places", () => {
       "no-extension",
     ];
     for (const name of names) expect(safeName(name, "file")).toBe(safeFileName(name));
-    expect(suggestedTextFileBase('import x from "./lib/x.js";')).toBe("import x from lib x js");
-    expect(suggestedTextFileBase(" ")).toBe("text");
-    expect(textFileBase("Notes / code")).toBe("Notes - code");
     expect(textDownloadName("answer.js", "abc")).toBe("answer.js");
     expect(textDownloadName("old title", "abc")).toBe("old title.txt");
     expect(textDownloadName("", "abc")).toBe("text-abc.txt");
@@ -464,11 +453,6 @@ describe("rules kept in two places", () => {
       filename: "notes.tar",
     });
     expect(fileMetadata(bytes.slice(512), "notes").mime).toBe("application/octet-stream");
-    expect(uniqueNames(["a.png", "a.png", "kurobako.json"])).toEqual([
-      "a.png",
-      "a-2.png",
-      "kurobako-2.json",
-    ]);
     expect(() => readBundle(new Uint8Array(1024))).toThrow("not a bundle");
   });
 
