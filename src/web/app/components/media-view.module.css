@@ -5,7 +5,7 @@
 .view {
   width: 100%;
   max-width: none;
-  height: 100dvh;
+  height: var(--screen);
   max-height: none;
   margin: 0;
   padding: 0;

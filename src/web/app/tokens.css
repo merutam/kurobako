@@ -87,6 +87,17 @@
   --danger: light-dark(#b3204a, #ff94a0);
   --kind-text: light-dark(#fbf0e6, #fbeee6);
 }
+/* The height there is to see. Installed, Firefox for Android has no address bar but counts its 56 px
+   as there to use, and the foot of the page ends below the screen: the small height leaves them out.
+   Any other browser has only one height there. */
+:root {
+  --screen: 100dvh;
+}
+@media (display-mode: standalone) {
+  :root {
+    --screen: 100svh;
+  }
+}
 @media (min-width: 700px) {
   :root {
     --gutter: 32px;

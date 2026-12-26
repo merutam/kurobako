@@ -43,7 +43,7 @@ html {
     top: 0;
     display: block;
     align-self: start;
-    max-height: 100dvh;
+    max-height: var(--screen);
     padding: 8px 0 24px;
     overflow-y: auto;
     font-size: var(--t-sm);

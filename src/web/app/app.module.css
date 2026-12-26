@@ -26,7 +26,7 @@
   flex-direction: column;
   justify-content: flex-end;
   max-width: 480px;
-  height: 100dvh;
+  height: var(--screen);
   margin: 0 auto;
   padding: 0 var(--gutter) 24px;
 
