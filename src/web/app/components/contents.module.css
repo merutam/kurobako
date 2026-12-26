@@ -24,6 +24,9 @@
 .contents.image {
   background: var(--kind-image);
 }
+.contents.audio {
+  background: var(--kind-audio);
+}
 .contents.file {
   background: var(--kind-file);
 }
@@ -37,4 +40,9 @@
   max-height: 44dvh;
   margin: 0 auto;
   border-radius: var(--r-sm);
+}
+.player {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
 }

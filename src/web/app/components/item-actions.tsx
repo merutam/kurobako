@@ -4,7 +4,7 @@
 import { useState } from "preact/hooks";
 import type { Actions } from "../hooks/use-box";
 import { useTask } from "../hooks/use-task";
-import { show } from "../lib/item";
+import { isFile, show } from "../lib/item";
 import type { Abilities, Item } from "../sources/source";
 import css from "./item-actions.module.css";
 import { LinkCard } from "./link-card";
@@ -35,7 +35,7 @@ export const ItemActions = ({
   onRemoved: () => void;
 }) => {
   const { kind, label } = show(item);
-  const file = kind === "file" || kind === "image";
+  const file = isFile(kind);
   const [link, setLink] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [sure, setSure] = useState(false);

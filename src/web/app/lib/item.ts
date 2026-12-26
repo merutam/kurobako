@@ -5,7 +5,7 @@ import { defaultTextName } from "../../../sdk/k.mjs";
 import { limitedItem } from "../../client/shared/item.js";
 import type { Item } from "../sources/source";
 
-export type Kind = "text" | "link" | "image" | "file" | "once";
+export type Kind = "text" | "link" | "image" | "audio" | "file" | "once";
 
 export type Shown = {
   kind: Kind;
@@ -17,6 +17,9 @@ export type Shown = {
   extension: string;
 };
 
+/** Sent as a file, whatever is in it. */
+export const isFile = (kind: Kind) => kind === "image" || kind === "audio" || kind === "file";
+
 export const extensionOf = (name: string) => /[^.]\.([a-z0-9_-]{1,12})$/i.exec(name)?.[1] ?? "";
 
 export const show = (item: Item): Shown => {
@@ -26,7 +29,8 @@ export const show = (item: Item): Shown => {
   }
   if (item.kind !== "text") {
     const label = item.filename ?? "File";
-    const kind = item.kind === "image" ? "image" : "file";
+    const audio = item.mime?.startsWith("audio/");
+    const kind = item.kind === "image" ? "image" : audio ? "audio" : "file";
     return { kind, label, copy: null, extension: extensionOf(label) || "file" };
   }
   const label = item.text ?? item.preview ?? "";

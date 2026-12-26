@@ -7,8 +7,8 @@ import { formatBytes, formatExpiry } from "../../client/shared/format.js";
 import type { Actions } from "../hooks/use-box";
 import { useLoaded } from "../hooks/use-loaded";
 import { useTask } from "../hooks/use-task";
-import { downloadOf } from "../lib/download";
-import { show } from "../lib/item";
+import { downloadOf, readerOf } from "../lib/download";
+import { isFile, show } from "../lib/item";
 import type { Abilities, Item, Contents as Loaded } from "../sources/source";
 import { Button, LinkButton } from "./button";
 import { Contents } from "./contents";
@@ -54,7 +54,7 @@ export const ItemSheet = ({
   const shown = show(item);
   const { kind, label, copy: listed } = shown;
   const { opens } = abilities;
-  const file = kind === "file" || kind === "image";
+  const file = isFile(kind);
   const once = kind === "once";
   const partial = !file && !once && listed === null;
   const loaded = useLoaded(
@@ -117,11 +117,19 @@ export const ItemSheet = ({
         </Button>
       );
     }
+    const reader = readerOf(item, abilities);
     return (
       download && (
-        <LinkButton main wide href={download.href}>
-          {download.label}
-        </LinkButton>
+        <>
+          <LinkButton main={!reader} wide href={download.href}>
+            {download.label}
+          </LinkButton>
+          {reader && (
+            <LinkButton main wide href={reader}>
+              Open
+            </LinkButton>
+          )}
+        </>
       )
     );
   };

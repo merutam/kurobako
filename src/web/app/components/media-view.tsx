@@ -8,6 +8,7 @@ import { useDialog } from "../hooks/use-dialog";
 import { useLoaded } from "../hooks/use-loaded";
 import { useSwipe } from "../hooks/use-swipe";
 import { useTask } from "../hooks/use-task";
+import { createSkipper } from "../lib/damaged";
 import { downloadOf } from "../lib/download";
 import type { Abilities, Contents, Item } from "../sources/source";
 import { Button } from "./button";
@@ -21,6 +22,7 @@ import { Panel } from "./panel";
 const Media = ({ name, load }: { name: string; load: (() => Promise<Contents>) | null }) => {
   const { value, error } = useLoaded(load);
   const [broken, setBroken] = useState(false);
+  const [skip] = useState(createSkipper);
   if (!broken && value?.image) {
     return (
       <img
@@ -41,7 +43,7 @@ const Media = ({ name, load }: { name: string; load: (() => Promise<Contents>) |
         controls
         autoPlay
         playsInline
-        onError={() => setBroken(true)}
+        onError={({ currentTarget }) => skip(currentTarget) || setBroken(true)}
       />
     );
   }

@@ -45,6 +45,7 @@
   --kind-text: light-dark(#ffffff, #ece9e2);
   --kind-link: #a9cbff;
   --kind-image: #8fd3e8;
+  --kind-audio: #f6d46b;
   --kind-file: #ffb09f;
   --on-kind: #151515;
 }

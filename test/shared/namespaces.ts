@@ -813,6 +813,18 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
       });
       expect((await call(`/${ns}/${png.id}`)).headers.get("content-disposition")).toBe("inline");
+      const pdf = await json<FileItem>(`/${ns}/new`, {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream", "x-filename": "conta.pdf" },
+        body: "%PDF-1.4\n%%EOF\n",
+      });
+      expect(pdf).toMatchObject({ kind: "file", mime: "application/pdf", filename: "conta.pdf" });
+      const opened = await call(`/${ns}/${pdf.id}/c`);
+      expect(opened.headers.get("content-disposition")).toBe("inline");
+      expect(opened.headers.get("content-security-policy")).toBe("default-src 'none'; sandbox");
+      expect((await call(`/${ns}/${pdf.id}/d`)).headers.get("content-disposition")).toMatch(
+        /^attachment/,
+      );
       const unknown = await json<FileItem>(`/${ns}/new`, {
         method: "POST",
         headers: { "content-type": "text/html", "x-filename": "page.html" },

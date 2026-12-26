@@ -7,14 +7,16 @@ import { startServer } from "../../src/infrastructure/bun/server";
 import { ACCESS_KEY, ADMIN_KEY } from "./shared";
 
 const dataDir = mkdtempSync(join(tmpdir(), "kurobako-browser-"));
-const objects = new Map<string, Uint8Array>();
+const objects = new Map<string, Uint8Array<ArrayBuffer>>();
 const blobs: BlobStore = {
   async put(key, body) {
     objects.set(key, new Uint8Array(await new Response(body).arrayBuffer()));
   },
-  async get(key) {
+  async get(key, range) {
     const bytes = objects.get(key);
-    return bytes ? { body: new Blob([bytes]).stream(), size: bytes.length } : null;
+    if (!bytes) return null;
+    const part = range ? bytes.subarray(range.offset, range.offset + range.length) : bytes;
+    return { body: new Blob([part]).stream(), size: bytes.length };
   },
   async delete(keys) {
     for (const key of keys) objects.delete(key);

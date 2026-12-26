@@ -3,7 +3,7 @@
 
 import { formatAge } from "../../client/shared/format.js";
 import type { Reader } from "../hooks/use-box";
-import { show } from "../lib/item";
+import { isFile, show } from "../lib/item";
 import type { Item } from "../sources/source";
 import { Icon } from "./icon";
 import { Photo } from "./photo";
@@ -35,7 +35,7 @@ export const Tile = ({
   onMore: (item: Item) => void;
 }) => {
   const { kind, label, copy, extension } = show(item);
-  const file = kind === "image" || kind === "file";
+  const file = isFile(kind);
   const copies = copy !== null || (near && !file && kind !== "once");
   const name = label.slice(0, 80);
   const fits = item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES);

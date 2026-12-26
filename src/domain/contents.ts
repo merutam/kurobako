@@ -131,7 +131,7 @@ export const validatedText = (upload: Upload) => {
 };
 
 export const describePlainFile = (upload: Upload, filename: string | null): ObjectInput => {
-  const detected = detectMedia(upload.head);
+  const detected = detectMedia(upload.head, filename ?? "");
   // A default name never renames an item when it is sent again.
   const named = filename !== null;
   // Video and audio keep their type so pages can play them; anything unknown is a download.

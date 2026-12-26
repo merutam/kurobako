@@ -343,6 +343,8 @@ describe("rules kept in two places", () => {
       head(0, 0, 0, 0x1c, ...ascii("ftypmp42")),
       head(0, 0, 0, 0x14, ...ascii("ftypqt  ")),
       head(0, 0, 0, 0x1c, ...ascii("ftypM4A ")),
+      head(0, 0, 0, 0x1c, ...ascii("ftyp3gp4")),
+      head(...ascii("%PDF-1.7")),
       // Matroska and WebM: the EBML header, its DocType inside.
       head(
         0x1a,
@@ -403,13 +405,15 @@ describe("rules kept in two places", () => {
       "mp4",
       "mov",
       "m4a",
+      null,
+      "pdf",
       "mkv",
       "webm",
       null,
       "mp3",
       "flac",
       "wav",
-      null,
+      "pdf",
       null,
       "svg",
       "svg",
@@ -419,9 +423,17 @@ describe("rules kept in two places", () => {
       null,
     ]);
     for (const bytes of samples) {
-      const server = detectMedia(bytes);
-      expect(cliDetectMedia(bytes)).toEqual(server);
-      for (const name of ["photo.jpeg", "Report 2024.pdf", "", "-rf", "a/b/c.tar.gz", "noext"]) {
+      for (const name of [
+        "Voice 1.m4a",
+        "photo.jpeg",
+        "Report 2024.pdf",
+        "",
+        "-rf",
+        "a/b/c.tar.gz",
+        "noext",
+      ]) {
+        const server = detectMedia(bytes, name);
+        expect(cliDetectMedia(bytes, name)).toEqual(server);
         const expected = server
           ? safeMediaName(name || "file", server.extension, server.kind)
           : safeFileName(name || "file");
@@ -430,6 +442,11 @@ describe("rules kept in two places", () => {
           mime: server?.mime ?? "application/octet-stream",
         });
       }
+    }
+    // A phone's recording, which only its name tells from a video.
+    for (const brand of ["isom", "mp42", "dash", "3gp4"]) {
+      const bytes = head(0, 0, 0, 0x1c, ...ascii(`ftyp${brand}`));
+      expect(detectMedia(bytes, "Voice 1.M4A")?.mime).toBe("audio/mp4");
     }
     expect(CLI_TEXT_PREVIEW_CHARS).toBe(TEXT_PREVIEW_CHARS);
   });

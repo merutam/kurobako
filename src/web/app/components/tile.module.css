@@ -20,6 +20,9 @@
 .image {
   background: var(--kind-image);
 }
+.audio {
+  background: var(--kind-audio);
+}
 .file {
   background: var(--kind-file);
 }

@@ -1060,7 +1060,7 @@ const MP4_BRANDS = [
 ];
 
 /** As the server tells plain files, so encrypted ones are typed alike. */
-export const detectMedia = (bytes) => {
+export const detectMedia = (bytes, name = "") => {
   const ascii = (start, length) => String.fromCharCode(...bytes.subarray(start, start + length));
   const image = (extension, mime) => ({ kind: "image", extension, mime });
   const video = (extension, mime) => ({ kind: "video", extension, mime });
@@ -1101,7 +1101,14 @@ export const detectMedia = (bytes) => {
     }
     if (brand === "qt  ") return video("mov", "video/quicktime");
     if (brand === "M4A " || brand === "M4B ") return audio("m4a", "audio/mp4");
+    // As the server: only the name says that one of these has no picture.
+    if (/\.m4[ab]$/i.test(name) && [...MP4_BRANDS, "3gp4", "3gp5", "3gp6"].includes(brand)) {
+      return audio("m4a", "audio/mp4");
+    }
     if (MP4_BRANDS.includes(brand)) return video("mp4", "video/mp4");
+  }
+  if (ascii(0, 5) === "%PDF-") {
+    return { kind: "document", extension: "pdf", mime: "application/pdf" };
   }
   const EBML = [0x1a, 0x45, 0xdf, 0xa3];
   if (bytes.length >= 4 && EBML.every((byte, index) => bytes[index] === byte)) {
@@ -1147,7 +1154,7 @@ const isBundle = (bytes) => {
 };
 
 export const fileMetadata = (bytes, name) => {
-  const media = detectMedia(bytes);
+  const media = detectMedia(bytes, String(name || ""));
   if (!media && isBundle(bytes)) {
     const named = safeName(name, "bundle");
     const filename = named.toLowerCase().endsWith(".tar") ? named : `${named}.tar`;

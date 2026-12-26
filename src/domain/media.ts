@@ -3,7 +3,7 @@
 
 /** Anything else is a plain download. */
 export type AcceptedMedia = {
-  kind: "image" | "video" | "audio";
+  kind: "image" | "video" | "audio" | "document";
   extension:
     | "png"
     | "jpg"
@@ -20,7 +20,8 @@ export type AcceptedMedia = {
     | "wav"
     | "flac"
     | "ogg"
-    | "m4a";
+    | "m4a"
+    | "pdf";
   mime: string;
 };
 
@@ -101,8 +102,16 @@ const audio = (extension: AcceptedMedia["extension"], mime: string): AcceptedMed
   mime,
 });
 
-/** Never from the name, which the client controls. */
-export const detectMedia = (bytes: Uint8Array): AcceptedMedia | null => {
+/** Phones' recorders write sound in these, which otherwise are left as downloads. */
+const PHONE_BRANDS = ["3gp4", "3gp5", "3gp6"];
+
+export const PDF_MIME = "application/pdf";
+
+/**
+ * Not from the name, which the client controls. But for one question between two harmless answers:
+ * an MP4 often does not say at its start whether it has only sound, and one named .m4a does.
+ */
+export const detectMedia = (bytes: Uint8Array, name = ""): AcceptedMedia | null => {
   if (
     bytes.length >= 8 &&
     bytes[0] === 0x89 &&
@@ -156,7 +165,14 @@ export const detectMedia = (bytes: Uint8Array): AcceptedMedia | null => {
 
     if (brand === "qt  ") return video("mov", "video/quicktime");
     if (brand === "M4A " || brand === "M4B ") return audio("m4a", "audio/mp4");
+    if (/\.m4[ab]$/i.test(name) && [...MP4_BRANDS, ...PHONE_BRANDS].includes(brand)) {
+      return audio("m4a", "audio/mp4");
+    }
     if (MP4_BRANDS.includes(brand)) return video("mp4", "video/mp4");
+  }
+
+  if (ascii(bytes, 0, 5) === "%PDF-") {
+    return { kind: "document", extension: "pdf", mime: PDF_MIME };
   }
 
   const docType = ebmlDocType(bytes);

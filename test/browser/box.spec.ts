@@ -709,6 +709,59 @@ test("a photo fills the screen and a video plays in it, on both kinds of screen"
   }
 });
 
+test("a recording plays, damage is told, and a PDF opens in the browser's reader", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  // Two seconds of a tone, as a WAV.
+  const samples = 16_000;
+  const wav = Buffer.alloc(44 + samples);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8_000, 24);
+  wav.writeUInt32LE(8_000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples, 40);
+  for (let at = 0; at < samples; at += 1) wav[44 + at] = 128 + 60 * Math.sin(at / 3);
+  // A phone's recording, by its name; this one has nothing to play in it.
+  const empty = Buffer.concat([Buffer.from([0, 0, 0, 0x14]), Buffer.from("ftyp3gp4\0\0\0\0isom")]);
+  for (const [name, body] of [
+    ["tom.wav", wav],
+    ["Gravação 1.m4a", empty],
+    ["conta.pdf", Buffer.from("%PDF-1.4\n%%EOF\n")],
+  ] as const) {
+    await fetch(`${SITE}/${box}/${encodeURIComponent(name)}`, { method: "PUT", body });
+  }
+  await page.goto(`${SITE}/${box}`);
+  const tile = (name: string) => page.locator("li").filter({ hasText: name });
+  await expect(tile("tom.wav")).toHaveCSS("background-color", "rgb(246, 212, 107)");
+  await expect(tile("conta.pdf")).toHaveCSS("background-color", "rgb(255, 176, 159)");
+  await button(page, "Open tom.wav").click();
+  const player = page.locator("dialog audio");
+  await player.evaluate((audio: HTMLAudioElement) => audio.play());
+  await expect
+    .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime))
+    .toBeGreaterThan(0.2);
+  await shot(page, "audio");
+  await button(page, "Close").click();
+  await button(page, "Open Gravação 1.m4a").click();
+  await expect(page.getByRole("alert")).toContainText("cannot play it");
+  await button(page, "Close").click();
+  await button(page, "Open conta.pdf").click();
+  const open = page.getByRole("link", { name: "Open", exact: true });
+  const address = (await open.getAttribute("href")) ?? "";
+  expect(address).toMatch(/\/c$/);
+  expect((await fetch(address)).headers.get("content-disposition")).toBe("inline");
+  await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("href", /\/d$/);
+});
+
 test("dots, keys and a finger go from one picture to the next, in the wall's order", async ({
   page,
 }) => {
