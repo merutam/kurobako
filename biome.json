@@ -6,6 +6,7 @@
       "!clients",
       "!apps",
       "!data",
+      "!.checks",
       "!.wrangler",
       "!dist",
       "!dist-claude",

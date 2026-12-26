@@ -12,7 +12,8 @@
     "test/regressions.test.ts",
     "ops/*.ts",
     "playwright.config.ts",
-    "test/browser/server.ts"
+    "test/browser/server.ts",
+    "test/browser/still-server.ts"
   ],
   "exclude": ["src/infrastructure/cloudflare", "src/worker-configuration.d.ts", "src/web/app"]
 }

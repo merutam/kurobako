@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { encryptedLinks, SITE, shot } from "./shared";
+import { allowClipboard, encryptedLinks, SITE, shot } from "./shared";
 
 const shared = async (page: Page, text: string, headers: Record<string, string> = {}) => {
   const ns = `sitem${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -19,7 +19,7 @@ const errorsOf = (page: Page) => {
 };
 
 test("a shared text is copied from its page", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
+  await allowClipboard(context);
   const { path } = await shared(page, "line one\r\nline two");
   const errors = errorsOf(page);
   await page.goto(`${SITE}${path}`);
@@ -73,7 +73,8 @@ test("a shared image shows on its page, and saves", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("a shared item reads without JavaScript", async ({ browser }) => {
+test("a shared item reads without JavaScript", async ({ browser, browserName }) => {
+  test.skip(browserName === "firefox", "Playwright cannot turn it off there.");
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   const { path } = await shared(page, "plain words");

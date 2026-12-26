@@ -2,33 +2,14 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // The app inside Claude (dist-claude), over the test server's own connector (/k/mcp).
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { connector, type Fake, open, SHOWN } from "./claude";
+import { paste } from "./hands";
+import { SITE } from "./shared";
 
-const PAGE = "https://artifact.test/";
-const DIST = join(process.cwd(), "dist-claude");
-const TYPES: Record<string, string> = { html: "text/html", js: "text/javascript", css: "text/css" };
-const SERVER = "http://127.0.0.1:33110";
-/** Pages open only https links. */
-const SHOWN = "https://kurobako.test";
 const PHONE = { width: 390, height: 780 };
 const DESKTOP = { width: 1200, height: 800 };
 
-const connector = async (name: string, args: object) => {
-  const response = await fetch(`${SERVER}/k/mcp`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name, arguments: args },
-    }),
-  });
-  const { result } = JSON.parse((await response.text()).replaceAll(SERVER, SHOWN));
-  return result;
-};
 type Args = { box: string; [name: string]: unknown };
 const put = async (tool: string, args: Args) =>
   (await connector(tool, args)).structuredContent.item as { id: string };
@@ -37,105 +18,12 @@ const itemsOf = async (box: string) =>
 let boxes = 0;
 const fresh = () => `app-${Date.now().toString(36)}-${boxes++}`;
 
-type Setup = {
-  box?: string;
-  known?: string[];
-  /** Every call fails with this code. */
-  fail?: string;
-  clipboard?: boolean;
-  /** A server from before files, links and the log. */
-  old?: boolean;
-  onCall?: (call: string) => void;
-};
-type Fake = { fail?: string; copied: string[]; kept?: () => unknown };
-
-const open = async (page: Page, { box, known, onCall, ...setup }: Setup = {}) => {
-  // Its typeface comes from the network: a test must not wait for it.
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
-  await page.route(`${PAGE}**`, async (route) => {
-    const path = new URL(route.request().url()).pathname.slice(1) || "index.html";
-    await route.fulfill({
-      body: await readFile(join(DIST, path)),
-      contentType: TYPES[path.split(".").pop() ?? ""],
-    });
-  });
-  await page.exposeFunction("connector", (tool: string, input: object) => {
-    onCall?.(`${tool} ${JSON.stringify(input)}`);
-    return connector(tool, input);
-  });
-  await page.addInitScript(
-    ({ boxes, fail, clipboard = false, old = false }) => {
-      if (!localStorage.getItem("kurobako-boxes"))
-        localStorage.setItem("kurobako-boxes", JSON.stringify(boxes));
-      const state: Fake = { fail, copied: [] };
-      Object.defineProperty(navigator, "clipboard", {
-        value: {
-          writeText: async (text: string) => void state.copied.push(text),
-          readText: async () => {
-            // As inside Claude, unless the test says otherwise.
-            if (!clipboard) throw new DOMException("Blocked", "NotAllowedError");
-            return "from the clipboard";
-          },
-        },
-      });
-      type Result = { isError?: boolean; structuredContent?: object; content?: { text: string }[] };
-      const { connector } = window as unknown as {
-        connector: (tool: string, input: object) => Promise<Result>;
-      };
-      const callTool = async (_: string, tool: string, input: object) => {
-        if (state.fail) throw { code: state.fail, message: "" };
-        const result = await connector(tool, input);
-        if (result.isError) throw { code: "tool_error", message: result.content?.[0]?.text };
-        const payload = { ...result.structuredContent } as { limits?: object };
-        if (old) delete payload.limits;
-        return { payload, content: result.content };
-      };
-      Object.assign(window, {
-        fake: state,
-        claude: {
-          hot: {
-            snapshot: (take: () => unknown) => {
-              state.kept = take;
-            },
-          },
-          use: async () => ({
-            callTool,
-            watchTool: (
-              server: string,
-              tool: string,
-              input: object,
-              on: (event: object) => void,
-            ) => {
-              callTool(server, tool, input).then(
-                (result) => on({ type: "data", result }),
-                (error) => on({ type: "error", error }),
-              );
-              return () => {};
-            },
-            invalidate: async () => {},
-          }),
-        },
-      });
-    },
-    { boxes: known ?? (box ? [box, "trabalho"] : []), ...setup },
-  );
-  await page.goto(PAGE);
-};
-
 const copied = (page: Page) =>
   page.evaluate(() => (window as unknown as { fake: Fake }).fake.copied);
 const setFail = (page: Page, code?: string) =>
   page.evaluate((fail) => {
     (window as unknown as { fake: Fake }).fake.fail = fail;
   }, code);
-const paste = (page: Page, text: string) =>
-  page.evaluate((contents) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", contents);
-    (document.activeElement ?? document.body).dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-    );
-  }, text);
 const button = (page: Page, name: string, exact = false) =>
   page.getByRole("button", { name, exact });
 /** Noise does not compress: a photo of real weight. */
@@ -317,7 +205,7 @@ test.describe("on a phone", () => {
     await button(page, "Copy link").click();
     const link = (await copied(page))[1] as string;
     expect(link).toContain(`${SHOWN}/i/`);
-    expect(await (await fetch(`${link.replace(SHOWN, SERVER)}/c`)).text()).toBe(text);
+    expect(await (await fetch(`${link.replace(SHOWN, SITE)}/c`)).text()).toBe(text);
     await button(page, "Delete").click();
     expect(await itemsOf(box)).toHaveLength(1);
     await button(page, "Tap again to delete it for everyone").click();
@@ -336,7 +224,7 @@ test.describe("on a phone", () => {
     await button(page, "Make a view-only link").click();
     await button(page, "Copy link").click();
     const [link] = await copied(page);
-    const seen = await fetch(`${link?.replace(SHOWN, SERVER)}/ls`);
+    const seen = await fetch(`${link?.replace(SHOWN, SITE)}/ls`);
     expect(((await seen.json()) as { text: string }[])[0]?.text).toBe("para todos");
   });
 
@@ -477,7 +365,7 @@ test("opens an encrypted box in the page: the connector sees neither its name no
   expect(await copied(page)).toEqual([`${SHOWN}/e#${secret}`]);
   await button(page, "Back", true).click();
   // The site itself opens what was sent from here.
-  await page.goto(`${SERVER}/e#${secret}`);
+  await page.goto(`${SITE}/e#${secret}`);
   await expect(page.getByRole("button", { name: "Copy diário secreto!" })).toBeVisible();
   expect(calls.length).toBeGreaterThan(3);
   for (const call of calls) {
@@ -555,7 +443,7 @@ test("an encrypted box's view-only link is made here, and shows what comes next"
   await button(page, "Back", true).click();
   await write("depois");
 
-  await page.goto(link.replace(SHOWN, SERVER));
+  await page.goto(link.replace(SHOWN, SITE));
   await expect(button(page, "Copy antes")).toBeVisible();
   await expect(button(page, "Copy depois")).toBeVisible();
   await expect(button(page, "Write")).toHaveCount(0);

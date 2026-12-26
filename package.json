@@ -16,7 +16,10 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "version": "bun ops/version.ts && git add src/sdk/k.mjs public/k.mjs",
-    "test:browser": "bun run build && bun run build:claude && playwright test"
+    "test:browser": "bun run build && bun run build:claude && playwright test --project=chrome --project=firefox",
+    "test:screens": "bun run build:claude && playwright test --project=screens",
+    "test:speed": "playwright test --project=speed",
+    "check": "bun --no-env-file ops/check.ts"
   },
   "dependencies": {
     "hono": "^4.13.13",

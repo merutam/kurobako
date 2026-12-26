@@ -159,17 +159,36 @@ Kurobako's own is the color of each kind of item.
 ## Checks
 
 ```sh
+bun run check          # all of the below, side by side where it can (--quick: no browsers)
+
 bun run test           # build, Workers (vitest) and Bun tests
 bun run typecheck
 bun run lint
-bun run test:browser   # Playwright; needs Chromium: bunx playwright install chromium
+bun run test:browser   # what the pages do, in Chrome and Firefox
+bun run test:screens   # how they look, against the pictures kept on this machine
+bun run test:speed     # how fast they answer, against the times kept on this machine
 ```
+
+`bunx playwright install chromium` brings a Chromium; Firefox is the installed
+one. On NixOS both are the system's, found by themselves
+(`PLAYWRIGHT_CHROMIUM_EXECUTABLE` and `PLAYWRIGHT_FIREFOX_EXECUTABLE` name others).
 
 `test/shared/` runs against both the Worker and Bun; `test/bun/` is the Bun
 server end to end (each file starts its own server from `harness.ts`);
 `test/regressions.test.ts` holds focused regressions; `test/browser/` drives
-the pages. On NixOS, point Playwright at a system browser with
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+the pages.
+
+Pictures and times depend on the machine's fonts, browser and processor, so they
+are kept in `.checks/`, out of git. Take them from code known to be good, before
+a change: `bun run test:screens --update-snapshots`, and the same with
+`test:speed`. Each picture that changed is in `test-results/`, with what it was
+and the difference. A new picture is kept as it is seen, and the test fails that
+once, to say so.
+
+The boxes in the pictures are those of `test/browser/still-server.ts`: its clock
+stands still and its chance is always the same. A new state of a page is one more
+line in `SCREENS` (`screens.spec.ts`). Firefox has a few limits in Playwright
+(real touches, what a request carries, JavaScript off): each test says its own.
 
 The build fails when a page's first JavaScript passes 120 kB minified and
 prints what each script and its styles weigh. `bun run sizes` tells what each

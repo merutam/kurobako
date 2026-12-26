@@ -3,6 +3,8 @@
 
 // The app as the site's page of a box, plain and encrypted.
 import { expect, type Page, test } from "@playwright/test";
+import { swipe } from "./hands";
+import { allowClipboard } from "./shared";
 
 const SITE = "http://127.0.0.1:33110";
 const PHONE = { width: 390, height: 780 };
@@ -29,7 +31,7 @@ const png = Buffer.from(
 const clipboardOf = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
 test.beforeEach(async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
+  await allowClipboard(context);
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (event) => {
       throw new Error(`Refused by the policy: ${event.violatedDirective} ${event.blockedURI}`);
@@ -86,7 +88,8 @@ for (const [device, viewport] of [
       await button(page, name).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
-      if (name === "Access log") await expect(dialog.getByText("Mozilla").first()).toBeVisible();
+      if (name === "Access log")
+        await expect(dialog.getByText(/Mozilla|Firefox/).first()).toBeVisible();
       expect(await wide(), name).toEqual([]);
       await shot(page, `${device}-${name.replaceAll(" ", "-")}`);
       await button(page, "Back", true).click();
@@ -813,6 +816,7 @@ test("a recording plays, damage is told, and a PDF opens in the browser's reader
 
 test("installed, a page of the site takes the box's place, and Back brings it back live", async ({
   page,
+  browserName,
 }) => {
   await page.addInitScript(() => {
     const { matchMedia } = window;
@@ -822,21 +826,47 @@ test("installed, a page of the site takes the box's place, and Back brings it ba
   await page.setViewportSize({ width: 1280, height: 800 });
   const box = fresh();
   await put(box, "antes");
-  const [socket] = await Promise.all([page.waitForEvent("websocket"), page.goto(`${SITE}/${box}`)]);
+  if (browserName === "firefox") {
+    // It keeps only a page that has no connection left. Playwright cannot see into a kept one:
+    // the page itself says, to its box, that it was kept and got what came later.
+    await page.addInitScript(() => {
+      window.addEventListener("pageshow", ({ persisted }) => {
+        if (!persisted) return;
+        const look = setInterval(() => {
+          if (!document.querySelector('[aria-label="Copy depois"]')) return;
+          clearInterval(look);
+          void fetch(`${window.location.pathname}/new`, { method: "POST", body: "chegou" });
+        }, 50);
+      });
+    });
+    await page.goto(`${SITE}/${box}`);
+  } else {
+    const [socket] = await Promise.all([
+      page.waitForEvent("websocket"),
+      page.goto(`${SITE}/${box}`),
+    ]);
+    // So it ends before the page goes.
+    let ended = false;
+    socket.on("close", () => {
+      ended = true;
+    });
+    await page.route(`**/${box}/ls`, (route) => {
+      expect(ended).toBe(true);
+      return route.continue();
+    });
+  }
   await expect(button(page, "Copy antes")).toBeVisible();
   await button(page, "Backup").click();
-  // Firefox keeps only a page that has no connection left: it ends before the page goes.
-  let ended = false;
-  socket.on("close", () => {
-    ended = true;
-  });
-  await page.route(`**/${box}/ls`, (route) => {
-    expect(ended).toBe(true);
-    return route.continue();
-  });
   await page.getByRole("link", { name: "Items as JSON" }).click();
   await expect(page).toHaveURL(`${SITE}/${box}/ls`);
-  await page.goBack();
+  // Not goBack(), which waits for the page to load: a kept one does not.
+  await page.evaluate(() => window.history.back());
+  if (browserName === "firefox") {
+    await put(box, "depois");
+    const texts = async () => (await itemsOf(box)).map(({ text }) => text);
+    await expect.poll(texts).toEqual(["chegou", "depois", "antes"]);
+    return;
+  }
   await expect(button(page, "Copy antes")).toBeVisible();
   await put(box, "depois");
   await expect(button(page, "Copy depois")).toBeVisible();
@@ -886,27 +916,16 @@ test("dots, keys and a finger go from one picture to the next, in the wall's ord
     undefined,
   );
 
-  const touch = await page.context().newCDPSession(page);
-  const swipe = async (fromX: number, toX: number, toY = 300) => {
-    const at = (x: number, y: number) => ({ touchPoints: [{ x, y }] });
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", ...at(fromX, 300) });
-    for (let step = 1; step <= 5; step += 1) {
-      const part = step / 5;
-      await touch.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        ...at(fromX + (toX - fromX) * part, 300 + (toY - 300) * part),
-      });
-    }
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  };
-  await swipe(100, 300);
+  const drag = (fromX: number, toX: number, toY = 300) =>
+    swipe(page, { x: fromX, y: 300 }, { x: toX, y: toY });
+  await drag(100, 300);
   await showing("two.png");
-  await swipe(300, 100);
+  await drag(300, 100);
   await showing("three.png");
   // Too short, past the last one, or downwards: it stays.
-  await swipe(100, 130);
-  await swipe(300, 100);
-  await swipe(100, 180, 600);
+  await drag(100, 130);
+  await drag(300, 100);
+  await drag(100, 180, 600);
   await showing("three.png");
 
   // Nothing moves behind the menu, where arrows belong to the name being typed.

@@ -11,6 +11,11 @@ import css from "./text-field.module.css";
 const SLOW_MS = 12;
 const PAUSE_MS = 300;
 
+/** The copy goes as far down as the field. */
+const follow = (copy: HTMLElement, field: HTMLTextAreaElement) => {
+  copy.style.transform = `translateY(${-field.scrollTop}px)`;
+};
+
 /**
  * Where a text is written. One of a format is colored as it is typed: the letters of the field are
  * transparent, and a copy under them, letter by letter in the same place, has the colors.
@@ -41,6 +46,9 @@ export const TextField = ({
       else node.innerHTML = html;
       // An empty last line would take no room.
       node.append(" ");
+      // The field may have been scrolled before there was a copy: Firefox does not say so again.
+      const area = node.parentElement?.nextElementSibling;
+      if (area instanceof HTMLTextAreaElement) follow(node, area);
     };
     const color = () => {
       const start = performance.now();
@@ -65,8 +73,7 @@ export const TextField = ({
         ref={field}
         value={value}
         onScroll={({ currentTarget }) => {
-          if (copy.current)
-            copy.current.style.transform = `translateY(${-currentTarget.scrollTop}px)`;
+          if (copy.current) follow(copy.current, currentTarget);
         }}
       />
     </div>

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { encryptedLinks, SITE, shot } from "./shared";
+import { allowClipboard, encryptedLinks, SITE, shot } from "./shared";
 
 /** Longer than what a list has whole. */
 const LONG = "# Notes\n".repeat(10_000);
@@ -72,7 +72,7 @@ test("a view shows its box's items, for reading only", async ({ page }) => {
 });
 
 test("what is sent later shows when the view is looked at again", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
+  await allowClipboard(context);
   const { ns } = await openView(page);
   await page.request.post(`${SITE}/${ns}/new`, {
     headers: { "Content-Type": "text/plain" },

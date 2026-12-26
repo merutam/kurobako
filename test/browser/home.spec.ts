@@ -3,6 +3,7 @@
 
 // The home page and the documents, in the app's layout.
 import { expect, type Page, test } from "@playwright/test";
+import { paste } from "./hands";
 
 const SITE = "http://127.0.0.1:33110";
 const PHONE = { width: 390, height: 780 };
@@ -14,14 +15,6 @@ const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-const paste = (page: Page, text: string) =>
-  page.evaluate((contents) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", contents);
-    document.body.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-    );
-  }, text);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const ready = (page: Page) => expect(button(page, "Paste")).toBeVisible();
 
@@ -185,10 +178,10 @@ test("a box, home and the documents have the same side, in the same place", asyn
       expect(
         await title.evaluate((node) => {
           const { fontFamily, fontSize, fontWeight } = getComputedStyle(node);
-          return `${fontFamily.split(",")[0]} ${fontSize} ${fontWeight}`;
+          return `${fontFamily.split(",")[0]?.replaceAll('"', "")} ${fontSize} ${fontWeight}`;
         }),
         path,
-      ).toBe('"Zen Maru Gothic" 30px 700');
+      ).toBe("Zen Maru Gothic 30px 700");
       const shell = await page.locator(".shell").boundingBox();
       places.push(JSON.stringify([brand, paste, shell?.x, shell?.width]));
       expect(shell?.width).toBeLessThanOrEqual(1280);
