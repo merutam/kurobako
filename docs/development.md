@@ -74,6 +74,9 @@ JSX. Bun and Cloudflare share everything but their adapters.
   in (`Panel`'s `typing`) start at the top, with the field and its buttons first.
 - What only one place has (the site or Claude) is together in the menu, after the
   box's own rows and above Theme (`components/box-tools.tsx`).
+- Texts are written in one field (`components/text-field.tsx`): of a format, its
+  letters are transparent over a colored copy, so nothing in the copy may change
+  a letter's width.
 - `client/lib/modes.js` documents what a box and a shared link have in common.
 - `NamespaceCore` is one Durable Object (one SQLite file on Bun). Its tables
   have their own modules beside it; the Cloudflare adapter serializes domain

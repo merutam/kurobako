@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.box {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--fill);
+
+  & textarea,
+  & .copy {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 14px 16px;
+    /* The scroll bar takes the same room from both, there or not. */
+    overflow: hidden auto;
+    scrollbar-gutter: stable;
+    border: 0;
+    background: none;
+    font: 500 var(--t-md) / 1.45 var(--sans);
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+    resize: none;
+  }
+  & textarea:focus-visible {
+    outline: 0;
+  }
+  & textarea::placeholder {
+    color: var(--mute);
+  }
+}
+.colored {
+  & textarea,
+  & .copy {
+    font-family: var(--mono);
+    font-variant-ligatures: none;
+  }
+  & textarea {
+    color: transparent;
+    caret-color: var(--ink);
+
+    /* Over the copy, whose letters must still be read. */
+    &::selection {
+      background: color-mix(in srgb, var(--ink) 25%, transparent);
+      color: transparent;
+    }
+  }
+  & .copy {
+    overflow: hidden;
+    pointer-events: none;
+
+    & code {
+      display: block;
+      font: inherit;
+    }
+    /* As wide as the field's own letters: heavier or slanted ones would drift from the caret. */
+    & * {
+      font-weight: inherit;
+      font-style: inherit;
+    }
+    & :global(.hljs-strong),
+    & :global(.hljs-section) {
+      -webkit-text-stroke: 0.5px;
+    }
+  }
+}

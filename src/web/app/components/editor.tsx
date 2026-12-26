@@ -10,6 +10,7 @@ import { Button } from "./button";
 import { Panel } from "./panel";
 import { Format } from "./send-options";
 import options from "./send-options.module.css";
+import { TextField } from "./text-field";
 import css from "./writer.module.css";
 
 /** A text's name in another format; "" for the name it has by itself. */
@@ -60,9 +61,10 @@ export const Editor = ({
   return (
     <Panel label="Edit" tall onClose={leave}>
       <div class={css.writer}>
-        <textarea
-          ref={field}
-          class={css.field}
+        <TextField
+          field={field}
+          className={css.field}
+          extension={format}
           aria-label="Text"
           value={text}
           onInput={(event) => {

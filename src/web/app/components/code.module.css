@@ -4,36 +4,39 @@
 /* Always on a tile's light ground. */
 .code {
   margin: 0;
+  color-scheme: light;
   font: 500 var(--t-sm) / 1.5 var(--mono);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-
+}
+.colors {
   & :global(.hljs-comment),
   & :global(.hljs-quote) {
-    color: #6b6862;
+    color: light-dark(#6b6862, #a8a298);
   }
   & :global(.hljs-keyword),
   & :global(.hljs-selector-tag),
   & :global(.hljs-section),
   & :global(.hljs-tag),
   & :global(.hljs-name) {
-    color: #7a2f8f;
+    color: light-dark(#7a2f8f, #d9a8ec);
   }
   & :global(.hljs-string),
   & :global(.hljs-addition),
   & :global(.hljs-code) {
-    color: #1f6b3a;
+    color: light-dark(#1f6b3a, #8ed3a0);
   }
   & :global(.hljs-number),
   & :global(.hljs-literal),
+  & :global(.hljs-bullet),
   & :global(.hljs-deletion) {
-    color: #a83218;
+    color: light-dark(#a83218, #f3a78f);
   }
   & :global(.hljs-title),
   & :global(.hljs-attr),
   & :global(.hljs-built_in),
   & :global(.hljs-link) {
-    color: #0b56a0;
+    color: light-dark(#0b56a0, #97c1f7);
   }
   & :global(.hljs-strong),
   & :global(.hljs-section) {

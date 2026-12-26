@@ -282,6 +282,55 @@ test("a random name opens an encrypted box, whose name and contents stay here", 
   expect(asked.join()).not.toContain("diário");
 });
 
+test("a text of a format is colored while it is written, letter for letter", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  const text =
+    "# Título\n\nUm **negrito bem comprido** e um `código`, até passar da linha. ".repeat(8);
+  await put(box, `${text}\n`, { "X-Text-Name": "notas.md" });
+  await page.goto(`${SITE}/${box}`);
+  await button(page, "More about # Título").click();
+  await button(page, "Edit").click();
+  const field = page.getByLabel("Text", { exact: true });
+  const copy = page.locator("dialog pre code");
+  await expect(copy.locator(".hljs-section").first()).toHaveText("# Título");
+  await expect(copy.locator(".hljs-strong").first()).toHaveText("**negrito bem comprido**");
+  /** The copy has the field's text in the same lines, and as far down. */
+  const same = () =>
+    field.evaluate((area: HTMLTextAreaElement) => {
+      const copy = area.previousElementSibling as HTMLElement;
+      const code = copy.firstElementChild as HTMLElement;
+      const moved = new DOMMatrix(getComputedStyle(code).transform).f;
+      return {
+        text: code.textContent === `${area.value} `,
+        height: Math.abs(code.offsetHeight + 28 - area.scrollHeight) <= 1,
+        scroll: Math.abs(moved + area.scrollTop) <= 1,
+      };
+    });
+  const FINE = { text: true, height: true, scroll: true };
+  await expect.poll(same).toEqual(FINE);
+  await page.keyboard.type("- item **novo**\n");
+  await expect(copy).toContainText("- item **novo**");
+  await expect.poll(same).toEqual(FINE);
+  await expect(field).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await shot(page, "edit-colored");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await shot(page, "edit-colored-dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  // Plain again: the field's own letters.
+  await page.getByLabel("Format").selectOption("Plain text");
+  await expect(copy).toHaveCount(0);
+  await expect(field).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await button(page, "Cancel").click();
+  await button(page, "Tap again to discard").click();
+
+  // And a new one, as soon as its format is chosen.
+  await button(page, "Write").click();
+  await page.keyboard.type("select 1");
+  await page.getByLabel("Format").selectOption("SQL");
+  await expect(copy.locator(".hljs-keyword")).toHaveText("select");
+});
+
 test("on its side, a phone's keyboard leaves in sight what one types and sends with", async ({
   page,
 }) => {

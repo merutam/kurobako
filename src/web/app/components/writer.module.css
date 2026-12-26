@@ -2,23 +2,7 @@
    Copyright (C) 2026 Kurobako contributors */
 
 .field {
-  display: block;
-  width: 100%;
   height: 26dvh;
-  padding: 14px 16px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: var(--fill);
-  font-size: var(--t-md);
-  line-height: 1.45;
-  resize: none;
-
-  &:focus-visible {
-    outline: 0;
-  }
-  &::placeholder {
-    color: var(--mute);
-  }
 }
 .files {
   display: flex;

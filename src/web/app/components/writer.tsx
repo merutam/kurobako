@@ -9,6 +9,7 @@ import { Button, FileButton } from "./button";
 import { Icon } from "./icon";
 import { Panel } from "./panel";
 import { SendOptions } from "./send-options";
+import { TextField } from "./text-field";
 import css from "./writer.module.css";
 
 export type Draft = {
@@ -95,9 +96,10 @@ export const Writer = ({
   return (
     <Panel label={pasting ? "Paste to send" : "New"} tall onClose={onClose}>
       <div class={css.writer}>
-        <textarea
-          ref={field}
-          class={css.field}
+        <TextField
+          field={field}
+          className={css.field}
+          extension={settings.burn ? "" : settings.format}
           aria-label="Text to send"
           placeholder={
             pasting ? "Hold here, then tap Paste. It sends right away." : "Write something"
