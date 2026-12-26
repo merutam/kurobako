@@ -11,9 +11,7 @@
 //   node k.mjs -d 'hello' https://<site>/e#<name>/new
 //
 // PBKDF2 turns the secret name into K; HKDF derives the namespace key and the
-// write key; the ID is a one-way hash of the write key. A read-only link
-// carries the ID and namespace key, never K, so it cannot lead to the write
-// key. Salt, iterations and HKDF labels are protocol: changing them makes
+// write key; the ID is a one-way hash of the write key. Salt, iterations and HKDF labels are protocol: changing them makes
 // every encrypted namespace unreadable.
 //
 // Each item has its own random key, wrapped by the namespace key (AES-KW), so
@@ -309,16 +307,11 @@ export const defaultTextName = (text) => {
   return (space > 0 ? cut.slice(0, space) : cut).replace(/[\s,.;:!?–—-]+$/u, "");
 };
 
-/** "name/path", or a read-only link's "/token/path". */
+/** "name/path". */
 export const splitFragment = (fragment) => {
   if (fragment.startsWith(NAME_PATH_SEPARATOR)) {
-    const rest = fragment.slice(1);
-    const cut = rest.indexOf(NAME_PATH_SEPARATOR);
-    return {
-      name: "",
-      readToken: cut === -1 ? rest : rest.slice(0, cut),
-      path: cut === -1 ? "" : rest.slice(cut + 1),
-    };
+    // Once a link with the namespace's own key, which nothing could take back.
+    throw new Error("This kind of view-only link no longer opens. Ask for a new one.");
   }
   const cut = fragment.indexOf(NAME_PATH_SEPARATOR);
   const name = cut === -1 ? fragment : fragment.slice(0, cut);
@@ -387,42 +380,19 @@ export const openSealedSpace = async (secretName) => {
   return spaceOf(keys.id, keys.namespaceKey, toBase64Url(keys.writeKey), keys.secret);
 };
 
-/** base64url(ID ‖ namespace key): it reads everything but cannot write. */
-export const openReadOnlySpace = async (token) => {
-  if (!encryptionAvailable()) {
-    throw new Error("Encryption needs a secure (https) connection.");
-  }
-  let bytes;
-  try {
-    bytes = fromBase64Url(token);
-  } catch {
-    bytes = new Uint8Array();
-  }
-  if (bytes.length !== ID_BYTES + NAMESPACE_KEY_BYTES) {
-    throw new Error("This read-only link is incomplete or damaged.");
-  }
-  return spaceOf(bytes.subarray(0, ID_BYTES), bytes.subarray(ID_BYTES), null);
-};
-
-/** `writeKey` is null by a read-only link. */
-const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret = null) => {
+const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret) => {
   const namespaceKey = await importWrappingKey(namespaceKeyBytes);
-  const readToken = new Uint8Array(ID_BYTES + NAMESPACE_KEY_BYTES);
-  readToken.set(idBytes);
-  readToken.set(namespaceKeyBytes, ID_BYTES);
 
   return {
     id: toBase64Url(idBytes),
     writeKey,
-    readToken: toBase64Url(readToken),
 
     /** A fresh view ID derives a distinct read key without disclosing the namespace key. */
     viewKey: async (viewId) => {
-      if (!secret || !/^[A-Za-z0-9_-]{22}$/.test(viewId)) throw new Error("Invalid view ID.");
+      if (!/^[A-Za-z0-9_-]{22}$/.test(viewId)) throw new Error("Invalid view ID.");
       return toBase64Url(await hkdf(secret, `kurobako/v6/view/${viewId}`, 16));
     },
     sealViewEntry: async (viewId, keyText) => {
-      if (!secret) throw new Error("A read-only link cannot create a view entry.");
       return sealViewEntry(await hkdf(secret, `kurobako/v6/view/${viewId}`, 16), viewId, keyText);
     },
 
@@ -608,7 +578,6 @@ const HELP_SECTIONS = [
       ["<site>/i/<token>#<key>", "a shared item; /ls for JSON"],
       ["<site>/v/<token>#<view-key>", "a shared view, one line per item; /ls for JSON"],
       ["<site>/v/<token>#<view-key>/2", "one of its items, as in a namespace (/c, /d, .json, /s)"],
-      ["<site>/e#/<token>", "an older read-only link: reads, cannot write"],
     ],
   ],
   [
@@ -842,9 +811,8 @@ const parseLink = (text) => {
   // A site may live under a path (https://example.com/k).
   const sealed = /^((?:\/[^/]+)*)\/e$/.exec(url.pathname);
   if (sealed && fragment) {
-    const { name, readToken, path } = splitFragment(fragment);
+    const { name, path } = splitFragment(fragment);
     const site = `${url.origin}${sealed[1]}`;
-    if (readToken !== undefined) return { kind: "sealed", site, name: "", readToken, path };
     const problem = secretNameProblem(name);
     if (problem) throw new Error(problem);
     return { kind: "sealed", site, name, path };
@@ -1634,16 +1602,13 @@ const localRequest = async (text, options) => {
 
   if (fragment || envSecret) {
     const secret = fragment?.name || envSecret;
-    const problem = fragment?.readToken === undefined && secretNameProblem(secret);
+    const problem = secretNameProblem(secret);
     if (problem) {
       throw new Error(
         "Give the backup's secret name after the path, as './backup#secret name', or in KUROBAKO_SECRET.",
       );
     }
-    const space =
-      fragment?.readToken !== undefined
-        ? await openReadOnlySpace(fragment.readToken)
-        : await openSealedSpace(secret);
+    const space = await openSealedSpace(secret);
     const namespace = manifest.namespaces.find(
       (candidate) => candidate?.space === "sealed" && candidate.name === space.id,
     );
@@ -1863,11 +1828,10 @@ const edit = async (space, site, selector, options) => {
 // ============================================================================
 
 /** As the plain API answers, so the same commands work on both. */
-const sealedRequest = async ({ site, name, readToken, path: fullPath }, options) => {
+const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   await requireProtocol(`${site}/e`);
   const { path, query, first, second, extra } = parseNamespacePath(fullPath);
-  const space =
-    readToken !== undefined ? await openReadOnlySpace(readToken) : await openSealedSpace(name);
+  const space = await openSealedSpace(name);
   namespaceWriteKey = space.writeKey;
   const base = `${site}/e/${space.id}`;
   const { method } = options;
@@ -2448,10 +2412,7 @@ const playable = async (link) => {
     ) {
       throw new Error("serve and play take one item's link: <site>/e#<name>/<item>.");
     }
-    const space =
-      target.readToken !== undefined
-        ? await openReadOnlySpace(target.readToken)
-        : await openSealedSpace(target.name);
+    const space = await openSealedSpace(target.name);
     const entry = await findEntry(space, target.site, first);
     ({ item, opened, contentUrl } = entry);
   }

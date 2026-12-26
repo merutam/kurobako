@@ -46,7 +46,7 @@ const openBox = async (call: Call, box: string): Promise<Source> => {
   const modeAt = (address: string) => {
     const { origin, pathname } = new URL(address);
     const site = pathname.replace(/\/$/, "");
-    return sealedMode({ secretName: secretOf(box), readToken: "" }, writeHeaders, {
+    return sealedMode({ secretName: secretOf(box) }, writeHeaders, {
       request,
       origin,
       site,

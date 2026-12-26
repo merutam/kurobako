@@ -11,9 +11,7 @@ export const isEncrypted = (box: string) => box.startsWith(ENCRYPTED);
 /** The secret name of an encrypted box. */
 export const secretOf = (box: string) => box.slice(ENCRYPTED.length);
 export const encryptedBox = (secret: string) => ENCRYPTED + secret;
-/** One opened by its link for reading has no name to show. */
-export const boxTitle = (box: string) =>
-  box.startsWith(`${ENCRYPTED}/`) ? "Encrypted box" : `/${box}`;
+export const boxTitle = (box: string) => `/${box}`;
 
 /** The box of a typed name, or what is wrong with it. */
 export const boxFrom = (typed: string, encrypted: boolean): { box: string } | { wrong: string } => {

@@ -5,5 +5,4 @@
 import "./parts/theme.js";
 import "./parts/last-box.js";
 import "./parts/on-this-page.js";
-import "./parts/read-link.js";
 import "./parts/service-worker.js";

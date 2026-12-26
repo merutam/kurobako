@@ -33,7 +33,7 @@ export type Listing = {
   limits: Limits | null;
   /** Its log and its items as JSON, as pages; its items as one file. */
   links: { log: string; json: string; backup: string };
-  /** An encrypted box's own link for reading only. Any other needs a view made. */
+  /** Of a view, its own link. A box needs one made. */
   viewUrl?: string;
   /** Opened by that link. */
   readOnly?: boolean;

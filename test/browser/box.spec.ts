@@ -265,8 +265,10 @@ test("a random name opens an encrypted box, whose name and contents stay here", 
   await button(page, "Close").click();
   await button(page, "Share this box").click();
   await button(page, "View only").click();
+  await button(page, "Make a view-only link").click();
   await button(page, "Copy link").click();
   const link = await clipboardOf(page);
+  expect(link).toMatch(/\/v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
   expect(link).not.toContain(secret);
   const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(kept).not.toContain(secret);
@@ -435,6 +437,12 @@ test("a photo that does not come keeps its blur, with its name", async ({ page }
   await expect(page.locator("li img")).toHaveCount(0);
   await expect(page.locator("li").getByText("praia.png")).toHaveCSS("opacity", "1");
   await shot(page, "blur-only");
+});
+
+test("a former view-only link says that it no longer opens", async ({ page }) => {
+  await page.goto(`${SITE}/e#/PSQbmOAAKv22JHSTgC4bTUcJx94Ao0zZu4I6mlcRtUQ`);
+  await expect(page.getByText("no longer opens. Ask for a new one.")).toBeVisible();
+  await expect(page.getByLabel("Box name")).toBeVisible();
 });
 
 test("a wrong or missing secret name asks for one", async ({ page }) => {

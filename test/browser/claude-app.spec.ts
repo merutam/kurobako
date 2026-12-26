@@ -529,3 +529,35 @@ test("a reload brings a draft back, but Claude is given nothing of an encrypted 
   await expect.poll(kept).toEqual({ box: null, text: "" });
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("secret");
 });
+
+test("an encrypted box's view-only link is made here, and shows what comes next", async ({
+  page,
+}) => {
+  await open(page, { box: fresh() });
+  await button(page, "Open a box").click();
+  await page.getByRole("checkbox", { name: "Encrypted" }).check();
+  await button(page, "Random name").click();
+  const secret = await page.getByLabel("Box name").inputValue();
+  await button(page, "Open", true).click();
+  const write = async (text: string) => {
+    await button(page, "Write").click();
+    await page.keyboard.type(text);
+    await button(page, "Send", true).click();
+    await expect(button(page, `Copy ${text}`)).toBeVisible();
+  };
+  await write("antes");
+  await button(page, "Share this box").click();
+  await button(page, "View only").click();
+  await button(page, "Make a view-only link").click();
+  await button(page, "Copy link").click();
+  const [link = ""] = await copied(page);
+  expect(link).toMatch(/\/v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
+  await button(page, "Back", true).click();
+  await write("depois");
+
+  await page.goto(link.replace(SHOWN, SERVER));
+  await expect(button(page, "Copy antes")).toBeVisible();
+  await expect(button(page, "Copy depois")).toBeVisible();
+  await expect(button(page, "Write")).toHaveCount(0);
+  expect(await page.content()).not.toContain(secret);
+});

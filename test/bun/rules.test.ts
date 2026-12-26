@@ -17,7 +17,6 @@ import {
   fileMetadata,
   PROTOCOL as K_PROTOCOL,
   VERSION as K_VERSION,
-  openReadOnlySpace,
   openSealedSpace,
   openSegments,
   openSharedItem,
@@ -214,7 +213,6 @@ describe("rules kept in two places", () => {
     expect(id.toString("base64url")).toBe(vector("id"));
     expect(namespaceKey.toString("hex")).toBe(vector("namespace-key"));
     expect(writeKey.toString("base64url")).toBe(vector("write-key"));
-    expect(Buffer.concat([id, namespaceKey]).toString("base64url")).toBe(vector("read-token"));
 
     const seal = (key: Uint8Array, ivStart: number, label: string, plain: Uint8Array) => {
       const iv = Uint8Array.from({ length: 12 }, (_, index) => ivStart + index);
@@ -276,11 +274,6 @@ describe("rules kept in two places", () => {
     const space = await openSealedSpace(typed);
     expect(space.id).toBe(vector("id"));
     expect(space.writeKey).toBe(vector("write-key"));
-    expect(space.readToken).toBe(vector("read-token"));
-    // A read-only link opens the same namespace, with no key to write.
-    const reader = await openReadOnlySpace(vector("read-token"));
-    expect(reader.id).toBe(vector("id"));
-    expect(reader.writeKey).toBeNull();
     const header = `${vector("wrapped")}.${vector("sealed-metadata")}`;
     const sealedSize = Buffer.from(vector("body"), "base64url").byteLength;
     expect(sealedSize).toBe(21);

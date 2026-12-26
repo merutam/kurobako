@@ -7,7 +7,6 @@ import {
   defaultTextName,
   fileMetadata,
   newViewId,
-  openReadOnlySpace,
   openSealedSpace,
 } from "../../../sdk/k.mjs";
 import { SITE, request as siteRequest } from "./common.js";
@@ -151,14 +150,13 @@ export const plainMode = (namespace, writeHeaders) => {
 
 /** @returns {Promise<Mode>} */
 export const sealedMode = async (
-  { secretName, readToken },
+  { secretName },
   writeHeaders,
   // Claude's page reaches the site through its connector instead (src/web/app/sources/claude.ts).
   { request, origin, site } = { request: siteRequest, origin: window.location.origin, site: SITE },
 ) => {
-  const space = readToken ? await openReadOnlySpace(readToken) : await openSealedSpace(secretName);
+  const space = await openSealedSpace(secretName);
   const basePath = `${site}/e/${space.id}`;
-  const readOnlyUrl = `${origin}${site}/e#/${space.readToken}`;
   /** Keyed on the header, which a rename changes. */
   const openedItems = new Map();
   const openItem = (item) => {
@@ -217,13 +215,12 @@ export const sealedMode = async (
   return {
     basePath,
     pushKey: `sealed:${space.id}`,
-    title: readToken ? "Encrypted namespace" : `/e#${secretName}`,
+    title: `/e#${secretName}`,
     encrypted: true,
     // The limit counts the sealed body: a tag for every 64 KiB.
     fileLimit: (maxFileBytes) => contentSize(maxFileBytes),
-    shareUrl: readToken ? readOnlyUrl : `${origin}${site}/e#${encodeURIComponent(secretName)}`,
+    shareUrl: `${origin}${site}/e#${encodeURIComponent(secretName)}`,
     writeKey: space.writeKey,
-    readOnlyUrl,
     createView: async () => {
       const { items, views } = await (
         await request(`${basePath}/views`, { headers: writeHeaders() })

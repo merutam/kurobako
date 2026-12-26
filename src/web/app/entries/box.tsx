@@ -24,8 +24,9 @@ const boxOfPage = () => {
   if (path !== "/e") return { box: decodeURIComponent(path.split("/")[1] ?? "") };
   const { hash } = window.location;
   if (hash.length < 2) return { wrong: "" };
-  // A link for reading only.
-  if (hash.startsWith("#/")) return { box: encryptedBox(hash.slice(1)) };
+  if (hash.startsWith("#/")) {
+    return { wrong: "This kind of view-only link no longer opens. Ask for a new one." };
+  }
   return boxFrom(encryptedBox(decodeURIComponent(hash.slice(1))), true);
 };
 
@@ -63,7 +64,7 @@ window.addEventListener("hashchange", () => window.location.reload());
 const open = async (box: string) => {
   const shareId = take("share");
   const start = { item: take("copy"), ...(shareId ? await sharedOf(shareId) : {}) };
-  if (isEncrypted(box) && !box.startsWith("e#/")) document.title = `/${box} · Kurobako`;
+  if (isEncrypted(box)) document.title = `/${box} · Kurobako`;
   const source = await siteSource(box, readConfig(), embedded());
   places.remember(box);
   draw(source, box, "", start);

@@ -608,11 +608,6 @@
     <code>Write-Key</code> by hashing it the same way, so it needs nothing
     stored to accept the first write.
   </li>
-  <li>
-    A <strong>read-only link</strong>, <code>/e#/&lt;token&gt;</code>,
-    carries base64url(namespace ID ‖ namespace key). It reads everything and
-    cannot write.
-  </li>
 </ol>
 <p>
   The name is the only secret. Anyone with a copy of the server's data can
@@ -730,10 +725,6 @@
       <tr>
         <th scope="row">Write key</th>
         <td><code data-vector="write-key">dt58FtvGKfYf65PBO3ZGow</code> (base64url)</td>
-      </tr>
-      <tr>
-        <th scope="row">Read-only link</th>
-        <td><code>/e#/</code><code data-vector="read-token">PSQbmOAAKv22JHSTgC4bTUcJx94Ao0zZu4I6mlcRtUQ</code></td>
       </tr>
       <tr>
         <th scope="row">Item key</th>

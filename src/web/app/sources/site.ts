@@ -17,8 +17,8 @@ export const siteMode = async (box: string): Promise<Mode> => {
   let key: string | null | undefined;
   const writeHeaders = () => (key ? { "Write-Key": key } : {});
   if (!isEncrypted(box)) return plainMode(box, writeHeaders) as Mode;
-  const { name: secretName, readToken } = splitFragment(secretOf(box));
-  const mode = (await sealedMode({ secretName, readToken }, writeHeaders)) as Mode;
+  const { name: secretName } = splitFragment(secretOf(box));
+  const mode = (await sealedMode({ secretName }, writeHeaders)) as Mode;
   key = mode.writeKey;
   return mode;
 };
