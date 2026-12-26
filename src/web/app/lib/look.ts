@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Kurobako contributors
+
+// How the app looks on this device: a theme, by day or by night.
+import { recall, remember } from "./stored";
+
+export const LOOKS = [
+  ["paper", "Paper"],
+  ["sakura", "Sakura"],
+  ["momiji", "Momiji"],
+] as const;
+export const MODES = [
+  ["auto", "Auto"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+] as const;
+export type Look = {
+  theme: (typeof LOOKS)[number][0];
+  mode: (typeof MODES)[number][0];
+};
+
+const KEY = "kurobako-look";
+/** The site's own, which its other pages follow too; "auto" is none. */
+const MODE_KEY = "kurobako-theme";
+const isTheme = (value: unknown): value is Look["theme"] => LOOKS.some(([id]) => id === value);
+
+export const currentLook = (): Look => {
+  let mode: string | null = null;
+  try {
+    mode = localStorage.getItem(MODE_KEY);
+  } catch {}
+  return {
+    theme: recall(KEY, isTheme, "paper"),
+    mode: MODES.find(([id]) => id === mode)?.[0] ?? "auto",
+  };
+};
+
+export const applyLook = (look: Look) => {
+  const { dataset } = document.documentElement;
+  dataset.look = remember(KEY, look.theme);
+  dataset.mode = look.mode;
+  try {
+    if (look.mode === "auto") localStorage.removeItem(MODE_KEY);
+    else localStorage.setItem(MODE_KEY, look.mode);
+  } catch {}
+  return look;
+};

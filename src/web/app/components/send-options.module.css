@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.options {
+  display: grid;
+
+  & label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    border-top: 1px solid var(--rule);
+  }
+  & label > span {
+    flex: none;
+  }
+  & select {
+    max-width: 60%;
+    height: var(--hit-small);
+    padding: 0 36px 0 16px;
+    border: 0;
+    border-radius: 999px;
+    appearance: none;
+    background:
+      var(--fill)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")
+      no-repeat right 12px center / 16px;
+    text-overflow: ellipsis;
+  }
+  & select:disabled {
+    opacity: 0.45;
+  }
+  & option {
+    background: var(--bg);
+    color: var(--ink);
+  }
+  & input {
+    position: relative;
+    width: 52px;
+    height: 32px;
+    margin: 0;
+    border-radius: 999px;
+    appearance: none;
+    background: var(--fill-more);
+    cursor: pointer;
+  }
+  & input::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--mute);
+    transition: transform var(--slow) var(--ease);
+  }
+  & input:checked {
+    background: var(--acc);
+  }
+  & input:checked::after {
+    background: var(--on);
+    transform: translateX(20px);
+  }
+}

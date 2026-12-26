@@ -4,67 +4,35 @@
 import { readLimitedItem, type StoredItem, sharedItem } from "../../domain/model";
 import { describePlain, kindOf } from "../client/shared/item-row.js";
 import { h } from "./components/html";
-import { ItemsSection, sharedItemRow, titleOf } from "./components/items";
-import { Heading, Layout, type SiteView } from "./components/layout";
-import { MediaFeed } from "./components/media-feed";
+import type { SiteView } from "./components/layout";
+import { Page, TextPage } from "./components/page";
 
-type PlainItem = Exclude<StoredItem, { kind: "sealed" }>;
-
-/** What the open row shows before any script: the text, or the medium itself. */
-const contentOf = (item: PlainItem, text: string | null, url: string) => {
-  if (readLimitedItem(item)) return null;
+/** What shows before any script, or without one: the text, or the medium itself. */
+const contentOf = (item: StoredItem, text: string | null, url: string) => {
+  if (item.kind === "sealed") return <p>Decrypting</p>;
+  if (readLimitedItem(item)) {
+    return (
+      // Opening spends a read: a form, so neither link prefetching nor crawlers do.
+      <noscript>
+        <form id="open-limited-item" method="get" action={`${url}/d`}>
+          <button type="submit">
+            {item.readsLeft ? `Open (${item.readsLeft} left)` : "Open once"}
+          </button>
+        </form>
+      </noscript>
+    );
+  }
   if (item.kind === "text") return text === null ? null : h("pre", {}, text);
+  const { title } = describePlain(item);
   const kind = kindOf(describePlain(item));
-  if (kind === "image") return h("img", { src: `${url}/c`, alt: titleOf(item) });
-  if (kind === "video")
-    return h("video", { src: `${url}/c`, controls: true, preload: "metadata", playsinline: true });
-  if (kind === "audio") return h("audio", { src: `${url}/c`, controls: true, preload: "metadata" });
-  return null;
+  const media = { src: `${url}/c`, controls: true, preload: "metadata" };
+  if (kind === "image") return h("img", { src: `${url}/c`, alt: title });
+  if (kind === "video") return h("video", { ...media, playsinline: true });
+  if (kind === "audio") return h("audio", media);
+  return <a href={`${url}/d`}>{title}</a>;
 };
 
-/** As a shared view's list, with one row, open. */
-const SharedItemContent = ({
-  item,
-  text,
-  url,
-}: {
-  item: PlainItem;
-  text: string | null;
-  url: string;
-}) => {
-  // As the browser sees it (item-data), so both make the same row.
-  const shared = sharedItem(item);
-  const token = url.split("/").pop() ?? "";
-  return (
-    <>
-      <Heading level={1} id="item-title" jp="共有アイテム">
-        Shared item
-      </Heading>
-      <p class="intro page-meta">
-        <a href={`${url}/ls`}>as json</a>
-      </p>
-      <p id="status" class="status" role="status" aria-live="polite" />
-      <MediaFeed />
-      <ItemsSection
-        rows={sharedItemRow({ ...shared, id: token }, url, contentOf(item, text, url))}
-        size={1}
-        count="1"
-        single
-      />
-      {readLimitedItem(item) ? (
-        // Opening spends a read: a form, so neither link prefetching nor crawlers do.
-        <noscript>
-          <form id="open-limited-item" method="get" action={`${url}/d`}>
-            <button type="submit" class="primary">
-              {item.readsLeft ? `Open (${item.readsLeft} left)` : "Open once"}
-            </button>
-          </form>
-        </noscript>
-      ) : null}
-    </>
-  );
-};
-
+/** One item, as the app opens it in a box (app/entries/shared-item.tsx). */
 export const SharedItemPage = ({
   site,
   item,
@@ -76,37 +44,28 @@ export const SharedItemPage = ({
   /** When they are not inline in `item`. */
   text: string | null;
   url: string;
-}) => (
-  <Layout
-    site={site}
-    title="Shared item · Kurobako"
-    scripts={["shared-item"]}
-    data={{ id: "item-data", value: item ? sharedItem(item) : null }}
-    noIndex
-    decrypting={item?.kind === "sealed" ? "Decrypting item…" : undefined}
-  >
-    {item && item.kind !== "sealed" ? (
-      <SharedItemContent item={item} text={text} url={url} />
-    ) : (
-      <>
-        <Heading level={1} id="item-title" jp="共有アイテム">
-          Shared item
-        </Heading>
-        <p class={item ? "intro page-meta" : "intro"}>
-          {item ? (
-            <a href={`${url}/ls`}>as json</a>
-          ) : (
-            "This shared item is gone: deleted, expired or already read."
-          )}
+}) =>
+  item ? (
+    <Page
+      site={site}
+      title="Shared item · Kurobako"
+      entry="shared-item"
+      config
+      data={{ id: "item-data", value: sharedItem(item) }}
+      noIndex
+    >
+      <header class="top">
+        <h1>Shared item</h1>
+        <p class="intro">
+          <a href={`${url}/ls`}>as JSON</a>
         </p>
-        <p id="status" class="status" role="status" aria-live="polite" />
-        {item ? (
-          <>
-            <MediaFeed />
-            <ItemsSection rows={null} size={0} count="" known={false} single />
-          </>
-        ) : null}
-      </>
-    )}
-  </Layout>
-);
+      </header>
+      <main class="main shared" id="item">
+        {contentOf(item, text, url)}
+      </main>
+    </Page>
+  ) : (
+    <TextPage site={site} heading="Shared item">
+      <p class="intro">This shared item is gone: deleted, expired or already read.</p>
+    </TextPage>
+  );

@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Kurobako contributors
+
+import { deviceOf, locationOf } from "../../../domain/visits";
+// A box over one of the site's own modes (lib/modes.js): how its items are stored,
+// encrypted or not, is the mode's; how requests travel is the transport's.
+import { BUNDLE_MIME, readBundle } from "../../../protocol/bundle.js";
+import { imageAddress, objectAddress } from "../../client/lib/addresses.js";
+import { limitedItem } from "../../client/shared/item-row.js";
+import {
+  type Abilities,
+  type Contents,
+  type Item,
+  type Limits,
+  type Listing,
+  Problem,
+  type SendOptions,
+  type Source,
+  type Visitor,
+} from "./source";
+
+/** An item as the server stores it: an encrypted one says nothing of itself. */
+export type Raw = Omit<Item, "url"> & { metadata?: string };
+type Info = {
+  kind: "text" | "file" | "unreadable";
+  title: string;
+  filename?: string;
+  mime?: string;
+  size?: number;
+  isImage?: boolean;
+};
+type Settings = {
+  burn: boolean;
+  expiresIn: string | null;
+  name?: string;
+  pushSkip: string | null;
+  /** false: kept even if the same contents are there. */
+  deduplicate?: boolean;
+};
+/** What this app uses of modes.js's Mode. */
+export type Mode = {
+  basePath: string;
+  title: string;
+  encrypted: boolean;
+  shareUrl: string;
+  pushKey: string;
+  readOnlyUrl?: string;
+  writeKey?: string | null;
+  /** Where an item and its contents are, when not at its ID under the box. */
+  addressOf?(id: string): string;
+  contentsOf?(id: string): string;
+  /** A link to a view or to one item: for reading only, with no log or backup. */
+  shared?: boolean;
+  fileLimit(bytes: number): number;
+  describe(item: Raw): Promise<Info>;
+  loadText(item: Raw): Promise<string>;
+  loadBlob(item: Raw): Promise<Blob>;
+  streamOf?(item: Raw): Promise<object>;
+  sendText(text: string, settings: Settings): Promise<Response>;
+  sendFile(file: File, settings: Settings): Promise<Response>;
+  editText(
+    item: Raw,
+    text: string,
+    options: { original: string; title: string | null },
+  ): Promise<Raw>;
+  rename(item: Raw, name: string): Promise<Response>;
+  shareKey(item: Raw): Promise<string | null>;
+  createView(): Promise<string>;
+};
+export type Watch = (
+  onItems: (items: Raw[], status: string | null) => void,
+  onProblem: (problem: Problem) => void,
+) => () => void;
+
+/** Encrypted texts up to this size are opened with the list, so that a tap copies them. */
+const MAX_LISTED_TEXT_BYTES = 32_000;
+const MAX_WAITS = 3;
+
+const problemOf = (error: unknown) =>
+  error instanceof Problem ? error : new Problem((error as Error).message, true);
+const versionOf = ({ id, updatedAt, createdAt }: Item | Raw) => `${id} ${updatedAt ?? createdAt}`;
+
+/** Many files at once may reach the send limit: waits as long as the server asks, then goes on. */
+export const patiently = async (send: () => Promise<Response>) => {
+  for (let waits = 0; ; waits += 1) {
+    try {
+      return await send();
+    } catch (error) {
+      const { status, retryAfter } = error as { status?: number; retryAfter?: number };
+      if (status !== 429 || !retryAfter || waits >= MAX_WAITS) throw error;
+      await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+    }
+  }
+};
+
+export const modeSource = ({
+  mode,
+  request,
+  watch,
+  limits,
+  origin,
+  logHash = "",
+  pushSkip = () => null,
+  abilities,
+  play,
+}: {
+  mode: Mode;
+  /** Rejects unless the answer is a success. */
+  request: (url: string, options?: RequestInit) => Promise<Response>;
+  watch: Watch;
+  limits: Limits;
+  /** Before the mode's own paths. */
+  origin: string;
+  /** For the log's way back to an encrypted box. */
+  logHash?: string;
+  /** This device, so that it is not notified of its own sends. */
+  pushSkip?: () => string | null;
+  abilities: (rawOf: (item: Item) => Raw) => Abilities;
+  /** An address that plays an encrypted medium as it arrives, where there is one. */
+  play?: (stream: object) => Promise<string | null>;
+}): Source => {
+  const base = `${origin}${mode.basePath}`;
+  const readOnly = mode.writeKey !== undefined && !mode.writeKey;
+  const writeHeaders: Record<string, string> = mode.writeKey ? { "Write-Key": mode.writeKey } : {};
+  /** As each was seen, so an edit is made on that version. */
+  const raws = new Map<string, Raw>();
+  const texts = new Map<string, Promise<string | null>>();
+  const rawOf = (item: Item) => {
+    const raw = raws.get(versionOf(item));
+    if (!raw) throw new Problem("This item is no longer in the box.", true);
+    return raw;
+  };
+  const addressOf =
+    mode.addressOf ?? ((id: string) => `${mode.basePath}/${encodeURIComponent(id)}`);
+  const mediaOf = mode.contentsOf ?? addressOf;
+
+  const listedText = (raw: Raw) => {
+    const key = versionOf(raw);
+    const known = texts.get(key);
+    if (known) return known;
+    const loading = mode.loadText(raw).catch(() => {
+      texts.delete(key);
+      return null;
+    });
+    texts.set(key, loading);
+    return loading;
+  };
+
+  const itemOf = async (raw: Raw): Promise<Item> => {
+    raws.set(versionOf(raw), raw);
+    const url = `${origin}${addressOf(raw.id)}`;
+    if (!mode.encrypted) return { ...raw, url };
+    const { metadata: _, ...rest } = raw;
+    if (limitedItem(raw)) return { ...rest, url };
+    const info = await mode.describe(raw);
+    const size = info.size ?? raw.size;
+    if (info.kind === "text") {
+      const text = size <= MAX_LISTED_TEXT_BYTES ? await listedText(raw) : null;
+      return {
+        ...rest,
+        url,
+        kind: "text",
+        size,
+        name: info.title,
+        ...(text === null ? { preview: info.title } : { text }),
+      };
+    }
+    const kind = info.isImage ? "image" : "file";
+    return { ...rest, url, kind, size, mime: info.mime, filename: info.filename ?? info.title };
+  };
+  const listingOf = async (items: Raw[], status: string | null): Promise<Listing> => ({
+    items: await Promise.all(items.map(itemOf)),
+    url: mode.shareUrl,
+    limits: { ...limits, fileBytes: mode.fileLimit(limits.fileBytes) },
+    links: { log: `${base}/log${logHash}`, json: `${base}/ls`, backup: `${base}/zip` },
+    viewUrl: mode.readOnlyUrl,
+    readOnly,
+    shared: mode.shared,
+    status,
+  });
+
+  const settingsOf = ({ burn, expiresInSeconds }: SendOptions, name?: string | null): Settings => ({
+    burn,
+    expiresIn: expiresInSeconds ? String(expiresInSeconds) : null,
+    pushSkip: pushSkip(),
+    ...(name ? { name } : {}),
+  });
+  const sent = async (response: Response) => itemOf((await response.json()) as Raw);
+
+  const contentsOf = async (item: Item): Promise<Contents> => {
+    const raw = rawOf(item);
+    const info = await mode.describe(raw);
+    if (info.kind === "unreadable") return { note: "This item could not be decrypted." };
+    if (info.kind === "text") return { text: await mode.loadText(raw) };
+    const { mime = "" } = info;
+    if (mime === BUNDLE_MIME) {
+      const bytes = new Uint8Array(await (await mode.loadBlob(raw)).arrayBuffer());
+      return { bundle: readBundle(bytes).entries };
+    }
+    const shown = info.isImage ? "image" : /^(video|audio)\//.exec(mime)?.[1];
+    const limited = limitedItem(raw);
+    if (!shown && !limited) return {};
+    if (!mode.encrypted && !limited) return { [shown as string]: mediaOf(item.id) };
+    if (shown && shown !== "image" && !limited && mode.streamOf && play) {
+      const address = await play(await mode.streamOf(raw));
+      if (address) return { [shown]: address };
+    }
+    const blob = await mode.loadBlob(raw);
+    if (shown === "image") return { image: await imageAddress(blob) };
+    if (shown) return { [shown]: objectAddress(blob) };
+    return { bundle: [await entryOf(blob, info)] };
+  };
+
+  /** Every refusal, as something the person can be told. */
+  const told =
+    <A extends unknown[], T>(work: (...args: A) => Promise<T>) =>
+    async (...args: A) => {
+      try {
+        return await work(...args);
+      } catch (error) {
+        throw problemOf(error);
+      }
+    };
+
+  return {
+    list: told(async () => {
+      const response = await request(`${mode.basePath}/ls`, { cache: "no-store" });
+      return listingOf(await response.json(), null);
+    }),
+    watch(_box, onList, onProblem) {
+      let latest = 0;
+      let gone = false;
+      const stop = watch((items, status) => {
+        latest += 1;
+        const mine = latest;
+        // Opening encrypted items takes a while: an older list must not come after a newer one.
+        listingOf(items, status).then(
+          (listing) => !gone && mine === latest && onList(listing),
+          (error) => !gone && onProblem(problemOf(error)),
+        );
+      }, onProblem);
+      return () => {
+        gone = true;
+        stop();
+      };
+    },
+    sendText: told(async (_box, text, name, options) =>
+      sent(await patiently(() => mode.sendText(text, settingsOf(options, name)))),
+    ),
+    sendFile: told(async (_box, file, options) =>
+      sent(await patiently(() => mode.sendFile(file, settingsOf(options)))),
+    ),
+    edit: told(async (_box, item, { text, name }) => {
+      let raw = rawOf(item);
+      if (text === undefined) {
+        if (name !== undefined) raw = await (await mode.rename(raw, name)).json();
+      } else {
+        const original = mode.encrypted ? await mode.loadText(raw) : "";
+        raw = await mode.editText(raw, text, { original, title: name ?? null });
+      }
+      return itemOf(raw);
+    }),
+    read: told((_box, item) => contentsOf(item)),
+    remove: told(async (_box, id) => {
+      await request(addressOf(id), { method: "DELETE", headers: writeHeaders });
+    }),
+    shareItem: told(async (_box, id) => {
+      const raw = [...raws.values()].findLast((known) => known.id === id) as Raw;
+      const options = { method: "POST", headers: writeHeaders };
+      const response = await request(`${addressOf(id)}/s`, options);
+      // The server may not know the address this page was opened at.
+      const { pathname } = new URL((await response.text()).trim());
+      const key = await mode.shareKey(raw);
+      return `${new URL(base).origin}${pathname}${key ? `#${key}` : ""}`;
+    }),
+    shareBox: told(() => mode.createView()),
+    visitors: told(async () => {
+      const entries = await (await request(`${mode.basePath}/log.json`)).json();
+      return entries.map(
+        (entry: Parameters<typeof locationOf>[0] & Visitor & { userAgent: string }) => ({
+          ip: entry.ip,
+          place: locationOf(entry),
+          device: deviceOf(entry.userAgent),
+          lastSeenAt: entry.lastSeenAt,
+          hits: entry.hits,
+        }),
+      );
+    }),
+    abilities: () => ({ ...abilities(rawOf) }),
+  };
+};
+
+/** Read once and gone from the server: what cannot be shown is offered to save. */
+const entryOf = async (blob: Blob, { title, filename }: Info) => ({
+  path: filename || title || "file",
+  type: blob.type,
+  text: false,
+  bytes: new Uint8Array(await blob.arrayBuffer()),
+});

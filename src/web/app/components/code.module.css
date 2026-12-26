@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* Always on a tile's light ground. */
+.code {
+  margin: 0;
+  font: 500 var(--t-sm) / 1.5 var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+
+  & :global(.hljs-comment),
+  & :global(.hljs-quote) {
+    color: #6b6862;
+  }
+  & :global(.hljs-keyword),
+  & :global(.hljs-selector-tag),
+  & :global(.hljs-section),
+  & :global(.hljs-tag),
+  & :global(.hljs-name) {
+    color: #7a2f8f;
+  }
+  & :global(.hljs-string),
+  & :global(.hljs-addition),
+  & :global(.hljs-code) {
+    color: #1f6b3a;
+  }
+  & :global(.hljs-number),
+  & :global(.hljs-literal),
+  & :global(.hljs-deletion) {
+    color: #a83218;
+  }
+  & :global(.hljs-title),
+  & :global(.hljs-attr),
+  & :global(.hljs-built_in),
+  & :global(.hljs-link) {
+    color: #0b56a0;
+  }
+  & :global(.hljs-strong),
+  & :global(.hljs-section) {
+    font-weight: 700;
+  }
+  & :global(.hljs-emphasis) {
+    font-style: italic;
+  }
+}

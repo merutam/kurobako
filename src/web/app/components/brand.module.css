@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  font-size: var(--t-lg);
+  font-weight: 900;
+  text-decoration: none;
+}
+.top {
+  fill: color-mix(in srgb, currentColor 14%, var(--bg));
+}
+.front {
+  fill: var(--bg);
+}
+.side {
+  fill: color-mix(in srgb, currentColor 7%, var(--bg));
+}
+.cursor {
+  fill: var(--kind-file);
+  stroke: var(--kind-file);
+}

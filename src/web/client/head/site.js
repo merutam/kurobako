@@ -3,8 +3,7 @@
 
 // One request for every page's classic parts.
 import "./parts/theme.js";
-import "./parts/custom-theme.js";
-import "./parts/back-link.js";
+import "./parts/last-box.js";
+import "./parts/on-this-page.js";
 import "./parts/read-link.js";
-import "./parts/scroll-top.js";
 import "./parts/service-worker.js";

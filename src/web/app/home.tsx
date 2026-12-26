@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Kurobako contributors
+
+import { useCallback, useState } from "preact/hooks";
+import { BoxPanel } from "./components/box-panel";
+import { KnownBoxes } from "./components/known-boxes";
+import { LookPicker } from "./components/look-picker";
+import { Side } from "./components/side";
+import { type SitePanel, SiteTools } from "./components/site-tools";
+import { Writer } from "./components/writer";
+import { useNarrow } from "./hooks/use-narrow";
+import { useSending } from "./hooks/use-sending";
+import { useUnnamed } from "./hooks/use-unnamed";
+import { sitePlaces } from "./lib/site-places";
+
+const go = (box: string) => sitePlaces.go?.(box);
+
+/**
+ * The side of the pages that are not a box, and what it opens: they work as a box still without a
+ * name, which is asked for when something is sent, and then opened.
+ */
+export const Home = ({
+  locked = false,
+}: {
+  /** Nothing can be sent before logging in. */
+  locked?: boolean;
+}) => {
+  const narrow = useNarrow();
+  const { limits, asking, actions, sentTo } = useUnnamed(locked);
+  const [over, setOver] = useState<SitePanel | "writer" | null>(null);
+  const arrive = useCallback(async () => {
+    const box = await sentTo();
+    if (box) go(box);
+  }, [sentTo]);
+  const { draft, setDraft, dock } = useSending({
+    box: "",
+    actions,
+    limits,
+    ready: Boolean(actions),
+    listens: !over && !asking,
+    onWriter: useCallback(() => setOver("writer"), []),
+    onSent: arrive,
+  });
+  const close = () => setOver(null);
+  const tools = { places: sitePlaces, onPage: setOver, onOpen: go };
+  return (
+    <>
+      <Side home={sitePlaces.home} dock={locked ? null : dock} onMenu={() => setOver("another")}>
+        <SiteTools {...tools} />
+      </Side>
+      {over === "another" && (
+        <BoxPanel label="Open a box" encrypted onOpen={go} onClose={close}>
+          {narrow && <SiteTools {...tools} inMenu />}
+        </BoxPanel>
+      )}
+      {over === "look" && <LookPicker onBack={() => setOver(narrow ? "another" : null)} />}
+      {over === "writer" && draft && actions && (
+        <Writer
+          draft={draft}
+          limits={limits}
+          actions={actions}
+          onChange={(next) => {
+            setDraft(next);
+            if (next) return;
+            close();
+            // Sent, or given up: only a send has a box.
+            void arrive();
+          }}
+          onClose={close}
+        />
+      )}
+      {asking && (
+        <BoxPanel
+          label="Send to which box?"
+          action="Send"
+          way="Cancel"
+          encrypted
+          onOpen={asking.pick}
+          onClose={asking.cancel}
+        >
+          <KnownBoxes places={sitePlaces} onOpen={asking.pick} />
+        </BoxPanel>
+      )}
+    </>
+  );
+};

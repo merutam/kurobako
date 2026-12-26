@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { h } from "../shared/dom.js";
 import { imageAddress, SVG_TYPE } from "./addresses.js";
 
 export {
@@ -25,36 +24,6 @@ export const SITE = globalThis.document?.documentElement.dataset.base ?? "";
 
 export const setBusy = (form, busy) => {
   for (const control of form.elements) control.disabled = busy;
-};
-
-export const setupNamespaceField = (field, hint, config, onModeChange = () => {}) => {
-  const input = field.querySelector('input[type="text"]');
-  const encrypted = field.querySelector('.e2ee-control input[type="checkbox"]');
-  const prefix = field.querySelector(".namespace-prefix");
-  const update = () => {
-    const sealed = encrypted.checked;
-    input.placeholder = sealed ? "a long secret name" : "myns";
-    input.maxLength = sealed ? config.sealed.maxNameLength : config.namespace.maxLength;
-    prefix.textContent = sealed ? "/e#" : "/";
-    hint.textContent = sealed
-      ? `E2EE. Max ${config.sealed.maxNameLength} characters.`
-      : `a-z, 0-9, _ and -. Max ${config.namespace.maxLength} characters.${encrypted.disabled ? " Encryption needs HTTPS." : ""}`;
-    onModeChange();
-  };
-  if (!globalThis.crypto?.subtle) {
-    encrypted.disabled = true;
-    encrypted.checked = false;
-  }
-  encrypted.addEventListener("change", update);
-  input.addEventListener("input", () => {
-    if (encrypted.disabled) return;
-    const typed = /^\/?e#/u.exec(input.value);
-    if (!typed) return;
-    input.value = input.value.slice(typed[0].length);
-    encrypted.checked = true;
-    update();
-  });
-  update();
 };
 
 /** Preferences only: private windows and blocked storage just forget them. */
@@ -105,12 +74,6 @@ export const request = async (url, options) => {
   return response;
 };
 
-export const button = (label, onClick, className) => {
-  const control = h("button", { type: "button", class: className }, label);
-  control.addEventListener("click", onClick);
-  return control;
-};
-
 /**
  * A promised text is written during the click, before loading it can lose the
  * browser's user activation. Plain HTTP and denied writes use the old way.
@@ -142,7 +105,7 @@ export const copyText = async (text) => {
   const active = document.activeElement;
   const fallback = document.createElement("textarea");
   fallback.value = value;
-  fallback.className = "clipboard-fallback";
+  fallback.style.cssText = "position:fixed;opacity:0";
   document.body.append(fallback);
   fallback.select();
   // Deprecated, yet the only copy a page without HTTPS has. Through Reflect so
@@ -184,7 +147,7 @@ export const asPng = async (blob) => {
   });
 };
 
-const restoredMessage = ({ restored, skipped, rejected, namespaces }) => {
+export const restoredMessage = ({ restored, skipped, rejected, namespaces }) => {
   const notes = [skipped ? `${skipped} already there` : "", rejected ? `${rejected} refused` : ""];
   const said = notes.filter(Boolean);
   return `Restored ${restored} item${restored === 1 ? "" : "s"}${
@@ -218,22 +181,4 @@ export const ignoreStrayDrops = () => {
       if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
     });
   }
-};
-
-export const choiceGroup = (group, value, onPick) => {
-  const buttons = [...group.querySelectorAll("[data-choice]")];
-  const mark = (chosen) => {
-    for (const button of buttons) {
-      button.setAttribute("aria-pressed", String(button.dataset.choice === chosen));
-    }
-  };
-  mark(value);
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      if (button.getAttribute("aria-pressed") === "true") return;
-      mark(button.dataset.choice);
-      onPick(button.dataset.choice);
-    });
-  }
-  return { mark };
 };

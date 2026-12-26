@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.about {
+  margin: 12px 0;
+  color: var(--mute);
+  font-size: var(--t-sm);
+}
+.error {
+  color: var(--danger);
+}

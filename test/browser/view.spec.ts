@@ -1,0 +1,162 @@
+import { expect, type Page, test } from "@playwright/test";
+import { encryptedLinks, SITE, shot } from "./shared";
+
+/** Longer than what a list has whole. */
+const LONG = "# Notes\n".repeat(10_000);
+
+/** A view of a named text and a file, opened on its page. */
+const openView = async (page: Page, text = "# Notes"): Promise<{ ns: string; viewUrl: string }> => {
+  const ns = `csrc${Date.now()}`;
+  await page.request.post(`${SITE}/${ns}/new`, {
+    headers: { "Content-Type": "text/plain", "X-Text-Name": "notes.md" },
+    data: text,
+  });
+  await page.request.put(`${SITE}/${ns}/data.bin`, {
+    headers: { "Content-Type": "application/octet-stream" },
+    data: Buffer.from("binary"),
+  });
+  const { items } = await (await page.request.get(`${SITE}/${ns}/views`)).json();
+  const created = await (
+    await page.request.post(`${SITE}/${ns}/views`, {
+      headers: { "Content-Type": "application/json" },
+      data: {
+        viewId: "abcdefghijklmnopqrstuA",
+        previousToken: null,
+        entries: items.map((item: { id: string }) => ({ id: item.id })),
+      },
+    })
+  ).json();
+  await page.goto(`${SITE}${created.url}`);
+  await expect(page.locator("main li")).toHaveCount(2);
+  return { ns, viewUrl: created.url };
+};
+
+const copyTo = async (page: Page, name: string, encrypted = false) => {
+  await page.getByRole("button", { name: "Copy to a new box" }).click();
+  const panel = page.getByRole("dialog", { name: "Copy to a new box" });
+  await panel.getByLabel("Box name").fill(name);
+  if (encrypted) await panel.getByLabel("Encrypted").check();
+  await panel.getByRole("button", { name: "Copy", exact: true }).click();
+  return panel;
+};
+
+test("a view shows its box's items, for reading only", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openView(page);
+  await expect(page.getByRole("heading", { name: "Shared view", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Paste|Files|Write|Access log)$/ })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("link", { name: "Items as JSON" })).toHaveAttribute(
+    "href",
+    /\/v\/[^/]+\/ls$/,
+  );
+  await shot(page, "view-desktop");
+  await page
+    .getByRole("button", { name: "More about notes.md" })
+    .or(page.getByRole("button", { name: "More about # Notes" }))
+    .click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("button", { name: /Delete|Edit/ })).toHaveCount(0);
+  // Each has a link of its own.
+  await sheet.getByRole("button", { name: /Share only this/ }).click();
+  await expect(sheet).toContainText("/i/");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  // On a phone, the bar has its menu.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await shot(page, "view-phone");
+  await page.getByRole("button", { name: "Box", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("Copy to a new box")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("what is sent later shows when the view is looked at again", async ({ page }) => {
+  const { ns } = await openView(page);
+  await page.request.post(`${SITE}/${ns}/new`, {
+    headers: { "Content-Type": "text/plain" },
+    data: "sent later",
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("button", { name: "Copy sent later" })).toBeVisible();
+});
+
+test("an encrypted view opens by its whole link, and copies", async ({ page }) => {
+  const { view } = await encryptedLinks(page, "sealed in a view");
+  await page.goto(view);
+  await expect(page.getByRole("button", { name: "Copy sealed in a view" })).toBeVisible();
+  const destination = `cenc${Date.now()}`;
+  await expect(await copyTo(page, destination)).toContainText("1 copied, 0 skipped");
+  const [copy] = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  expect(copy.text).toBe("sealed in a view");
+  await page.goto("about:blank");
+  await page.goto(view.replace(/#.*/, ""));
+  await expect(page.getByRole("alert")).toContainText("the part after # is missing");
+});
+
+test("a view clones into a new plain namespace", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openView(page);
+  const destination = `cdst${Date.now()}`;
+  const panel = await copyTo(page, destination);
+  await expect(panel).toContainText("Done: 2 copied, 0 skipped");
+  const listed = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  expect(
+    listed.map((item: { name?: string; filename?: string }) => item.name ?? item.filename),
+  ).toEqual(["data.bin", "notes.md"]);
+  expect(errors).toEqual([]);
+});
+
+test("a view clones into a new encrypted namespace", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openView(page);
+  const secret = `correct horse battery clone ${Date.now()}`;
+  const panel = await copyTo(page, secret, true);
+  await expect(panel).toContainText("Done: 2 copied, 0 skipped", {
+    timeout: 15_000,
+  });
+  await panel.getByRole("button", { name: /^Open \/e#/ }).click();
+  await expect(page.getByRole("button", { name: "Copy # Notes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open data.bin" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a clone that fails part way says so and leaves what it copied", async ({ page }) => {
+  await openView(page);
+  const destination = `cpart${Date.now()}`;
+  let sends = 0;
+  // The second item's send fails, as a dropped connection would.
+  await page.route(`**/${destination}/new`, (route) =>
+    ++sends === 2 ? route.abort("failed") : route.continue(),
+  );
+  const panel = await copyTo(page, destination);
+  await expect(panel).toContainText("Stopped: 1 copied, 0 skipped");
+  const listed = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  expect(listed).toHaveLength(1);
+});
+
+test("an item changed while it is copied is skipped, not copied half old", async ({ page }) => {
+  const { ns, viewUrl } = await openView(page, LONG);
+  const view = await (await page.request.get(`${SITE}${viewUrl}.json`)).json();
+  const textEntry = view.entries.find(
+    (entry: { item: { kind: string } }) => entry.item.kind === "text",
+  );
+  const [source] = (await (await page.request.get(`${SITE}/${ns}/ls`)).json()).filter(
+    (item: { kind: string }) => item.kind === "text",
+  );
+  // The owner edits the text while the clone is reading it.
+  await page.route(`**${viewUrl}/${textEntry.url.split("/").pop()}/c`, async (route) => {
+    await page.request.post(`${SITE}/${ns}/${source.id}/e`, {
+      headers: { "Content-Type": "text/plain", "If-Match": JSON.stringify(source.createdAt) },
+      data: "# Notes, edited",
+    });
+    await route.continue();
+  });
+  const destination = `cchg${Date.now()}`;
+  const panel = await copyTo(page, destination);
+  await expect(panel).toContainText("Done: 1 copied, 1 skipped");
+  const listed = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  expect(listed.map((item: { filename?: string }) => item.filename)).toEqual(["data.bin"]);
+});

@@ -5,14 +5,16 @@
 //
 //   pages/<name>.js   a page's module (src/web/server/<name>.tsx loads it)
 //   head/<name>.js    a classic script, run in <head> before the first paint
-//   styles/           site.css: tokens.css then styles.css, one minified file
+//   ../app/entries    the pages made with Preact, each with a stylesheet of its own: boxes and
+//                     views ("box"), one shared item, what another app shared, and the side of
+//                     every other page ("home")
 //
 // Each page is bundled whole, with only lazy imports apart (highlight.js, QR):
 // shared chunks would cost a request per set of pages sharing a module.
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { type Manifest, STYLES, TOKENS } from "../../assets";
+import { type Manifest, stylesOf } from "../../assets";
 
 const CLIENT_DIR = import.meta.dir;
 
@@ -26,13 +28,19 @@ const scripts = (folder: string) =>
   readdirSync(join(CLIENT_DIR, folder))
     .filter((name) => name.endsWith(".js"))
     .map((name) => join(CLIENT_DIR, folder, name));
-const nameOf = (path: string) => basename(path).replace(/\.js$/, "");
+const APP_DIR = join(CLIENT_DIR, "..", "app");
+/** Claude's page is built apart (ops/build-claude.ts). */
+const APPS = readdirSync(join(APP_DIR, "entries"))
+  .filter((name) => name.endsWith(".tsx") && name !== "claude.tsx")
+  .map((name) => basename(name, ".tsx"));
+const appEntries = APPS.map((name) => join(APP_DIR, "entries", `${name}.tsx`));
+const nameOf = (path: string) => basename(path).replace(/\.(js|tsx)$/, "");
 const outputName = (path: string) => path.replace(/^\.\//, "");
 const contentHash = (body: Uint8Array | string) =>
   createHash("sha256").update(body).digest("hex").slice(0, 12);
 
 /** What a page's module and the chunks it imports may weigh, minified, before lazy imports. */
-const PAGE_JS_BUDGET = 100_000;
+const PAGE_JS_BUDGET = 110_000;
 
 /** Bytes each page downloads before anything lazy: its module and chunks, and the styles. */
 export const pageSizes = ({ manifest, files }: Bundle) => {
@@ -41,11 +49,11 @@ export const pageSizes = ({ manifest, files }: Bundle) => {
     const body = files.get(name)?.body;
     return body ? Bun.gzipSync(new Uint8Array(body)).byteLength : 0;
   };
-  const styles = manifest.files[STYLES]?.file ?? "";
   return Object.entries(manifest.files)
     .filter(([, entry]) => entry.kind === "module")
     .map(([name, entry]) => {
       const scripts = [entry.file, ...entry.preload];
+      const styles = manifest.files[stylesOf(APPS.includes(name) ? name : "home")]?.file ?? "";
       return {
         name,
         js: scripts.reduce((sum, file) => sum + sizeOf(file), 0),
@@ -59,14 +67,30 @@ export const pageSizes = ({ manifest, files }: Bundle) => {
 
 export const bundle = async (): Promise<Bundle> => {
   const files = new Map<string, BuiltFile>();
-  const manifest: Manifest = { build: "", themes: {}, files: {} };
+  const manifest: Manifest = { build: "", files: {} };
+
+  /** With its fonts beside it in /k/assets, named by contents: relative, so a base path changes nothing. */
+  const addStyles = async (entry: string, source: string, fontsDir: string) => {
+    let css = source;
+    for (const name of readdirSync(fontsDir).filter((name) => name.endsWith(".woff2"))) {
+      const body = await Bun.file(join(fontsDir, name)).bytes();
+      const file = `${name.replace(/\.woff2$/, "")}-${contentHash(body)}.woff2`;
+      const reference = `fonts/${name}`;
+      if (!css.includes(reference)) throw new Error(`The styles do not use ${reference}.`);
+      css = css.replaceAll(new RegExp(`[./a-z]*${reference}`, "g"), file);
+      files.set(file, { body, type: "font/woff2" });
+    }
+    const file = `${entry}-${contentHash(css)}.css`;
+    files.set(file, { body: new TextEncoder().encode(css), type: "text/css;charset=utf-8" });
+    manifest.files[entry] = { file, kind: "style", preload: [] };
+  };
 
   for (const [folder, kind, format, splitting] of [
     ["pages", "module", "esm", true],
     // Classic scripts cannot import.
     ["head", "classic", "iife", false],
   ] as const) {
-    const entrypoints = scripts(folder);
+    const entrypoints = [...scripts(folder), ...(folder === "pages" ? appEntries : [])];
     for (const group of splitting ? entrypoints.map((entry) => [entry]) : [entrypoints]) {
       const result = await Bun.build({
         entrypoints: group,
@@ -78,15 +102,22 @@ export const bundle = async (): Promise<Bundle> => {
         sourcemap: "linked",
         metafile: true,
         // k.mjs's command line imports Node's modules, which no page runs.
-        external: ["node:*"],
+        external: ["node:*", "*.woff2"],
         // Leaves out k.mjs's command line (see its last lines).
-        define: { KUROBAKO_PAGE: "true" },
+        define: { KUROBAKO_PAGE: "true", "process.env.NODE_ENV": '"production"' },
         // Not "chunk-": browsers may hold a 404 for those names, cached as immutable up to v0.8.28.
         naming: { entry: "[name]-[hash].[ext]", chunk: "lazy-[hash].[ext]" },
       });
       if (!result.success)
         throw new AggregateError(result.logs, "The browser's code did not build.");
       for (const output of result.outputs) {
+        if (output.path.endsWith(".css")) {
+          const name = nameOf(group[0] ?? "");
+          if (!APPS.includes(name))
+            throw new Error(`Only the app's pages have styles, not ${name}.`);
+          await addStyles(stylesOf(name), await output.text(), join(APP_DIR, "fonts"));
+          continue;
+        }
         files.set(outputName(output.path), {
           body: new Uint8Array(await output.arrayBuffer()),
           type: output.type,
@@ -106,7 +137,7 @@ export const bundle = async (): Promise<Bundle> => {
       const names = new Set(group.map(nameOf));
       for (const [file, output] of Object.entries(outputs)) {
         const name = output.entryPoint && nameOf(output.entryPoint);
-        if (!name || !names.has(name)) continue;
+        if (!name || !names.has(name) || file.endsWith(".css")) continue;
         if (manifest.files[name]) throw new Error(`Two of the client's scripts are named ${name}.`);
         manifest.files[name] = {
           file: outputName(file),
@@ -115,46 +146,6 @@ export const bundle = async (): Promise<Bundle> => {
         };
       }
     }
-  }
-
-  // No source map (Bun makes them for scripts only). No renaming, so themes still apply.
-  const styles = await Bun.build({
-    entrypoints: [join(CLIENT_DIR, "styles", "site.css")],
-    minify: true,
-    // Keep public image URLs stable rather than bundling or renaming them. Fonts
-    // are named by contents below: inlined, the CSP (font-src 'self') refuses them.
-    external: ["*.png", "*.woff2"],
-  });
-  if (!styles.success) throw new AggregateError(styles.logs, "The styles did not build.");
-  const built = styles.outputs.find((output) => output.path.endsWith(".css"));
-  if (!built) throw new Error("The styles built into no stylesheet.");
-  let css = await built.text();
-  const fontsDir = join(CLIENT_DIR, "styles", "fonts");
-  for (const name of readdirSync(fontsDir).filter((name) => name.endsWith(".woff2"))) {
-    const body = await Bun.file(join(fontsDir, name)).bytes();
-    const file = `${name.replace(/\.woff2$/, "")}-${contentHash(body)}.woff2`;
-    const reference = `fonts/${name}`;
-    if (!css.includes(reference)) throw new Error(`The styles do not use ${reference}.`);
-    // Beside the stylesheet in /k/assets: relative, so a base path changes nothing.
-    css = css.replaceAll(`./${reference}`, file).replaceAll(reference, file);
-    files.set(file, { body, type: "font/woff2" });
-  }
-  const cssFile = `styles-${contentHash(css)}.css`;
-  files.set(cssFile, { body: new TextEncoder().encode(css), type: "text/css;charset=utf-8" });
-  manifest.files[STYLES] = { file: cssFile, kind: "style", preload: [] };
-
-  // As written, so /k/theme can start a theme from it.
-  const tokens = await Bun.file(join(CLIENT_DIR, "styles", "tokens.css")).text();
-  const tokensFile = `tokens-${contentHash(tokens)}.css`;
-  files.set(tokensFile, { body: new TextEncoder().encode(tokens), type: "text/css;charset=utf-8" });
-  manifest.files[TOKENS] = { file: tokensFile, kind: "style", preload: [] };
-
-  // In the manifest, so both servers put them into /k/theme without reading files.
-  const themesDir = join(CLIENT_DIR, "styles", "themes");
-  for (const name of readdirSync(themesDir)
-    .filter((name) => name.endsWith(".css"))
-    .sort()) {
-    manifest.themes[name] = await Bun.file(join(themesDir, name)).text();
   }
 
   const over = pageSizes({ manifest, files }).filter((page) => page.js > PAGE_JS_BUDGET);
@@ -166,8 +157,6 @@ export const bundle = async (): Promise<Bundle> => {
     );
   }
 
-  manifest.build = contentHash(
-    [...files.keys()].sort().join("\n") + JSON.stringify(manifest.themes),
-  );
+  manifest.build = contentHash([...files.keys()].sort().join("\n"));
   return { manifest, files };
 };

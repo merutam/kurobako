@@ -7,10 +7,21 @@
 // https://modelcontextprotocol.io/specification/2026-07-28
 import { Hono } from "hono";
 import { DomainError } from "../domain/errors";
-import { namespacePath, plainName, summaryItem } from "../domain/model";
+import { SHARED_IMAGE_MIMES } from "../domain/media";
+import {
+  hasObject,
+  type NamespaceRef,
+  namespacePath,
+  plainName,
+  readLimitedItem,
+  type StoredItem,
+  summaryItem,
+} from "../domain/model";
 import { MCP_PATH } from "../domain/routing";
+import { deviceOf, locationOf } from "../domain/visits";
 import { type Api, type AppContext, type AppEnv, jsonError, readLimited } from "./context";
-import type { createUploads } from "./uploads";
+import { ENCRYPTED_TOOL, encryptedRequest } from "./mcp-encrypted";
+import { type createUploads, longestExpiry } from "./uploads";
 
 const MODERN = "2026-07-28";
 /** Newest first: what `initialize` offers a client that asks for another. */
@@ -18,7 +29,14 @@ const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 const VERSION_KEY = "io.modelcontextprotocol/protocolVersion";
 const LIST_TTL_MS = 3_600_000;
 /** JSON may escape a text's characters: room for that, and for the envelope. */
-const bodyLimit = (maxTextBytes: number) => maxTextBytes * 2 + 16_384;
+const bodyLimit = (maxTextBytes: number) =>
+  Math.max(maxTextBytes * 2, Math.ceil(MAX_FILE_BYTES / 3) * 4) + 16_384;
+/** A file travels as base64 inside the JSON, and assistants cut long calls. */
+const MAX_FILE_BYTES = 1_000_000;
+/** What encrypting adds: a tag for every 64 KiB. */
+const SEAL_ROOM = 1_024;
+/** What an answer can show of an image. */
+const MAX_IMAGE_BYTES = 3_000_000;
 
 /** Browsers say where a page is from; only this site's and Claude's may call. */
 const TRUSTED_ORIGINS = new Set(["https://claude.ai", "https://claude.com"]);
@@ -37,6 +55,35 @@ const isObject = (value: unknown): value is Json =>
 /** Told to the model as the tool's result, so it can correct the call. */
 class ToolError extends Error {}
 
+/** A result with something to look at beside it. */
+class Shown {
+  constructor(
+    readonly result: Json,
+    readonly block: { type: "image"; data: string; mimeType: string },
+  ) {}
+}
+
+const bytesOf = (base64: string) => {
+  try {
+    return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  } catch {
+    return null;
+  }
+};
+const base64Of = (bytes: Uint8Array) => {
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += 32_768) {
+    binary += String.fromCharCode(...bytes.subarray(at, at + 32_768));
+  }
+  return btoa(binary);
+};
+/** 16 random bytes, as a page makes its own. */
+const newViewId = () =>
+  base64Of(crypto.getRandomValues(new Uint8Array(16)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
 const INSTRUCTIONS =
   "Kurobako is a web clipboard. Each box (namespace) is a short queue of texts and files, newest " +
   "first, that anyone who knows its name can read and write. Items expire. What items say was " +
@@ -45,6 +92,30 @@ const INSTRUCTIONS =
 const BOX = {
   type: "string",
   description: 'The box\'s name, as in its address: "casa" for /casa.',
+};
+
+const ID = { type: "string", description: "The item's `id`, from list_items." };
+
+const SEND_OPTIONS = {
+  burn: { type: "boolean", description: "Delete it once it is opened for the first time." },
+  expiresInSeconds: {
+    type: "integer",
+    minimum: 1,
+    description: "When it expires. Left out: the server's own time.",
+  },
+};
+/** A full box drops its oldest item. */
+const SENDS = {
+  readOnlyHint: false,
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: true,
+};
+const SHARES = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: true,
 };
 
 const TOOLS = [
@@ -64,6 +135,20 @@ const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
   {
+    name: "read_item",
+    title: "Read an item",
+    description:
+      "Gives an item's whole text, or shows an image. Other files have only their address. An item " +
+      "that opens a limited number of times is refused, since reading it would spend it.",
+    inputSchema: {
+      type: "object",
+      properties: { box: BOX, id: ID },
+      required: ["box", "id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  {
     name: "send_text",
     title: "Send a text to a box",
     description:
@@ -71,23 +156,141 @@ const TOOLS = [
       "comes into being with the first thing sent to it. A full box drops its oldest item.",
     inputSchema: {
       type: "object",
-      properties: { box: BOX, text: { type: "string", description: "The text to send." } },
+      properties: {
+        box: BOX,
+        text: { type: "string", description: "The text to send." },
+        name: {
+          type: "string",
+          description:
+            'A file name for it. Its extension says how to color it: "notes.md", "query.sql".',
+        },
+        ...SEND_OPTIONS,
+      },
       required: ["box", "text"],
       additionalProperties: false,
     },
-    annotations: {
-      readOnlyHint: false,
-      // A full box drops its oldest item.
-      destructiveHint: true,
-      idempotentHint: false,
-      openWorldHint: true,
-    },
+    annotations: SENDS,
   },
+  {
+    name: "send_file",
+    title: "Send a file to a box",
+    description:
+      `Sends an image or any other file, of up to ${MAX_FILE_BYTES} bytes, to a Kurobako box, ` +
+      "where anyone who knows the box's name can open it. A full box drops its oldest item.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        box: BOX,
+        filename: { type: "string", description: 'Its name, as in "photo.jpg".' },
+        data: { type: "string", description: "Its contents, in base64." },
+        ...SEND_OPTIONS,
+      },
+      required: ["box", "filename", "data"],
+      additionalProperties: false,
+    },
+    annotations: SENDS,
+  },
+  {
+    name: "edit_item",
+    title: "Edit an item",
+    description:
+      "Replaces a text's contents, or gives an item another name, for everyone. The item keeps its " +
+      "place and its expiry. One that opens a limited number of times cannot be edited.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        box: BOX,
+        id: ID,
+        version: {
+          type: "string",
+          description:
+            "The item's `updatedAt` as it was seen, or its `createdAt` if it has none. The edit is " +
+            "refused if someone changed the item since.",
+        },
+        text: { type: "string", description: "The whole new text. Only for a text." },
+        name: {
+          type: "string",
+          description: "Its new name. Empty: a text is named by its first words again.",
+        },
+      },
+      required: ["box", "id", "version"],
+      additionalProperties: false,
+    },
+    annotations: { ...SENDS, idempotentHint: true },
+  },
+  {
+    name: "delete_item",
+    title: "Delete an item",
+    description: "Deletes an item from a Kurobako box, for everyone. It cannot be undone.",
+    inputSchema: {
+      type: "object",
+      properties: { box: BOX, id: ID },
+      required: ["box", "id"],
+      additionalProperties: false,
+    },
+    annotations: { ...SENDS, idempotentHint: true },
+  },
+  {
+    name: "share_item",
+    title: "Get an item's share link",
+    description:
+      "Gives a link that opens this one item, without telling the box's name. It is always the same.",
+    inputSchema: {
+      type: "object",
+      properties: { box: BOX, id: ID },
+      required: ["box", "id"],
+      additionalProperties: false,
+    },
+    annotations: SHARES,
+  },
+  {
+    name: "share_box",
+    title: "Make a shared view of a box",
+    description:
+      "Makes a link that shows what is in a box, and what is sent to it from now on, for reading " +
+      "only and without telling the box's name. The view made before stops getting new items.",
+    inputSchema: {
+      type: "object",
+      properties: { box: BOX },
+      required: ["box"],
+      additionalProperties: false,
+    },
+    annotations: { ...SHARES, idempotentHint: false },
+  },
+  {
+    name: "access_log",
+    title: "See who opened a box",
+    description:
+      "Lists the addresses that opened or changed a Kurobako box, with place, device and when, the " +
+      "latest first.",
+    inputSchema: {
+      type: "object",
+      properties: { box: BOX },
+      required: ["box"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  ENCRYPTED_TOOL,
 ];
 
-export const mcpRoutes = (api: Api, { sendText }: ReturnType<typeof createUploads>) => {
+export const mcpRoutes = (
+  api: Api,
+  { replaceText, sendText, sendFile }: ReturnType<typeof createUploads>,
+  /** The site itself, for a request made in the caller's name. */
+  dispatch: (c: AppContext, request: Request) => Promise<Response>,
+) => {
   const app = new Hono<AppEnv>();
-  const { config, platform, namespace, visit, limitKey, refuseSend, storageFull, appVersion } = api;
+  const { config, platform, hub, namespace, visit, limitKey, refuseSend, storageFull, appVersion } =
+    api;
+  const maxFileBytes = Math.min(config.maxFileBytes, MAX_FILE_BYTES);
+  /** Told with each list, so a page knows what it can offer. */
+  const limits = {
+    items: config.maxItems,
+    textBytes: config.maxTextBytes,
+    fileBytes: maxFileBytes,
+    ttlSeconds: config.itemTtlMs / 1000,
+  };
   const serverInfo = { name: "kurobako", title: "Kurobako", version: appVersion };
   const capabilities = { tools: {} };
 
@@ -108,49 +311,251 @@ export const mcpRoutes = (api: Api, { sendText }: ReturnType<typeof createUpload
     return { space: "plain", name } as const;
   };
 
-  const tools: Record<string, (c: AppContext, args: Json) => Promise<Json>> = {
+  const site = (c: AppContext) => `${platform.origin(c)}${config.basePath}`;
+
+  /** As misses.ts does for a namespace's own address, so names cannot be guessed through here. */
+  const guarded = async <T>(
+    c: AppContext,
+    look: () => Promise<T>,
+    missed: (found: T) => boolean,
+  ) => {
+    const key = limitKey(c);
+    if (platform.missesExceeded(c, key)) {
+      throw new ToolError("Too many requests for things that are not there. Try in a minute.");
+    }
+    const found = await look();
+    if (missed(found)) await platform.recordMiss(c, key);
+    return found;
+  };
+
+  /** Spends no read. */
+  const itemOf = async (c: AppContext, ref: NamespaceRef, args: Json) => {
+    const id = typeof args.id === "string" ? args.id : "";
+    const item = await guarded(
+      c,
+      async () => (await namespace(ref).peek(id, visit(c))) as StoredItem | null,
+      (found) => !found,
+    );
+    // peek also finds by name and position: only the ID is sure to be the item that was seen.
+    if (!item || item.id !== id) throw new ToolError("This item is no longer in the box.");
+    return item;
+  };
+
+  const askedOf = (args: Json) => {
+    const { burn, expiresInSeconds: seconds = null } = args;
+    const max = longestExpiry(config.itemTtlMs);
+    if (
+      seconds !== null &&
+      !(Number.isInteger(seconds) && Number(seconds) >= 1 && Number(seconds) <= max)
+    ) {
+      throw new ToolError(`expiresInSeconds must be a whole number, at most ${max}.`);
+    }
+    return { burn: burn === true, expiresInSeconds: seconds as number | null };
+  };
+
+  const textOf = ({ text }: Json) => {
+    if (typeof text !== "string" || !text) throw new ToolError("The text is empty.");
+    const bytes = new TextEncoder().encode(text);
+    if (bytes.byteLength > config.maxTextBytes) {
+      throw new ToolError(`The limit is ${config.maxTextBytes} bytes.`);
+    }
+    return bytes;
+  };
+
+  const send = async (
+    c: AppContext,
+    ref: NamespaceRef,
+    size: number,
+    store: () => ReturnType<typeof sendText>,
+  ) => {
+    await refuse(await refuseSend(c));
+    await refuse(await storageFull(c, size));
+    const { item, existing } = await store();
+    return {
+      box: ref.name,
+      item: { ...summaryItem(item), url: `${namespacePath(site(c), ref)}/${item.id}` },
+      /** The same contents were already there, and are now on top. */
+      existing: Boolean(existing),
+    };
+  };
+
+  const tools: Record<string, (c: AppContext, args: Json) => Promise<Json | Shown>> = {
     async list_items(c, args) {
       const ref = boxOf(args);
-      // As misses.ts does for a namespace's own address, so names cannot be guessed through here.
-      const key = limitKey(c);
-      if (platform.missesExceeded(c, key)) {
-        throw new ToolError("Too many requests for things that are not there. Try in a minute.");
-      }
-      const { items } = await namespace(ref).listState(visit(c));
-      if (!items.length) await platform.recordMiss(c, key);
-      const box = namespacePath(`${platform.origin(c)}${config.basePath}`, ref);
+      const { items } = await guarded(
+        c,
+        () => namespace(ref).listState(visit(c)),
+        (state) => !state.items.length,
+      );
+      const box = namespacePath(site(c), ref);
       return {
         box: ref.name,
         url: box,
+        /** Where encrypted boxes are, for a page to make their links. */
+        site: site(c),
+        limits,
         items: items.map((item) => ({ ...summaryItem(item), url: `${box}/${item.id}` })),
       };
     },
     async send_text(c, args) {
       const ref = boxOf(args);
-      const { text } = args;
-      if (typeof text !== "string" || !text) throw new ToolError("The text is empty.");
-      const bytes = new TextEncoder().encode(text);
-      if (bytes.byteLength > config.maxTextBytes) {
-        throw new ToolError(`The limit is ${config.maxTextBytes} bytes.`);
+      const bytes = textOf(args);
+      const asked = { ...askedOf(args), name: typeof args.name === "string" ? args.name : null };
+      return send(c, ref, bytes.byteLength, () => sendText(c, ref, bytes, asked));
+    },
+    async send_file(c, args) {
+      const ref = boxOf(args);
+      const { filename, data } = args;
+      if (typeof filename !== "string" || !filename.trim()) {
+        throw new ToolError("The file needs a name.");
       }
+      const bytes = typeof data === "string" ? bytesOf(data) : null;
+      if (!bytes?.byteLength) throw new ToolError("The file's contents must be base64.");
+      if (bytes.byteLength > maxFileBytes) {
+        throw new ToolError(
+          `The limit here is ${maxFileBytes} bytes. The site takes larger files.`,
+        );
+      }
+      const asked = { ...askedOf(args), filename };
+      return send(c, ref, bytes.byteLength, () => sendFile(c, ref, bytes, asked));
+    },
+    async read_item(c, args) {
+      const ref = boxOf(args);
+      const item = await itemOf(c, ref, args);
+      if (readLimitedItem(item)) {
+        throw new ToolError("This item opens a limited number of times. Open it at its address.");
+      }
+      const shown = {
+        ...summaryItem(item),
+        url: `${namespacePath(site(c), ref)}/${item.id}`,
+      } as Json;
+      if (item.kind === "text" && "text" in item) return { ...shown, text: item.text };
+      const image = item.kind === "image" && SHARED_IMAGE_MIMES.has(item.mime);
+      if (!hasObject(item) || !(item.kind === "text" || (image && item.size <= MAX_IMAGE_BYTES))) {
+        return shown;
+      }
+      const object = await platform.blobs.get(item.object);
+      if (!object) throw new ToolError("This item is no longer in the box.");
+      const contents = new Response(object.body);
+      if (item.kind === "text") return { ...shown, text: await contents.text() };
+      return new Shown(shown, {
+        type: "image",
+        data: base64Of(new Uint8Array(await contents.arrayBuffer())),
+        mimeType: item.mime,
+      });
+    },
+    async edit_item(c, args) {
+      const ref = boxOf(args);
+      const { version, name } = args;
+      if (typeof version !== "string" || !version) throw new ToolError("The version is missing.");
+      if (args.text === undefined && typeof name !== "string") {
+        throw new ToolError("Send a new text, a new name, or both.");
+      }
+      const bytes = args.text === undefined ? null : textOf(args);
+      let item = await itemOf(c, ref, args);
+      /** What was changed becomes the version the next change is made on. */
+      const changed = (result: Awaited<ReturnType<typeof replaceText>>) => {
+        if (!result) throw new ToolError("This item is no longer in the box.");
+        if ("error" in result) throw new ToolError(result.error);
+        item = result.item;
+      };
       await refuse(await refuseSend(c));
-      await refuse(await storageFull(c, bytes.byteLength));
-      const { item, existing } = await sendText(c, ref, bytes);
-      const box = namespacePath(`${platform.origin(c)}${config.basePath}`, ref);
+      if (bytes) {
+        await refuse(await storageFull(c, bytes.byteLength));
+        changed(await replaceText(c, ref, item.id, bytes, version));
+      }
+      if (typeof name === "string") {
+        const expected = bytes ? (item.updatedAt ?? item.createdAt) : version;
+        const renamed = await namespace(ref).rename(item.id, { name }, expected, visit(c), null);
+        changed(renamed as Awaited<ReturnType<typeof replaceText>>);
+      }
       return {
         box: ref.name,
-        item: { ...summaryItem(item), url: `${box}/${item.id}` },
-        /** The same text was already there, and is now on top. */
-        existing: Boolean(existing),
+        item: { ...summaryItem(item), url: `${namespacePath(site(c), ref)}/${item.id}` },
+      };
+    },
+    async delete_item(c, args) {
+      const ref = boxOf(args);
+      const { id } = await itemOf(c, ref, args);
+      await namespace(ref).remove(id, visit(c), { ref, verifier: null });
+      return { box: ref.name, deleted: id };
+    },
+    async share_item(c, args) {
+      const ref = boxOf(args);
+      const item = await itemOf(c, ref, args);
+      const token = await hub().createShare(ref, item.id, item.expiresAt);
+      return { url: `${site(c)}/i/${token}` };
+    },
+    async share_box(c, args) {
+      const ref = boxOf(args);
+      const { items, views } = await guarded(
+        c,
+        () => namespace(ref).viewsStatus(ref, null),
+        (status) => !status.items.length,
+      );
+      if (!items.length) throw new ToolError("Nothing to share yet: this box is empty.");
+      const view = await namespace(ref).createView(
+        ref,
+        newViewId(),
+        items.map(({ id }) => ({ id })),
+        views.find(({ active }) => active)?.token ?? null,
+        null,
+      );
+      return { url: `${site(c)}/v/${view.token}` };
+    },
+    async access_log(c, args) {
+      const ref = boxOf(args);
+      const entries = await guarded(
+        c,
+        () => namespace(ref).accessLog(visit(c)),
+        (found) => !found.length,
+      );
+      return {
+        box: ref.name,
+        url: `${namespacePath(site(c), ref)}/log`,
+        entries: entries.map((entry) => ({
+          ip: entry.ip,
+          place: locationOf(entry),
+          device: deviceOf(entry.userAgent),
+          lastSeenAt: entry.lastSeenAt,
+          lastMethod: entry.lastMethod,
+          lastPath: entry.lastPath,
+          hits: entry.hits,
+        })),
       };
     },
   };
 
+  const encrypted = async (c: AppContext, args: Json) => {
+    const body = typeof args.body === "string" ? bytesOf(args.body) : null;
+    if ((body?.byteLength ?? 0) > MAX_FILE_BYTES + SEAL_ROOM) {
+      throw new ToolError(`The limit here is ${maxFileBytes} bytes. The site takes larger files.`);
+    }
+    const request = encryptedRequest(c, site(c), args, body);
+    if (!request) throw new ToolError("This is not a request for an encrypted box.");
+    const response = await dispatch(c, request);
+    if (!response.ok) await refuse(response);
+    if (Number(response.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) {
+      await response.body?.cancel();
+      throw new ToolError("This item is too large to open here. Open it on the site.");
+    }
+    return {
+      site: site(c),
+      limits,
+      status: response.status,
+      type: response.headers.get("content-type") ?? "",
+      body: base64Of(new Uint8Array(await response.arrayBuffer())),
+    };
+  };
+  tools[ENCRYPTED_TOOL.name] = encrypted;
+
   const callTool = async (c: AppContext, name: string, args: Json) => {
     try {
-      const result = await (tools[name] as (typeof tools)[string])(c, args);
+      const answered = await (tools[name] as (typeof tools)[string])(c, args);
+      const [result, more] =
+        answered instanceof Shown ? [answered.result, [answered.block]] : [answered, []];
       return {
-        content: [{ type: "text", text: JSON.stringify(result) }],
+        content: [{ type: "text", text: JSON.stringify(result) }, ...more],
         structuredContent: result,
       };
     } catch (error) {

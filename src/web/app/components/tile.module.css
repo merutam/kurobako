@@ -1,0 +1,120 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.tile {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) 40px / minmax(0, 1fr) 44px;
+  align-items: center;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background: var(--kind-text);
+  color: var(--on-kind);
+}
+.text {
+  background: var(--kind-text);
+}
+.link {
+  background: var(--kind-link);
+}
+.image {
+  background: var(--kind-image);
+}
+.file {
+  background: var(--kind-file);
+}
+.once {
+  background: var(--fill-more);
+  color: var(--ink);
+}
+/* All of the tile answers, under its age and its menu. */
+.act {
+  grid-area: 1 / 1 / 3 / 3;
+  align-self: stretch;
+  padding: 12px 14px 40px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  text-align: left;
+  vertical-align: top;
+  display: flex;
+  flex-direction: column;
+
+  &:active {
+    background: rgba(0, 0, 0, 0.08);
+  }
+  &:focus-visible {
+    outline-offset: -4px;
+    outline-color: currentColor;
+  }
+}
+.label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 7;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.link .label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.extension {
+  font-size: var(--t-name);
+  font-weight: 900;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.age,
+.said {
+  grid-area: 2 / 1;
+  padding-left: 14px;
+  font-size: var(--t-xs);
+  pointer-events: none;
+}
+.said {
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+.more {
+  grid-area: 2 / 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+
+  /* Once there is a picture, it says it all. */
+  & ~ .act > * {
+    opacity: 0;
+  }
+  & ~ .act,
+  & ~ span,
+  & ~ .more {
+    position: relative;
+  }
+  & ~ span {
+    justify-self: start;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--kind-image);
+  }
+  & ~ .more > svg {
+    border-radius: 999px;
+    background: var(--kind-image);
+  }
+}

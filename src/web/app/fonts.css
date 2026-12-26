@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* For the site, which loads nothing from elsewhere; Claude's page has them from Google Fonts. */
+@font-face {
+  font-family: "Zen Maru Gothic";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/zen-maru-gothic-latin-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Zen Maru Gothic";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/zen-maru-gothic-latin-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Zen Maru Gothic";
+  font-weight: 900;
+  font-display: swap;
+  src: url("./fonts/zen-maru-gothic-latin-900.woff2") format("woff2");
+}

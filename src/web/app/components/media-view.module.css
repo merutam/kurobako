@@ -1,0 +1,79 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* Dark in every theme: around a picture nothing else should shine. */
+.view {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #0d0d0c;
+  color: #ece9e2;
+
+  &:focus {
+    outline: none;
+  }
+}
+.stage {
+  position: absolute;
+  inset: 0;
+}
+.media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: scale-down;
+}
+/* Its own controls are at its foot: the buttons go under them. */
+.video {
+  height: calc(100% - 88px - env(safe-area-inset-bottom));
+  object-fit: contain;
+}
+.said {
+  position: absolute;
+  inset: auto 24px calc(96px + env(safe-area-inset-bottom));
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.buttons {
+  position: absolute;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  transform: translateX(-50%);
+
+  & > * {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(32, 31, 29, 0.78);
+    color: #ece9e2;
+    /* So that they show over a dark picture and a light one. */
+    box-shadow: 0 0 0 1px rgba(236, 233, 226, 0.22);
+
+    &:hover:not(:disabled) {
+      background: rgba(62, 60, 56, 0.92);
+    }
+    &:focus-visible {
+      outline-color: #ece9e2;
+    }
+    &:disabled {
+      color: rgba(236, 233, 226, 0.35);
+    }
+  }
+}
+.facts {
+  margin-bottom: 8px;
+  color: var(--mute);
+  font-size: var(--t-sm);
+}

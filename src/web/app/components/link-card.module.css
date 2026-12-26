@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.card {
+  display: grid;
+  justify-items: stretch;
+  gap: 12px;
+  padding: 12px 0 0;
+}
+/* Dark on light in every theme, to scan. */
+.code {
+  width: min(220px, 60vw);
+  justify-self: center;
+  border-radius: var(--r-md);
+  background: #ffffff;
+  fill: #000000;
+}
+.url {
+  font-size: var(--t-sm);
+  overflow-wrap: anywhere;
+  text-align: center;
+  user-select: all;
+}

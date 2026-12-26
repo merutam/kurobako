@@ -10,6 +10,7 @@
   "exclude": [
     "../src/infrastructure/bun",
     "../src/web/client/build.ts",
+    "../src/web/app",
     "./bun",
     "./regressions.test.ts",
     "./browser"

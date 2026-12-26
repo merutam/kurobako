@@ -2,7 +2,9 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { FileField } from "./components/file-field";
-import { Heading, Layout, type SiteView } from "./components/layout";
+import type { SiteView } from "./components/layout";
+import { TextPage } from "./components/page";
+import { LoginForm } from "./login";
 
 /** With a session, the first answers are embedded so the dashboard draws at once. */
 export const AdminPage = ({
@@ -14,43 +16,23 @@ export const AdminPage = ({
   data: { overview: unknown; namespaces: unknown } | null;
   error?: string;
 }) => (
-  <Layout
+  <TextPage
     site={site}
-    title="Admin · Kurobako"
+    heading="Admin"
     scripts={data ? ["admin"] : []}
     data={data ? { id: "admin-data", value: data } : undefined}
-    noIndex
   >
-    <Heading level={1} jp="管理">
-      Admin
-    </Heading>
     {/* Once logged in, the script puts the version here. */}
     <p class="intro" id="summary">
       {data ? "" : "Log in with this instance's admin key."}
     </p>
-
-    <p id="status" class={error ? "status error" : "status"} role="status" aria-live="polite">
-      {error}
-    </p>
-
-    <form
-      id="login-form"
-      class="login-form"
-      method="post"
+    {data ? <p id="status" class="status floating" role="status" aria-live="polite" /> : null}
+    <LoginForm
       action={`${site.basePath}/k/a/login`}
-      hidden={data ? true : undefined}
-    >
-      <fieldset>
-        <legend>Log in</legend>
-        <label for="key">Admin key</label>
-        <input id="key" name="key" type="password" autocomplete="current-password" required />
-        <p class="actions">
-          <button type="submit" class="primary">
-            Log in
-          </button>
-        </p>
-      </fieldset>
-    </form>
+      label="Admin key"
+      error={error}
+      hidden={Boolean(data)}
+    />
 
     <form id="logout-form" method="post" action={`${site.basePath}/k/a/logout`} />
     <div id="dashboard" hidden={data ? undefined : true}>
@@ -75,10 +57,8 @@ export const AdminPage = ({
         </button>
       </p>
 
-      <section class="stack" aria-labelledby="system-title">
-        <Heading id="system-title" jp="システム">
-          System
-        </Heading>
+      <section aria-labelledby="system-title">
+        <h2 id="system-title">System</h2>
         <div class="table-scroll">
           <table class="data-table stats-table">
             <tbody id="system-stats" />
@@ -86,20 +66,16 @@ export const AdminPage = ({
         </div>
       </section>
 
-      <section id="logs" class="stack" aria-labelledby="logs-title" hidden>
-        <Heading id="logs-title" jp="記録">
-          Requests, errors and logs
-        </Heading>
+      <section id="logs" aria-labelledby="logs-title" hidden>
+        <h2 id="logs-title">Requests, errors and logs</h2>
         <p id="logs-link" />
       </section>
 
-      <section class="stack" aria-labelledby="backup-title">
-        <Heading id="backup-title" jp="控え">
-          Backup
-        </Heading>
+      <section aria-labelledby="backup-title">
+        <h2 id="backup-title">Backup</h2>
         <p class="hint">
-          Every namespace as a zip or a tar. Items that delete when opened are left out. A backup
-          larger than a request may be split in parts: see the clients page.
+          Every box as a zip or a tar. Items that delete when opened are left out. A backup larger
+          than a request may be split in parts: see the clients page.
         </p>
         <p class="actions">
           <button id="backup-zip" type="button">
@@ -119,7 +95,7 @@ export const AdminPage = ({
               describedBy="restore-hint"
             />
             <p id="restore-hint" class="hint">
-              A backup of the instance or of a namespace (zip or tar).
+              A backup of the instance or of a box (zip or tar).
             </p>
             <p class="actions">
               <button type="submit" class="primary">
@@ -130,21 +106,19 @@ export const AdminPage = ({
         </form>
       </section>
 
-      <section class="stack" aria-labelledby="namespaces-title">
-        <Heading id="namespaces-title" jp="名前空間">
-          Namespaces
-        </Heading>
-        <p class="toolbar namespace-input">
-          <span class="namespace-prefix" aria-hidden="true">
-            $ grep
-          </span>
-          <input id="namespace-search" type="search" aria-label="Filter namespaces" />
-        </p>
+      <section aria-labelledby="namespaces-title">
+        <h2 id="namespaces-title">Boxes</h2>
+        <input
+          id="namespace-search"
+          type="search"
+          placeholder="Find a box"
+          aria-label="Filter boxes"
+        />
         <div class="table-scroll">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Namespace</th>
+                <th>Box</th>
                 <th>Items</th>
                 <th>Links</th>
               </tr>
@@ -155,5 +129,5 @@ export const AdminPage = ({
         <p id="namespaces-pagination" class="pagination" />
       </section>
     </div>
-  </Layout>
+  </TextPage>
 );

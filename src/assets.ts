@@ -8,14 +8,11 @@ import type { SiteView } from "./web/server/components/layout";
 export const ASSETS_PATH = "/k/assets";
 export const MANIFEST_FILE = "manifest.json";
 
-export const STYLES = "styles";
-/** Kept as written, comments and all: /k/theme starts a theme from it. */
-export const TOKENS = "tokens";
+/** Those of a page made with the app (src/web/app/entries). */
+export const stylesOf = (entry: string) => `${entry}-styles`;
 
 export type Manifest = {
   build: string;
-  /** Embedded so both servers serve /k/theme without reading files. */
-  themes: Record<string, string>;
   /** `preload`: the chunks a page imports, fetched all at once. */
   files: Record<
     string,

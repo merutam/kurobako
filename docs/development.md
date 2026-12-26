@@ -19,24 +19,59 @@ JSX. Bun and Cloudflare share everything but their adapters.
 | `src/http` | Routes and HTTP validation; domain errors become status codes |
 | `src/infrastructure` | Bun and Cloudflare entrypoints, SQLite, S3/R2, timers, push sending |
 | `src/web/server` | Pages |
-| `src/web/client` | Browser code: `pages/` (one bundle each), `features/namespace/`, `lib/`, `shared/` (also run on the server) |
+| `src/web/app` | The app: a box's page, on the site and inside Claude |
+| `src/web/client` | Browser code: `pages/` (one bundle each), `head/`, `lib/`, `shared/` (also run on the server) |
 | `src/sdk/k.mjs` | The standalone client; `bun run build` copies it to `public/k.mjs` |
 
-- Rows are one template, `shared/item-row.js`, given the server's string `h` or
-  the browser's DOM `h`. The browser adopts the server's rows by hash
-  (`data-made`) instead of rebuilding them. A namespace, a shared view and a
-  shared item are the same list (`features/namespace/item-list.js`) over
-  different modes (`modes.js` documents the contract).
+- `src/web/app` is the app that draws a box: Preact, TSX and CSS Modules, in
+  files of its own (`tsconfig.json` there sets Preact's JSX; the server's pages
+  use Hono's). `/<name>` and `/e` serve an empty page with a plain box's queue in
+  it (`src/web/server/box.tsx`), and the app draws the rest. The home page and the
+  documents stay HTML from the server, for bots and readers without scripts, in
+  the app's look and layout (`components/page.tsx`, `src/web/app/pages.css`).
+- `/` opens the last plain box of the device, before anything shows
+  (`client/head/parts/last-box.js`). Without one it is the home page, which is
+  always at `/#about`: a box still without a name (`app/home.tsx`), whose first
+  send asks for the box and then opens it. The tiles in it are the server's HTML.
+- A document's "On this page" is made from its `h2` and `h3` (`sectionsOf` in
+  `server/documents.tsx`, which gives an ID to those without one).
+- The app knows only a `Source` (`sources/source.ts`). `sources/mode-source.ts`
+  makes one of a mode (`client/lib/modes.js`: how items are stored,
+  plain or encrypted) and a way for requests to travel: `sources/site.ts` over
+  the site's own API and `sources/live.ts`; `sources/claude-encrypted.ts` through
+  the connector. `sources/claude.ts` does plain boxes with the connector's tools.
+  What only one place can do is in `Abilities`.
+- An encrypted box's name is its key: the app never writes it to storage, nor
+  gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
+  carries only what the page's own requests to `/e/<id>` would.
+- Inside Claude the app is an artifact, since a page there cannot fetch another
+  site. `bun run build:claude` writes it to `dist-claude/`; the artifact declares
+  `ui` (`claims: "all"`) and the `mcp` capability: server `Kurobako`, every tool of
+  `src/http/mcp.ts`. The server says what it can do in `limits` of `list_items`:
+  without it, the app only lists and sends texts. Files go as base64 in JSON, so
+  1 MB at most.
+- Every page has one layout (`app/layout.css`: `.shell`, `.side`, `.top`, `.main`,
+  never wider than `--page`) and one side (`components/side.tsx`, with
+  `site-tools.tsx`). A box and a shared view are `app.tsx`, whole. Every other
+  page is the server's HTML (`server/components/page.tsx`: `Page`, `TextPage`,
+  `DocumentPage`), where `app/home.tsx` draws the side; a shared item and the
+  share page draw their `.main` too. `hooks/use-sending.ts` is how all of them
+  paste, attach and write.
+- A shared link is a source like any other (`sources/shared.ts`), for reading
+  only. A shared item's page has it as HTML first, to be read without a script.
+- `pages.css` dresses plain tags only inside `.text`, so that the side and the
+  panels are the same on every page. Sizes come from the `--t-*` of `tokens.css`.
+- The app's look follows mado and yami (their `ui/`), in `tokens.css`. A phone has
+  the actions at its foot, a desktop in a left column. Each file sent is an item
+  of its own: the app opens bundles, and makes none.
+- `client/lib/modes.js` documents what a box and a shared link have in common.
 - `NamespaceCore` is one Durable Object (one SQLite file on Bun). Its tables
   have their own modules beside it; the Cloudflare adapter serializes domain
   errors as tagged values for RPC.
-- A page's script is one file. What few visits need (highlight.js, the QR code,
-  `markdown-renderer.js`, `media-feed-page.js`) loads on use, and is handed what
-  it shares with the page instead of importing it: a shared module would split
-  off into a chunk every page waits for.
-- No front-end framework: Solid was weighed for the composer and left out (its
-  runtime alone would put the namespace page over the bundle budget, and Bun
-  does not compile its JSX).
+- A page's script is one file. Only highlight.js loads on use, being large and
+  needed by few items.
+- Only the admin's page and an encrypted box's log have scripts of their own
+  over the server's HTML (`client/pages/`).
 
 ## Guarantees worth keeping
 
@@ -75,99 +110,27 @@ listing of views (`/p`) is on hold.
 
 ## Design
 
-Kurobako follows the mugens identity: yami's warm grey paper and near-black ink, thin rules, titles
-in a serif and one accent, amber. Every value lives in
-`src/web/client/styles/tokens.css`: colors, the lines made of them
-(`--line-thin`, `--line-strong`, `--line-field`, `--focus`), type sizes,
-spacing, control sizes (`--hit`, `--control`, `--check`) and the few colors
-fixed across themes (media on black, the QR code's paper).
-`styles.css` writes no color and almost no size of its own, so a theme, or
-the `/k/theme` presets on a visitor's device, changes everything at once.
+The look is mado's and yami's: paper and ink, round buttons without outlines,
+Zen Maru Gothic. Every value lives in `src/web/app/tokens.css`; what is
+Kurobako's own is the color of each kind of item.
 
-In `styles.css`, element defaults (buttons, fields) sit in `:where()`, weightless,
-so a component's class wins without repeating them for `:hover`; one rule
-each draws a ruled list (`.items`, `.recent-list`, `.file-list`, `.ruled-rows`,
-`.log-list`, tables), a small button, a word in brackets that acts, and the
-small muted line (`.hint`, `.page-meta`, `.back-link`). Sections run from base
-to components, in ascending specificity, then the stack rhythm and the phone
-layout last.
-
-- One column, no header bar and no sidebar: each page starts with its title.
-  The way home is the footer's *kurobako*, after the `≡| |≡` signature, with
-  the version and the theme toggle under it; the links sit on the right in
-  short columns, every footer line the same height.
-- Titles (h1, h2, h3) in Newsreader 400 (`--font-display`), self-hosted as
-  one static instance (opsz 36) cut to ASCII and a few punctuation marks,
-  12 kB, since every title is in English: the build names the font by its contents, as the CSP allows no other
-  font source. Everything else stays mono. Under an h1 and beside an h2, the
-  title in Japanese, smaller and muted (`Heading` in `layout.tsx`): outside the
-  heading, so scripts that rename it keep the line, and hidden from screen
-  readers. Every page's h1 and section h2 has one, the documents' too (written
-  out in their HTML), except where the title carries its own small print
-  (Items 5/20).
-- One kind of link: the surrounding text's color, a faint underline in it, the
-  accent on hover. One way back: `BackLink` above the title, which `Layout` puts on every page but home (`← kurobako`, or `← back` on the pages the footer leads to; the access log names its namespace). A page's counts and links under its title (`page-meta`,
-  `namespace-intro`) are small and muted; no `*` or `#` prefixes anywhere.
-- Lists and tables are rows between a strong rule at each end and thin rules
-  between: no boxes, no cards. Rules are continuous, never dashed.
-- The accent marks action, selection and the open row's position; `ok` and
-  `err` mark states.
-- Four kinds of button, by what they do, and no other:
-  - primary (`.primary`): the main action, one per screen, filled in the accent;
-  - secondary (no class): a complete action, bordered by the strong line. Like
-    the primary, it begins with a capital: `Save zip`, `Copy`;
-  - navigation: a link (`a`), underlined, to another page, never dressed as
-    a button;
-  - tertiary (`.tertiary`): a lowercase word in muted brackets, `[settings]`,
-    no frame or fill, for what acts beside the work: a row's actions, what
-    opens a popup or toggles, a choice among a few options
-    (`open: [one] [several] [all]`). Pressed or chosen, it is set in the
-    accent; one that deletes is red. A link that acts (a download, the media
-    view) takes it too.
-
-  Not buttons in looks: a row's title, a picked file's name, a preview, tabs,
-  and the `×` that dismisses a status or closes a tab. Words, not icons; no
-  emoji.
-- A select on a namespace page is drawn by the site (`lib/picker.js`): its value
-  in brackets, `[Markdown]`, opening a popup of ruled rows. The `<select>` stays
-  underneath, holding the value, and is what shows without a script.
-- An item is edited in its own place (`item-editor.js`): its row gives way to a
-  copy of the composer, its name where the tabs are, `[cancel]` and Save under it. The send
-  form keeps what it holds, and leaving asks only when something changed. On a
-  phone the editor, like the send form while writing, fills the screen the
-  keyboard leaves, its buttons at the foot in a thumb's reach, and Back leaves it.
-- A text's row shows the text, its first three lines, not a name: every text
-  has one, but unless someone chose it, it is only the text's first words. A
-  chosen name shows small and muted over them. Open, the text takes their
-  place, so nothing shows twice. An encrypted text's row has only its title
-  until it opens. A file's row shows its name. The same row on a phone and on
-  a desktop; only where its actions sit changes.
-- A text opens whole: it wraps, and one taller than its box has `[show all]`.
-  Only code of several lines has line numbers, and not on a phone.
-- On a phone an item is two lines: position, name and facts, then its actions
-  under the name.
+- One type scale (`--t-*`): a page's name at 30px, whatever the page. Words in
+  500, what acts and small labels in 700, titles in 900.
+- On a phone the actions, the newest item and a panel's way out are at the foot,
+  by the thumb; nothing at the top is to be pressed. On a desktop the same
+  actions are in the left column.
+- One main action a screen (`--acc`); the others are filled softly, the rest are
+  rows with an icon. What deletes is red, and asks once more.
+- What one taps is 48px tall, or 40px beside something else. Focus shows inside
+  a row, around a button, and only for who uses the keyboard.
+- An item shows itself, not a name: a text its words, a photo the photo.
 - An error a person meets (a GET that accepts HTML) is a page; clients get the
   same words as JSON (`errorPage` in `app.ts`).
-- Rules are square whatever the theme's `--radius`: corners are for boxes.
-- Tabs are words on a thin line: the chosen one in ink over a 2px accent
-  line, the others muted, underlined under the pointer; `[+]` adds one.
-- The composer is one frame (`.composer`): its tabs on top, the text (or the
-  files) in the middle, and the text's bar at the foot, thin rules between
-  and no frame of their own inside it. The bar holds the syntax and
-  `[preview]` on the left, the size and the caret's place on the right. Under
-  the frame, `[settings]` (its popup opens above it) on the left and Send on
-  the right: the options sit beside the action they change.
-- The mark on its plate is the one illustration, on the home page only: the
-  plate in the theme's `--chip`, the mark in its ink and accent, so every
-  theme redraws it.
-- Instant: no animation, spinner or skeleton (the Top button's scroll, which
-  respects reduced motion, is the one motion). No shadows, gradients or blur.
-- Clickable things are at least 44 × 44 px (`--hit`; `--control`, for the
-  smaller buttons, is the same), focus shows in the accent, body text keeps
-  4.5:1 contrast, and reading works without JavaScript.
-- Recent namespaces (home and share pages) are plain ones only: an encrypted
-  namespace's address holds its secret name, the key to its items, and it is
-  never written to storage. Entries older versions kept are dropped on read.
+- The home page, the documents, the log and a plain shared item can be read
+  without JavaScript, and the login forms work without it.
+- Known boxes are plain ones only: an encrypted box's address holds its secret
+  name, the key to its items, and it is never written to storage. Entries older
+  versions kept are dropped on read.
 
 ## Checks
 

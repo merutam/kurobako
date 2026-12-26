@@ -4,12 +4,11 @@
 import { Hono } from "hono";
 import { createStats, STATS_TTL_MS } from "../application/stats";
 import { CLIENTS_PATH, LICENSES_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../domain/routing";
+import { BoxPage } from "../web/server/box";
 import { renderPage } from "../web/server/components/layout";
 import { ClientsPage, LicensesPage, ProtocolPage } from "../web/server/documents";
 import { HomePage } from "../web/server/home";
-import { NamespacePage } from "../web/server/namespace";
 import { SharePage } from "../web/server/share";
-import { ThemePage } from "../web/server/theme";
 import { type Api, type AppEnv, jsonError } from "./context";
 import { hasBearer } from "./session";
 
@@ -22,16 +21,8 @@ export const siteRoutes = (api: Api) => {
     protocol: renderPage(<ProtocolPage site={siteView} />),
     clients: renderPage(<ClientsPage site={siteView} />),
     licenses: renderPage(<LicensesPage site={siteView} />),
-    encrypted: renderPage(
-      <NamespacePage
-        site={siteView}
-        name={null}
-        queue={{ items: [], revision: 0 }}
-        config={config}
-      />,
-    ),
+    encrypted: renderPage(<BoxPage site={siteView} title="Kurobako" queue={null} />),
     share: renderPage(<SharePage site={siteView} />),
-    theme: renderPage(<ThemePage site={siteView} />),
   };
   const stats = createStats(api);
 
@@ -46,7 +37,6 @@ export const siteRoutes = (api: Api) => {
   // sw.js takes the shared data first; this only runs when it is not installed yet.
   app.post("/k/share", (c) => c.redirect(`${config.basePath}/k/share?lost`, 303));
   app.get("/k/share", (c) => page(c, pages.share));
-  app.get("/k/theme", (c) => page(c, pages.theme));
   app.get("/manifest.webmanifest", (c) => {
     const base = config.basePath;
     const icon = (name: string, size: number, purpose = "any") => ({

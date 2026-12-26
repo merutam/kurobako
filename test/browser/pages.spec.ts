@@ -1,0 +1,101 @@
+import { expect, test } from "@playwright/test";
+import { ACCESS_KEY, ADMIN_KEY, PRIVATE, SITE, shot } from "./shared";
+
+test("a private site opens with its key, and leads where one was going", async ({ page }) => {
+  await page.goto(`${PRIVATE}/casa`);
+  await expect(page.getByRole("heading", { name: "Log in", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Kurobako" })).toBeVisible();
+  // Nothing can be sent yet.
+  await expect(page.getByRole("button", { name: "Paste" })).toHaveCount(0);
+  await page.getByLabel("Key").fill("a wrong one, long enough");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByRole("status")).toContainText("Wrong key.");
+  await shot(page, "login-desktop");
+  await page.setViewportSize({ width: 390, height: 780 });
+  await shot(page, "login-phone");
+  await page.getByLabel("Key").fill(ACCESS_KEY);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(`${PRIVATE}/casa`);
+  await expect(page.getByRole("heading", { name: "/casa" })).toBeVisible();
+});
+
+test("the admin sees the boxes, and restores a backup dropped on its field", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const box = `adm${Date.now()}`;
+  await page.request.post(`${SITE}/${box}/new`, { data: "words" });
+  const zip = await (await page.request.get(`${SITE}/${box}/zip`)).body();
+  await page.goto(`${SITE}/k/a`);
+  await shot(page, "admin-login");
+  await page.getByLabel("Admin key").fill(ADMIN_KEY);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByLabel("Filter boxes").fill(box);
+  await expect(page.locator("#namespaces tr")).toHaveCount(1);
+  await expect(page.locator("#namespaces")).toContainText(`/${box}`);
+  await page.locator("#restore-file").setInputFiles({
+    name: "backup.zip",
+    mimeType: "application/zip",
+    buffer: zip,
+  });
+  await shot(page, "admin-desktop");
+  await page
+    .getByRole("button", { name: "Restore", exact: true })
+    .and(page.locator("button"))
+    .click();
+  await expect(page.locator("#status")).toContainText("Restored");
+  await page.setViewportSize({ width: 390, height: 780 });
+  await shot(page, "admin-phone");
+  const over = await page.locator("main").evaluate((node) => node.scrollWidth - node.clientWidth);
+  expect(over).toBe(0);
+  // What is dropped on the field is the field's: the page does not send it to a box.
+  const prevented = await page.locator("#restore-file").evaluate((node) => {
+    const event = new DragEvent("drop", { bubbles: true, cancelable: true });
+    node.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("the log of an encrypted box has its name and the way back", async ({ page }) => {
+  const secret = `correct horse battery log ${Date.now()}`;
+  const hash = `#${encodeURIComponent(secret)}`;
+  await page.goto(`${SITE}/e${hash}`);
+  await page.getByRole("button", { name: "Access log" }).click();
+  const log = await page.getByRole("link", { name: "Full log" }).getAttribute("href");
+  await page.goto(log ?? "");
+  const back = page.getByRole("link", { name: `/e#${secret}` });
+  await expect(back).toHaveAttribute("href", `/e${hash}`);
+  await back.click();
+  await expect(page.getByRole("heading", { name: `/e#${secret}` })).toBeVisible();
+});
+
+test("what another app shared waits for a box to be chosen", async ({ page }) => {
+  await page.goto(`${SITE}/k/licenses`);
+  await page.evaluate(async () => {
+    const { serviceWorker } = navigator;
+    await serviceWorker.register("/sw.js", { scope: "/" });
+    await serviceWorker.ready;
+    if (!serviceWorker.controller) {
+      await new Promise((done) => serviceWorker.addEventListener("controllerchange", done));
+    }
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = "/k/share";
+    form.enctype = "multipart/form-data";
+    form.innerHTML = '<input name="text" value="shared from an app">';
+    document.body.append(form);
+    form.submit();
+  });
+  await expect(page.locator("main")).toContainText("shared from an app");
+  await shot(page, "share-desktop");
+  const box = `shr${Date.now()}`;
+  const main = page.locator("main");
+  await main.getByLabel("Encrypted").uncheck();
+  await main.getByLabel("Box name").fill(box);
+  await main.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page).toHaveURL(`${SITE}/${box}`);
+  await expect(page.getByRole("dialog").getByRole("textbox").first()).toHaveValue(
+    "shared from an app",
+  );
+});

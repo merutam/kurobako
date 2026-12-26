@@ -1,8 +1,9 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "test/browser",
-  fullyParallel: false,
-  workers: 1,
+  // Each test has boxes of its own on the one server.
+  fullyParallel: true,
+  workers: 3,
   use: {
     headless: true,
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined },

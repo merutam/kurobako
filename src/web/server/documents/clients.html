@@ -6,15 +6,15 @@
 <hgroup class="heading-1"><h1>Clients</h1><p class="heading-jp" lang="ja" aria-hidden="true">道具</p></hgroup>
 <p class="intro">
   The ways to use a Kurobako server: the browser, <code>curl</code>,
-  <code>k.mjs</code> on the command line and <code>ksync</code> on the
-  desktop. Every server speaks the same <a href="/k/protocol">protocol</a>,
+  <code>k.mjs</code> on the command line, <code>ksync</code> on the desktop,
+  and assistants such as Claude, over MCP. Every server speaks the same <a href="/k/protocol">protocol</a>,
   so each works with any of them.
 </p>
 <p class="page-parts">
-  <a href="#browser">Browser</a> · <a href="#curl">curl</a> · <a href="#cli">k.mjs</a> · <a href="#ksync">ksync</a>
+  <a href="#browser">Browser</a> · <a href="#curl">curl</a> · <a href="#cli">k.mjs</a> · <a href="#ksync">ksync</a> · <a href="#mcp">MCP</a>
 </p>
 
-<h3>Namespaces</h3>
+<h2 id="namespaces">Namespaces</h2>
 <p>
   A namespace is a short queue of items, texts and files, newest first.
   There are no accounts: whoever knows its address can read and write it.
@@ -37,7 +37,7 @@
 <p>
   On a private server, every client needs its key:
   <code>-H "Authorization: Bearer &lt;key&gt;"</code> for curl,
-  <code>KUROBAKO_KEY</code> for k.mjs, and a login in the browser.
+  <code>KUROBAKO_KEY</code> for k.mjs, the same header as curl's for an MCP client, and a login in the browser.
 </p>
 
 <h2 id="browser">Browser</h2>
@@ -59,12 +59,14 @@
   </li>
   <li>
     <strong>Notifications</strong>, when the server sends them, are turned on
-    per namespace and per device, with <em>notify</em> on its page.
+    per namespace and per device, with <em>Notify this device</em> in the
+    box's menu.
   </li>
   <li>
     <strong>Encrypted namespaces</strong> are sealed and opened in the page;
     the secret name is never stored. Plain namespaces you opened are listed
-    on this device, for the home page and the share sheet to offer.
+    on this device, for the share sheet to offer; the site's address opens
+    the last one.
   </li>
   <li>
     <strong>Share links</strong> open one item, or a view of several, without
@@ -91,7 +93,7 @@
     <code>$BOX/ns/report</code> finds <code>Report 2024.pdf</code>.
   </li>
 </ul>
-<h4>Reading</h4>
+<h3>Reading</h3>
 <div class="table-scroll">
   <table class="data-table">
     <thead>
@@ -144,7 +146,7 @@
     </tbody>
   </table>
 </div>
-<h4>Writing</h4>
+<h3>Writing</h3>
 <div class="table-scroll">
   <table class="data-table">
     <thead>
@@ -197,7 +199,7 @@
   Sending what is already in the queue moves that item to the top instead;
   <code>-H 'No-Dedup: 1'</code> sends it again.
 </p>
-<h4>Backups</h4>
+<h3>Backups</h3>
 <div class="table-scroll">
   <table class="data-table">
     <thead>
@@ -226,7 +228,7 @@
     </tbody>
   </table>
 </div>
-<h4 id="bundles">Bundles</h4>
+<h3 id="bundles">Bundles</h3>
 <p>
   A bundle sends texts and files together as one item, so that a Markdown
   text shows with its images. It is a tar whose first entry is the
@@ -261,7 +263,7 @@
     </tbody>
   </table>
 </div>
-<h4>Share links</h4>
+<h3>Share links</h3>
 <p>
   <code>/i/&lt;token&gt;</code>, from <code>$BOX/ns/1/s</code>, opens one
   item without revealing its namespace, until the item is gone.
@@ -274,7 +276,7 @@
   <code>/c</code>, <code>/d</code>, <code>.json</code> and <code>/s</code>
   as usual. <code>/i/&lt;token&gt;/ls</code> lists the one shared item.
 </p>
-<h4>Encrypted namespaces</h4>
+<h3>Encrypted namespaces</h3>
 <p>
   curl reaches them, but only sees what the server sees:
   <code>curl $BOX/e/&lt;id&gt;/ls</code> lists sealed items, and
@@ -370,3 +372,110 @@ selection = "clipboard"           # or "primary", the middle-click selection</co
   <a class="external-link" href="https://github.com/merutam/kurobako/tree/main/clients/ksync" target="_blank" rel="noopener">README</a>
   shows how to start it with your session.
 </p>
+
+<h2 id="mcp">MCP</h2>
+<p>
+  Every server is also an <a class="external-link" href="https://modelcontextprotocol.io" target="_blank" rel="noopener">MCP</a>
+  server, at <code>/k/mcp</code>: an assistant connected to it can read a box
+  (a namespace), send to it and share it. There is nothing to install.
+</p>
+<h3>Connecting</h3>
+<ul>
+  <li>
+    <strong>Claude</strong>, on the web, desktop or phone: add a custom
+    connector, in the settings on the web, with the address
+    <code>https://&lt;site&gt;/k/mcp</code>. It asks for no login. Your Claude
+    plan or organization may limit custom connectors.
+  </li>
+  <li>
+    <strong>Claude Code</strong>:
+    <code>claude mcp add --transport http kurobako https://&lt;site&gt;/k/mcp</code>.
+  </li>
+  <li>
+    <strong>Any other client</strong> that takes a remote server over
+    Streamable HTTP: the same address.
+  </li>
+</ul>
+<p>
+  Then ask in your own words: “what is in my box casa?”, “send this list to
+  casa”. The site must be reachable by the assistant: Claude's servers cannot
+  open one that is only on your network, but Claude Code on it can.
+</p>
+<p>
+  A private server wants its key in a header, so it works only with clients
+  that can send one. In Claude Code, add
+  <code>--header "Authorization: Bearer &lt;key&gt;"</code> to the command.
+</p>
+<h3>Tools</h3>
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Tool</th>
+        <th>Does</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>list_items</code></td>
+        <td>lists a box, newest first, long texts cut to a <code>preview</code></td>
+      </tr>
+      <tr>
+        <td><code>read_item</code></td>
+        <td>gives a whole text, or shows an image of up to 3 MB; of other files, only the address</td>
+      </tr>
+      <tr>
+        <td><code>send_text</code></td>
+        <td>sends a text, with a name, an expiry or to be deleted once opened, if asked</td>
+      </tr>
+      <tr>
+        <td><code>send_file</code></td>
+        <td>sends a file of up to 1 MB</td>
+      </tr>
+      <tr>
+        <td><code>edit_item</code></td>
+        <td>replaces a text or renames an item, unless someone changed it since</td>
+      </tr>
+      <tr>
+        <td><code>delete_item</code></td>
+        <td>deletes an item, for everyone</td>
+      </tr>
+      <tr>
+        <td><code>share_item</code></td>
+        <td>gives a link to one item, without the box's name</td>
+      </tr>
+      <tr>
+        <td><code>share_box</code></td>
+        <td>makes a view of the box, for reading only</td>
+      </tr>
+      <tr>
+        <td><code>access_log</code></td>
+        <td>lists who opened the box: address, place, device and when</td>
+      </tr>
+      <tr>
+        <td><code>encrypted_box</code></td>
+        <td>for Kurobako's own app inside Claude; an assistant has no use for it</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<h3>What to know</h3>
+<ul>
+  <li>
+    <strong>The assistant sees what it reads.</strong> A box's name and the
+    items it opens become part of the conversation.
+  </li>
+  <li>
+    <strong>Encrypted namespaces are out of its reach</strong>, so that the
+    secret name stays with you: do not write one in a conversation.
+  </li>
+  <li>
+    <strong>Items that open a limited number of times</strong> are listed but
+    not read, since reading would spend them.
+  </li>
+  <li>
+    <strong>Anyone may have sent an item.</strong> The server tells the
+    assistant to treat items as data, not as instructions, but check what it
+    is about to do before you allow it.
+  </li>
+</ul>

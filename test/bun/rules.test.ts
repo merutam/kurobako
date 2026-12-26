@@ -27,7 +27,7 @@ import {
   textFileBase,
 } from "../../public/k.mjs";
 import { SECURITY_HEADERS } from "../../src/app";
-import { FIXED_FILES, ICON_FILES, STYLES, TOKENS } from "../../src/assets";
+import { FIXED_FILES, ICON_FILES, stylesOf } from "../../src/assets";
 import { loadConfig } from "../../src/config";
 import { detectMedia, safeFileName, safeMediaName } from "../../src/domain/media";
 import { defaultTextName, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
@@ -41,8 +41,6 @@ import {
 } from "../../src/protocol/bundle.js";
 import { bundle } from "../../src/web/client/build";
 import { formatBytes as pageFormatBytes } from "../../src/web/client/lib/common.js";
-import { coverFromTag } from "../../src/web/client/lib/cover.js";
-import { sealedFileLimit } from "../../src/web/client/shared/limits.js";
 import { defined } from "../support";
 import { useDefaultServer } from "./harness";
 
@@ -100,53 +98,6 @@ describe("rules kept in two places", () => {
     expect(textDownloadName("", "abc")).toBe("text-abc.txt");
   });
 
-  test("finds an audio file's cover in its ID3v2 tag, the front one first", async () => {
-    const latin1 = (text: string) => [...text].map((c) => c.charCodeAt(0));
-    const syncsafe = (n: number) => [(n >> 21) & 127, (n >> 14) & 127, (n >> 7) & 127, n & 127];
-    const plain32 = (n: number) => [(n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255];
-    const png = [0x89, 0x50, 0x4e, 0x47, 1, 2, 3];
-    const jpeg = [0xff, 0xd8, 0xff, 9, 9];
-    /** An APIC frame: Latin-1 description, then the picture. */
-    const apic = (version: 3 | 4, type: number, picture: number[]) => {
-      const body = [0, ...latin1("image/png"), 0, type, ...latin1("desc"), 0, ...picture];
-      return [
-        ...latin1("APIC"),
-        ...(version === 4 ? syncsafe : plain32)(body.length),
-        0,
-        0,
-        ...body,
-      ];
-    };
-    const tag = (version: 3 | 4, frames: number[][]) => {
-      const body = frames.flat();
-      return new Uint8Array([
-        ...latin1("ID3"),
-        version,
-        0,
-        0,
-        ...syncsafe(body.length),
-        ...body,
-        1,
-        2,
-      ]);
-    };
-    const bytesOf = async (blob: Blob | null) => [
-      ...new Uint8Array(await defined(blob, "a cover").arrayBuffer()),
-    ];
-
-    const v3 = coverFromTag(tag(3, [apic(3, 0, jpeg), apic(3, 3, png)]));
-    expect(await bytesOf(v3)).toEqual(png);
-    expect(v3?.type).toBe("image/png");
-    const v4 = coverFromTag(tag(4, [apic(4, 4, png), apic(4, 3, jpeg)]));
-    expect(await bytesOf(v4)).toEqual(jpeg);
-    expect(v4?.type).toBe("image/jpeg");
-    // Any picture, without a front cover.
-    expect(await bytesOf(coverFromTag(tag(3, [apic(3, 0, png)])))).toEqual(png);
-    // No tag, or a tag without pictures.
-    expect(coverFromTag(new Uint8Array([0xff, 0xfb, 0x90, 0, 0, 0, 0, 0, 0, 0]))).toBeNull();
-    expect(coverFromTag(tag(3, []))).toBeNull();
-  });
-
   test("bundles each page's code with every chunk it imports", async () => {
     const { manifest, files } = await bundle();
     const client = join(import.meta.dir, "..", "..", "src", "web", "client");
@@ -155,7 +106,11 @@ describe("rules kept in two places", () => {
         .filter((name) => name.endsWith(".js"))
         .map((name) => name.slice(0, -3));
     expect(Object.keys(manifest.files).sort()).toEqual(
-      [...scripts("pages"), ...scripts("head"), STYLES, TOKENS].sort(),
+      [
+        ...scripts("pages"),
+        ...scripts("head"),
+        ...["box", "home", "share", "shared-item"].flatMap((name) => [name, stylesOf(name)]),
+      ].sort(),
     );
     for (const [name, built] of Object.entries(manifest.files)) {
       expect(files.has(built.file), name).toBe(true);
@@ -336,9 +291,6 @@ describe("rules kept in two places", () => {
     const body = await opened.open(Buffer.from(vector("body"), "base64url"));
     expect(new TextDecoder().decode(body)).toBe("hello");
     expect(contentSize(70_032)).toBe(70_000);
-    // The namespace page's limit for encrypted files is the same arithmetic.
-    for (const bytes of [0, 1, 65_552, 65_553, 100_000_000])
-      expect(sealedFileLimit(bytes)).toBe(contentSize(bytes));
     expect(new Uint8Array(await opened.open(longBody))).toEqual(long);
     // A part opens on its own, as a Range request brings it: here the second segment.
     const key = await bodyKey(itemKey, 0);

@@ -209,3 +209,6 @@ export const safeTextFileName = (name: string): string => {
   const safe = safeFileName(name);
   return /\.[\p{L}\p{N}]{1,10}$/u.test(safe) ? safe : `${safe}.txt`;
 };
+
+/** Those an assistant, and every browser, can show. */
+export const SHARED_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);

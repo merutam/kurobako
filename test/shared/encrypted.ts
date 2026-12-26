@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { newViewId, openSealedSpace, openSharedItem, openViewEntry } from "../../public/k.mjs";
-import { describePlain, rowHash, rowState } from "../../src/web/client/shared/item-row.js";
 import { defined, type Item, type SharedItem } from "../support";
 import type { Harness } from "./index";
 import { parse, type Tools } from "./tools";
@@ -169,8 +168,8 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
     test("serve the page, refuse bad IDs and keep the encrypted log's back link client-side", async () => {
       const page = await (await call("/e")).text();
       expect(page).toContain("<html");
-      expect(page).toContain("Decrypting namespace…");
-      expect(page).toContain('id="page-loading"');
+      expect(page).toContain('<div id="app"></div>');
+      expect(page).not.toContain('id="queue-data"');
       expect((await call("/e/kk/ls")).status).toBe(404);
       const space = await freshSealedSpace();
       const id = space.id;
@@ -185,10 +184,8 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       });
       const log = await (await call(`/e/${id}/log`)).text();
       expect(log).toContain("203.0.113.7");
-      expect(log).toContain("encrypted namespace");
-      expect(log).toContain('id="log-back-row" hidden');
-      // Its name comes from the fragment: the log shows once log.js put it in.
-      expect(log).toContain("Decrypting access log…");
+      // Its name comes from the fragment: log.js puts it in, with the way back.
+      expect(log).toContain('<a id="log-box">An encrypted box</a>');
       expect(log).toMatch(/src="\/k\/assets\/log-[0-9a-z]+\.js"/);
       expect(log).not.toContain(`href="/e/${id}"`);
     });
@@ -272,25 +269,13 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         "two",
       ]);
       expect((await call(`${created.url}/ls?limit=0`)).status).toBe(400);
-      expect(page).toContain(`href="${created.url}/ls">as json</a>`);
-      expect(page).toContain('id="view-data"');
-      expect(page).toContain('id="clone-field" class="namespace-input"');
-      expect(page).toContain('id="clone-encrypted"');
-      expect(page).not.toContain('id="clone-mode"');
-      expect(page).not.toContain("%CONFIG%");
-      expect(page).toContain('id="media-feed-list"');
-      expect(page).toContain('id="items" class="items"');
-      expect(page).toContain('class="item-title item-excerpt">two');
-      // Rows as view.js would make them (named by their link's token), so it keeps them.
-      for (const { url, item } of contents.entries) {
-        const shown = { ...item, id: url.split("/").pop() };
-        const made = rowHash(
-          rowState(shown, { ...describePlain(item), itemUrl: url }, false, false),
-        );
-        expect(page).toContain(`data-id="${shown.id}" data-made="${made}"`);
-      }
-      expect(page).not.toContain('id="page-loading"');
-      expect(page).not.toContain("%MEDIA_FEED%");
+      // The app draws them, from what came with the page.
+      const embedded = /<script type="application\/json" id="queue-data">(.*?)<\/script>/s.exec(
+        page,
+      );
+      expect(JSON.parse(embedded?.[1] ?? "").items).toEqual(listing);
+      expect(page).toContain('<meta name="robots" content="noindex"/>');
+      expect(page).toContain('id="config"');
       expect(page).not.toContain(ns);
       expect(contents.entries.every(({ url }) => url.startsWith("/i/"))).toBe(true);
       const next = await json<{ url: string }>(`/${ns}/views`, {
@@ -420,10 +405,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       ]);
       const page = await (await call(created.url)).text();
       expect(page).not.toContain(space.id);
-      expect(page).toContain("Decrypting shared view…");
-      // Shown alone until decrypted, as an encrypted namespace is.
-      expect(page).toContain('<main data-loading="">');
-      expect(page).toContain('id="page-loading"');
+      expect(page).toContain('"envelope":');
       expect(await openViewEntry(id, await space.viewKey(id), view.entries[0]?.envelope)).toBe(
         secondSealed.keyText,
       );

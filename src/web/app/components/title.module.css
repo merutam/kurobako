@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+
+  & svg {
+    flex: none;
+    align-self: center;
+  }
+  & h1 {
+    overflow: hidden;
+    font-size: var(--t-name);
+    font-weight: 900;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & p {
+    color: var(--mute);
+    font-size: var(--t-sm);
+  }
+}

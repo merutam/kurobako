@@ -15,10 +15,9 @@ import {
   sealedName,
   summaryItem,
 } from "../domain/model";
-import type { ListedItem } from "../web/server/components/items";
+import { BoxPage, type ListedItem } from "../web/server/box";
 import { renderPage } from "../web/server/components/layout";
 import { LogPage } from "../web/server/log";
-import { NamespacePage } from "../web/server/namespace";
 import { type Api, type AppContext, type AppEnv, jsonError, readLimited } from "./context";
 
 const MAX_PUSH_BODY_BYTES = 4_000;
@@ -93,11 +92,10 @@ export const namespaceRoutes = (
         return pageView(
           c,
           renderPage(
-            <NamespacePage
+            <BoxPage
               site={siteView}
-              name={ref.name}
+              title={`/${ref.name} · Kurobako`}
               queue={{ items: shown, revision }}
-              config={config}
             />,
           ),
         );
@@ -189,9 +187,7 @@ export const namespaceRoutes = (
           renderPage(
             <LogPage
               site={siteView}
-              title={space.kind === "sealed" ? "encrypted namespace" : `/${ref.name}`}
-              // Only the browser's history knows an encrypted page's secret name.
-              backHref={space.kind === "sealed" ? null : namespacePath(config.basePath, ref)}
+              name={space.kind === "sealed" ? null : ref.name}
               jsonHref={`${namespacePath(config.basePath, ref)}/log.json`}
               entries={await namespace(ref).accessLog(visit(c))}
             />,

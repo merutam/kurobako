@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.heading {
+  margin: 16px 0 8px;
+  color: var(--mute);
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  margin-bottom: 12px;
+
+  & li {
+    display: flex;
+    max-width: 100%;
+    border-radius: 999px;
+    background: var(--fill);
+  }
+}
+.box,
+.forget {
+  min-height: var(--hit-small);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+}
+.box {
+  overflow: hidden;
+  padding: 0 4px 0 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.forget {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--hit-small);
+  color: var(--mute);
+}

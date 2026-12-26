@@ -15,14 +15,6 @@
       return "auto";
     }
   };
-  const saveTheme = (value) => {
-    try {
-      if (value === "auto") localStorage.removeItem(storageKey);
-      else localStorage.setItem(storageKey, value);
-    } catch {
-      // The choice still applies for this page view.
-    }
-  };
 
   const applyTheme = (value) => {
     if (value === "auto") delete document.documentElement.dataset.theme;
@@ -30,29 +22,9 @@
   };
 
   applyTheme(readTheme());
-
-  const attachToggle = () => {
-    const toggle = document.getElementById("theme-toggle");
-    const name = document.getElementById("theme-name");
-    if (!toggle || !name) return;
-    let current = readTheme();
-    const show = () => {
-      name.textContent = current;
-      toggle.dataset.themeChoice = current;
-    };
-    show();
-    toggle.hidden = false;
-    toggle.addEventListener("click", () => {
-      current = themes[(themes.indexOf(current) + 1) % themes.length];
-      applyTheme(current);
-      saveTheme(current);
-      show();
-    });
-  };
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", attachToggle);
-  } else {
-    attachToggle();
-  }
+  // The app's (src/web/app/lib/look.ts), which writes it as JSON.
+  try {
+    const look = JSON.parse(localStorage.getItem("kurobako-look"));
+    if (typeof look === "string") document.documentElement.dataset.look = look;
+  } catch {}
 })();

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { loadConfig } from "../../src/config";
 import type { BlobStore } from "../../src/domain/host";
 import { startServer } from "../../src/infrastructure/bun/server";
+import { ACCESS_KEY, ADMIN_KEY } from "./shared";
 
 const dataDir = mkdtempSync(join(tmpdir(), "kurobako-browser-"));
 const objects = new Map<string, Uint8Array>();
@@ -19,16 +20,23 @@ const blobs: BlobStore = {
     for (const key of keys) objects.delete(key);
   },
 };
-const running = await startServer({
-  config: loadConfig({}),
-  dataDir,
-  blobs,
-  port: 33110,
-  hostname: "127.0.0.1",
-  logRequests: false,
-});
+const start = (port: number, keys: Record<string, string>) =>
+  startServer({
+    // Every test sends from one address.
+    config: loadConfig({ SENDS_PER_MINUTE: "3000", MISSES_PER_MINUTE: "3000", ...keys }),
+    dataDir: join(dataDir, String(port)),
+    blobs,
+    port,
+    hostname: "127.0.0.1",
+    logRequests: false,
+  });
+const running = [
+  // The private one first: the tests start once the other answers.
+  await start(33111, { ACCESS_KEY }),
+  await start(33110, { ADMIN_KEY }),
+];
 process.on("SIGTERM", async () => {
-  await running.stop();
+  await Promise.all(running.map((server) => server.stop()));
   rmSync(dataDir, { recursive: true, force: true });
   process.exit(0);
 });

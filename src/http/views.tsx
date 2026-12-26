@@ -4,8 +4,9 @@
 import { Hono } from "hono";
 import { createViews, parseViewRequest } from "../application/views";
 import { publicItem } from "../domain/model";
+import { BoxPage } from "../web/server/box";
 import { renderPage } from "../web/server/components/layout";
-import { GoneViewPage, SharedViewPage } from "../web/server/shared-view";
+import { ErrorPage } from "../web/server/error";
 import type { createContents } from "./contents";
 import {
   type Api,
@@ -68,6 +69,15 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
     );
   }
 
+  /** Named by their links' tokens, never by their IDs in the box. */
+  const listed = (view: NonNullable<Awaited<ReturnType<typeof views.describe>>>) =>
+    view.entries.map(({ url, item, ...extra }) => ({
+      id: url.slice(url.lastIndexOf("/") + 1),
+      ...item,
+      ...extra,
+      ...(extra.envelope ? { viewId: view.viewId } : {}),
+    }));
+
   // Same shape as /ls, so clients read both alike.
   app.get("/v/:token/ls", async (c) => {
     c.header("Cache-Control", "no-store");
@@ -80,14 +90,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
       limit: limit === undefined ? undefined : Number(limit),
     });
     if (!view) return jsonError(c, 404, "Shared view not found.");
-    return c.json(
-      view.entries.map(({ url, item, ...extra }) => ({
-        id: url.slice(url.lastIndexOf("/") + 1),
-        ...item,
-        ...extra,
-        ...(extra.envelope ? { viewId: view.viewId } : {}),
-      })),
-    );
+    return c.json(listed(view));
   });
 
   // As in a namespace: /v/<token>/<item>, its /c, /d, .json and /s, <item>
@@ -142,16 +145,14 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
     c.header("Cache-Control", "no-store");
     const view = await views.describe(c.req.param("token"), visit(c));
     // A browser gets a page, as a gone share link does.
-    if (!view) return c.html(renderPage(<GoneViewPage site={siteView} />), 404);
+    if (!view) {
+      const message = "This shared view is gone, or the link is mistyped.";
+      return c.html(renderPage(<ErrorPage site={siteView} status={404} message={message} />), 404);
+    }
+    const queue = { items: listed(view), revision: 0 };
     return pageView(
       c,
-      renderPage(
-        <SharedViewPage
-          site={siteView}
-          view={view}
-          url={`${config.basePath}/v/${c.req.param("token")}`}
-        />,
-      ),
+      renderPage(<BoxPage site={siteView} title="Shared view · Kurobako" noIndex queue={queue} />),
     );
   });
   return app;

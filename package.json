@@ -8,16 +8,18 @@
     "deploy": "wrangler deploy",
     "start": "bun src/infrastructure/bun/server.ts",
     "build": "bun --no-env-file ops/build.ts",
+    "build:claude": "bun --no-env-file ops/build-claude.ts",
     "test": "bun run build && vitest run && bun test test/bun test/regressions.test.ts",
     "types": "CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false wrangler types src/worker-configuration.d.ts",
-    "typecheck": "bun run types && tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p tsconfig.bun.json && tsc --noEmit -p test/browser",
+    "typecheck": "bun run types && tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p tsconfig.bun.json && tsc --noEmit -p test/browser && tsc --noEmit -p src/web/app",
     "lint": "biome check .",
     "format": "biome check --write .",
     "version": "bun ops/version.ts && git add src/sdk/k.mjs public/k.mjs",
-    "test:browser": "bun run build && playwright test"
+    "test:browser": "bun run build && bun run build:claude && playwright test"
   },
   "dependencies": {
-    "hono": "^4.13.13"
+    "hono": "^4.13.13",
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

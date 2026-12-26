@@ -4,10 +4,6 @@
 
 // Nothing here touches a page, so the server renders with the same functions.
 
-export const dateFormatter = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "short",
-  timeStyle: "short",
-});
 const relativeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
 export const numberFormatter = new Intl.NumberFormat();
 

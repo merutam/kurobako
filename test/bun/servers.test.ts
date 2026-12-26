@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newViewId } from "../../public/k.mjs";
-import { STYLES } from "../../src/assets";
+import { stylesOf } from "../../src/assets";
 import {
   routeOf,
   SLOT_COUNT,
@@ -306,9 +306,7 @@ describe("under a base path", () => {
       for (const link of links) expect(link).toStartWith("/k/");
     }
     const html = await (await at("/k/notes")).text();
-    const src = html.match(
-      /<script type="module" src="(\/k\/k\/assets\/namespace-[0-9a-z]+\.js)"/,
-    )?.[1];
+    const src = html.match(/<script type="module" src="(\/k\/k\/assets\/box-[0-9a-z]+\.js)"/)?.[1];
     const script = await at(defined(src, "the namespace page's script"));
     expect(script.headers.get("content-type")).toContain("javascript");
     expect(script.headers.get("cache-control")).toContain("immutable");
@@ -338,7 +336,7 @@ describe("under a base path", () => {
     expect(await (await at(`${sharePath}/ls`)).json()).toMatchObject([
       { kind: "text", text: "under k" },
     ]);
-    expect(await (await at(sharePath)).text()).toContain(`href="${sharePath}/ls">as json</a>`);
+    expect(await (await at(sharePath)).text()).toContain(`href="${sharePath}/ls">as JSON</a>`);
     const view = (await (
       await at("/k/notes/views", {
         method: "POST",
@@ -353,7 +351,7 @@ describe("under a base path", () => {
     expect(await (await at(`${view.url}/ls`)).json()).toMatchObject([
       { kind: "text", text: "under k" },
     ]);
-    expect(await (await at(view.url)).text()).toContain(`href="${view.url}/ls">as json</a>`);
+    expect(await (await at(view.url)).text()).toContain('id="queue-data"');
 
     const socket = new WebSocket(`${origin.replace("http", "ws")}/k/notes/live`);
     const first = await nextMessage(socket, "ready");
@@ -493,7 +491,7 @@ describe("a private instance", () => {
       "/k/licenses",
       "/k/healthz",
       "/k.mjs",
-      `/k/assets/${defined((await bundle()).manifest.files[STYLES], "styles").file}`,
+      `/k/assets/${defined((await bundle()).manifest.files[stylesOf("home")], "styles").file}`,
     ]) {
       expect((await at(path)).status).toBe(200);
     }
@@ -520,7 +518,8 @@ describe("a private instance", () => {
     // Never to another site: an open redirect would make the login a phishing tool.
     const page = await (await at("/k/login?next=%2Fnotes%3Fx%3D1")).text();
     expect(page).toContain('name="next" value="/notes?x=1"');
-    expect(page).not.toContain('type="module"');
+    // Nothing can be sent yet, so its side offers nothing to send.
+    expect(page).toContain('id="side" data-locked=""');
     const posted = (key: string, next: string) =>
       at("/k/login", {
         method: "POST",

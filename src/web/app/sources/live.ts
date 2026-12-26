@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Kurobako contributors
+
+// A box's queue as the site's WebSocket tells it, fetched whole only when something was missed.
+import { applyQueueChange, type QueueChange } from "../../../protocol/queue";
+import type { Raw, Watch } from "./mode-source";
+import { Problem } from "./source";
+
+export type LiveConfig = {
+  ping: string;
+  pong: string;
+  pingSeconds: number;
+  hiddenCloseSeconds: number;
+};
+type Queue = { items: Raw[]; revision: number };
+type Message =
+  | { type: "ready"; revision: number }
+  | ({ type: "change" } & QueueChange<Raw>)
+  | { type: "viewers"; count: number };
+
+const RECONNECT_FIRST_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
+
+export const watchLive =
+  ({
+    path,
+    request,
+    live,
+    embedded,
+  }: {
+    path: string;
+    request: (url: string, options?: RequestInit) => Promise<Response>;
+    live: LiveConfig;
+    /** The queue that came with the page. */
+    embedded: Queue | null;
+  }): Watch =>
+  (onItems, onProblem) => {
+    let queue = embedded;
+    /** Whether `queue` is what the server has: changes are applied only then. */
+    let current = false;
+    let pending: QueueChange<Raw>[] = [];
+    let status: string | null = null;
+    let socket: WebSocket | null = null;
+    let pinging: ReturnType<typeof setInterval> | undefined;
+    let reconnecting: ReturnType<typeof setTimeout> | undefined;
+    let hiding: ReturnType<typeof setTimeout> | undefined;
+    let delay = RECONNECT_FIRST_MS;
+    let gone = false;
+
+    const tell = () => {
+      if (queue && !gone) onItems(queue.items, status);
+    };
+    const say = (next: string | null) => {
+      if (next === status) return;
+      status = next;
+      tell();
+    };
+    const settle = (next: Queue) => {
+      queue = next;
+      current = true;
+      const buffered = pending;
+      pending = [];
+      for (const change of buffered) apply(change);
+      tell();
+    };
+    const load = async () => {
+      current = false;
+      try {
+        const response = await request(`${path}/ls?summary`, { cache: "no-store" });
+        const revision = Number(response.headers.get("X-Queue-Revision") ?? 0);
+        settle({ items: await response.json(), revision });
+      } catch (error) {
+        if (!gone) onProblem(new Problem((error as Error).message, true));
+      }
+    };
+    const apply = (change: QueueChange<Raw>) => {
+      const next = queue && applyQueueChange(queue, change);
+      if (next) queue = next;
+      else void load();
+    };
+
+    const connect = () => {
+      clearTimeout(reconnecting);
+      clearInterval(pinging);
+      socket?.close();
+      current = false;
+      pending = [];
+      const url = new URL(`${path}/live`, window.location.href);
+      url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const mine = new WebSocket(url);
+      socket = mine;
+      mine.addEventListener("open", () => {
+        delay = RECONNECT_FIRST_MS;
+        say(null);
+        // Keeps proxies from closing it; answered without waking the server.
+        pinging = setInterval(() => {
+          if (mine.readyState === WebSocket.OPEN) mine.send(live.ping);
+        }, live.pingSeconds * 1000);
+      });
+      mine.addEventListener("message", ({ data }) => {
+        if (data === live.pong || socket !== mine) return;
+        let message: Message;
+        try {
+          message = JSON.parse(data);
+        } catch {
+          return;
+        }
+        if (message.type === "ready") {
+          if (queue?.revision === message.revision) settle(queue);
+          else void load();
+        } else if (message.type === "change") {
+          if (!current) pending.push(message);
+          else {
+            apply(message);
+            tell();
+          }
+        } else if (message.type === "viewers") {
+          say(message.count > 1 ? `${message.count} connected` : null);
+        }
+      });
+      mine.addEventListener("close", () => {
+        if (socket !== mine || gone) return;
+        clearInterval(pinging);
+        // Hidden pages close theirs, since each costs requests: nothing is wrong then.
+        if (document.visibilityState !== "visible") return;
+        if (!current) void load();
+        say("offline");
+        reconnecting = setTimeout(connect, delay);
+        delay = Math.min(delay * 2, RECONNECT_MAX_MS);
+      });
+    };
+    const visibility = () => {
+      clearTimeout(hiding);
+      if (document.visibilityState === "hidden") {
+        hiding = setTimeout(
+          () => socket?.close(1000, "Tab hidden"),
+          live.hiddenCloseSeconds * 1000,
+        );
+      } else if (!socket || socket.readyState >= WebSocket.CLOSING) connect();
+    };
+
+    tell();
+    connect();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      gone = true;
+      clearTimeout(hiding);
+      clearTimeout(reconnecting);
+      clearInterval(pinging);
+      document.removeEventListener("visibilitychange", visibility);
+      socket?.close();
+    };
+  };

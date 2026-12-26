@@ -1,0 +1,73 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.dock {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1.7fr;
+  gap: 4px;
+}
+.dock > :only-child {
+  grid-column: 1 / -1;
+}
+.action {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  font-size: var(--t-sm);
+  line-height: 1.4;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--fill);
+  }
+  &:active {
+    transform: scale(0.97);
+  }
+  &:disabled,
+  &[data-disabled] {
+    opacity: 0.4;
+    cursor: default;
+  }
+  &:has(:focus-visible) {
+    outline: 2px solid var(--acc);
+  }
+}
+.main,
+.main:hover {
+  background: var(--acc);
+  color: var(--on);
+  font-weight: 700;
+}
+@media (min-width: 700px) {
+  .dock {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .action {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    height: var(--hit);
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--fill);
+    font-size: var(--t-md);
+    font-weight: 700;
+
+    &:hover {
+      background: var(--fill-more);
+    }
+  }
+  .main,
+  .main:hover {
+    order: -1;
+    background: var(--acc);
+  }
+}

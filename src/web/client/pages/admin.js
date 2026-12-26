@@ -111,14 +111,14 @@ const renderOverview = (overview) => {
         : formatBytes(overview.storedBytes),
     ),
     statRow("Live connections", numberFormatter.format(overview.liveConnections)),
-    statRow("Namespaces", numberFormatter.format(overview.namespaces.count)),
+    statRow("Boxes", numberFormatter.format(overview.namespaces.count)),
     statRow(
       "Sent today / 7 days",
       `${sent(overview.activityToday)} / ${sent(overview.activityLast7Days)}`,
     ),
     statRow("Opened once, 7 days", numberFormatter.format(overview.activityLast7Days.openedOnce)),
     statRow(
-      "Encrypted namespaces",
+      "Encrypted boxes",
       `${overview.encryptedNamespaces.count} (${overview.encryptedNamespaces.items} items)`,
     ),
   );
@@ -139,7 +139,7 @@ const renderNamespaces = (namespaces) => {
             ),
           ),
         )
-      : [h("tr", {}, h("td", { colspan: 3, class: "empty" }, "No namespaces."))]),
+      : [h("tr", {}, h("td", { colspan: 3, class: "empty" }, "No boxes."))]),
   );
 };
 

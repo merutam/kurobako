@@ -1,0 +1,47 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* Reversed: it starts at its end, by the thumb, and stays there as items come. */
+@media (max-width: 699.98px) {
+  .items {
+    display: flex;
+    flex-direction: column-reverse;
+
+    & > div {
+      flex: none;
+    }
+  }
+}
+.said {
+  padding: 24px 0;
+  font-size: var(--t-lg);
+
+  & p {
+    max-width: 28em;
+    margin-bottom: 16px;
+  }
+}
+.first {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-width: 480px;
+  height: 100dvh;
+  margin: 0 auto;
+  padding: 0 var(--gutter) 24px;
+
+  & h1 {
+    font-size: var(--t-name);
+    font-weight: 900;
+    line-height: 1.2;
+  }
+  & > p {
+    margin: 8px 0 20px;
+    color: var(--mute);
+  }
+}
+@media (min-width: 700px) {
+  .first {
+    justify-content: center;
+  }
+}

@@ -19,7 +19,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       const html = await (await call(`/${fresh()}`)).text();
       // One file with everything it imports, so nothing to preload and no import left.
       const script = html.match(
-        /<script type="module" src="(\/k\/assets\/namespace-[0-9a-z]+\.js)"/,
+        /<script type="module" src="(\/k\/assets\/box-[0-9a-z]+\.js)"/,
       )?.[1];
       const response = await call(defined(script, "the namespace page's script"));
       expect(response.status).toBe(200);
@@ -33,47 +33,50 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       for (const [, file] of later) {
         expect((await call(`/k/assets/${defined(file, "a later file")}`)).status).toBe(200);
       }
-      expect(html).toMatch(/\(build [0-9a-f]{12}\)/);
-      // The send form's drop field; the restore file is chosen behind a button.
-      expect(html.match(/<input id="[a-z-]+" class="file-drop"/g)).toHaveLength(1);
-      expect(html).toContain('id="restore-file" class="visually-hidden"');
-      // The limits come written: the page's script does not fill them in.
-      expect(html).toContain('<option value="">Instance default (1 day)</option>');
-      // Expiry is each item's: the namespace does not claim one.
-      expect(html).not.toContain("expiry-label");
-      expect(html).toMatch(/id="file-limit" class="hint">Any files, up to \d+ at once/);
-      expect(html).toContain('<input id="burn" type="checkbox"/>');
-      expect(html).toContain('id="media-feed-list"');
-      expect(html).not.toContain("%MEDIA_FEED%");
-      expect(html).not.toContain('id="reads-limit"');
+      const styles = html.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
+      const css = await (await call(defined(styles, "the app's stylesheet"))).text();
+      const fonts = [...css.matchAll(/url\(([^)"]+\.woff2)\)/g)];
+      expect(fonts).toHaveLength(3);
+      for (const [, file] of fonts) {
+        expect((await call(`/k/assets/${defined(file, "a font")}`)).status).toBe(200);
+      }
+      expect(html).toContain('id="config"');
       const home = await (await call("/")).text();
-      expect(home).toContain(
-        '<span id="namespace-prefix" class="namespace-prefix" aria-hidden="true">/e#</span>',
-      );
-      expect(home).toContain('aria-label="Enable end-to-end encryption"');
-      expect(home).toContain('id="e2ee-help"');
-      expect(home).toContain('id="e2ee-dialog" class="dialog e2ee-notes"');
+      // Whole without a script, for bots: only the actions come later.
+      expect(home).toContain("<h1>Kurobako</h1>");
+      expect(home).toContain('<meta name="description" content="A box for text');
+      expect(home).toContain("Put something in");
+      expect(home).toContain('<div class="side" id="side"></div>');
       expect(home).toMatch(
-        /href="\/k\/assets\/styles-[0-9a-f]+\.css"[\s\S]*src="\/k\/assets\/site-[0-9a-z]+\.js"/,
+        /src="\/k\/assets\/site-[0-9a-z]+\.js"[\s\S]*href="\/k\/assets\/home-styles-[0-9a-f]+\.css"/,
       );
-      expect(home).toMatch(/id="random-name"[^>]*>Random name<\/button>/);
-      expect(home).toContain('href="/stats.json">full statistics</a>');
-      expect(home).toMatch(/class="external-link"[^>]*>source<\/a>/);
-      expect(home).toContain('id="namespace-hint" class="hint">E2EE. Max 256 characters.</p>');
-      expect(home).toContain('maxlength="256"');
-      expect(home).toContain(
-        'id="theme-toggle" class="theme-toggle tertiary" type="button" data-theme-choice="auto" hidden',
-      );
-      expect(home).toContain('id="stats-section" class="stack page-section"');
-      expect(home).not.toContain('id="toggle-stats"');
-      expect(home).not.toContain("data-stat=");
-      expect(home).not.toContain('id="misses-per-minute"');
-      expect(home).not.toContain('id="max-storage"');
-      expect(home).toContain(`<td id="max-items">${config.maxItems.toLocaleString("en-US")}</td>`);
-      expect(home).toContain(
-        `<td id="sends-per-minute">${config.sendsPerMinute.toLocaleString("en-US")}</td>`,
-      );
-      expect(home).not.toContain("%MAX_FILE_SIZE%");
+      expect(home).toContain('href="/stats.json"><strong>');
+      expect(home).toContain(`<strong>${config.maxItems} items</strong>`);
+      // Every section of a document can be gone to.
+      const protocol = await (await call("/k/protocol")).text();
+      const toc = defined(/<nav class="toc".*?<\/nav>/s.exec(protocol)?.[0], "the sections");
+      const links = [...toc.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id);
+      expect(links.length).toBeGreaterThan(10);
+      expect(new Set(links).size).toBe(links.length);
+      for (const id of links) expect(protocol.split(`id="${id}"`)).toHaveLength(2);
+      // Titles go down one level at a time: none is indented under nothing.
+      const clients = await (await call("/k/clients")).text();
+      for (const page of [protocol, clients, await (await call("/k/licenses")).text()]) {
+        const main = page.slice(page.indexOf("<main"), page.indexOf('<nav class="toc"'));
+        const levels = [...main.matchAll(/<h([1-6])[ >]/g)].map(([, level]) => Number(level));
+        expect(levels[0]).toBe(1);
+        for (const [at, level] of levels.entries()) {
+          expect(level).toBeLessThanOrEqual((levels[at - 1] ?? 0) + 1);
+        }
+      }
+      // Each of the connector's tools is explained.
+      const { result } = await json<{ result: { tools: { name: string }[] } }>("/k/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      });
+      const listed = [...clients.matchAll(/<td><code>([a-z]+_[a-z]+)<\/code><\/td>/g)];
+      expect(listed.map(([, name]) => name)).toEqual(result.tools.map(({ name }) => name));
 
       const embedded = html.match(
         /<script type="application\/json" id="config">(.*?)<\/script>/s,
@@ -97,10 +100,8 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       ]) {
         const html = await (await call(path)).text();
         expect(html, path).not.toContain("data-icon");
-        // No mark above the pages: only the home page's plate draws one.
-        const marks = path === "/" ? 1 : 0;
-        expect(html.match(/<svg/g) ?? [], path).toHaveLength(marks);
-        expect(html.match(/<svg[^>]*aria-hidden="true"/g) ?? [], path).toHaveLength(marks);
+        const marks = html.match(/<svg/g) ?? [];
+        expect(html.match(/<svg[^>]*aria-hidden="true"/g) ?? [], path).toHaveLength(marks.length);
       }
     });
 
@@ -137,48 +138,9 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       expect(lost.status).toBe(303);
       expect(lost.headers.get("location")).toBe("/k/share?lost");
       const page = await (await call("/k/share")).text();
-      expect(page).toContain('id="share-form"');
-      expect(page).toContain('id="share-field" class="namespace-input"');
-      expect(page).toContain('id="share-prefix" class="namespace-prefix"');
-      expect(page).toContain('id="share-encrypted"');
-      expect(page).toContain('id="share-e2ee-dialog"');
+      expect(page).toContain('id="share"');
+      expect(page).toMatch(/src="\/k\/assets\/share-[0-9a-z]+\.js"/);
       expect(page).toContain('<meta name="robots" content="noindex"/>');
-    });
-
-    test("offers one's own theme, from the tokens as written", async () => {
-      const page = await (await call("/k/theme")).text();
-      expect(page).toContain('id="theme-css"');
-      expect(page).toContain('<meta name="robots" content="noindex"/>');
-      const presets = JSON.parse(
-        defined(
-          /<script type="application\/json" id="theme-presets">([^<]+)<\/script>/.exec(page)?.[1],
-          "theme presets",
-        ),
-      ) as Record<string, string>;
-      expect(Object.keys(presets).sort()).toEqual([
-        "midnight-plum.css",
-        "nordic-slate.css",
-        "paper-and-ink.css",
-        "phosphor-green.css",
-        "retro-macintosh.css",
-      ]);
-      for (const [name, css] of Object.entries(presets)) {
-        expect(page).toContain(`data-preset="${name}"`);
-        expect(css).toContain(`Palette: ${name.slice(0, -4)}`);
-        expect(css).toContain("--accent:");
-      }
-      // Other pages link to it without carrying the embedded CSS.
-      const home = await (await call("/")).text();
-      expect(home).toContain('href="/k/theme">theme</a>');
-      expect(home).not.toContain('id="theme-presets"');
-      expect(home).not.toContain("Palette: amber-paper");
-      // As written, unlike the minified styles.
-      const tokens = defined(/data-tokens="([^"]+)"/.exec(page)?.[1], "the tokens' address");
-      const response = await call(tokens);
-      expect(response.headers.get("content-type")).toContain("text/css");
-      const css = await response.text();
-      expect(css).toContain("SPDX-License-Identifier");
-      expect(css).toMatch(/\n {2}--accent: light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\);\n/);
     });
 
     test("offers no notifications without VAPID keys", async () => {
@@ -229,7 +191,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         expect(page.headers.get("content-security-policy")).toContain("default-src 'self'");
         const html = await page.text();
         expect(html).toContain("<h1>Not found</h1>");
-        expect(html).toContain('<a href="/">Open a namespace</a>');
+        expect(html).toContain('<a class="button" href="/">Open a box</a>');
 
         const client = await call(path);
         expect(client.status).toBe(404);
@@ -294,10 +256,10 @@ export const siteTests = (harness: Harness, tools: Tools) => {
           },
           body: new URLSearchParams(body).toString(),
         });
-      // Logged out, the page is its form and loads no script.
+      // Logged out, the page is its form, and loads nothing of the dashboard.
       const page = await (await call("/k/a")).text();
       expect(page).toMatch(/<form id="login-form"[^>]*method="post" action="\/k\/a\/login"/);
-      expect(page).not.toContain('type="module"');
+      expect(page).not.toMatch(/\/admin-[0-9a-z]+\.js/);
 
       const wrong = await form("/k/a/login", { key: "wrong-key" }, "203.0.113.160");
       expect(wrong.status).toBe(401);

@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    // The server's pages use Hono's JSX; this app runs in the browser, on Preact.
+    "jsxImportSource": "preact"
+  },
+  "include": ["."],
+  "exclude": []
+}

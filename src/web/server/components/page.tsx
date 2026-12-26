@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Kurobako contributors
+
+import type { Child } from "hono/jsx";
+import { stylesOf } from "../../../assets";
+import { assetUrl, entryOf, Head, ScriptData, Scripts, type SiteView } from "./layout";
+
+/**
+ * Every page but a box: HTML from the server, whole without a script, in the app's layout
+ * (app/layout.css), with the side that the app draws (app/home.tsx).
+ */
+export const Page = ({
+  site,
+  title,
+  description,
+  className,
+  entry = "home",
+  scripts = [],
+  config = false,
+  data,
+  noIndex = false,
+  locked = false,
+  children,
+}: {
+  site: SiteView;
+  title: string;
+  description?: string;
+  className?: string;
+  /** Of the app: what draws the side, and more on some pages. */
+  entry?: string;
+  /** Others, from client/pages. */
+  scripts?: readonly string[];
+  /** With what the server says of itself; without it, the script asks. */
+  config?: boolean;
+  data?: { id: string; value: unknown };
+  noIndex?: boolean;
+  /** Nothing can be sent before logging in. */
+  locked?: boolean;
+  children: Child;
+}) => (
+  <html lang="en" data-base={site.basePath}>
+    <head>
+      <Head site={site} title={title} />
+      {description ? <meta name="description" content={description} /> : null}
+      {noIndex ? <meta name="robots" content="noindex" /> : null}
+      <link rel="stylesheet" href={assetUrl(site, entryOf(site, stylesOf(entry)).file)} />
+      <Scripts site={site} entries={[entry, ...scripts]} />
+      {config ? <ScriptData id="config" value={site.publicConfig} /> : null}
+      {data ? <ScriptData id={data.id} value={data.value} /> : null}
+    </head>
+    <body class={className}>
+      <div class="shell">
+        <div class="side" id="side" data-locked={locked ? "" : undefined} />
+        {children}
+      </div>
+    </body>
+  </html>
+);
+
+/** A page of words and forms. */
+export const TextPage = ({
+  heading,
+  children,
+  ...page
+}: Omit<Parameters<typeof Page>[0], "title"> & { heading: string; title?: string }) => (
+  <Page title={`${heading} · Kurobako`} noIndex {...page}>
+    <main class="main text">
+      <h1>{heading}</h1>
+      {children}
+    </main>
+  </Page>
+);
+
+export type Section = { id: string; title: string; under: boolean };
+
+/** A document: its text and what is on the page. */
+export const DocumentPage = ({
+  site,
+  title,
+  sections,
+  children,
+}: {
+  site: SiteView;
+  title: string;
+  sections: readonly Section[];
+  children: Child;
+}) => (
+  <Page site={site} title={title}>
+    <main class="main text docs">
+      <div>
+        {children}
+        <p class="version">Kurobako {site.appVersion}</p>
+      </div>
+      {/* head/parts/on-this-page.js marks where one is. */}
+      <nav class="toc" aria-label="On this page">
+        <h2>On this page</h2>
+        <ul>
+          {sections.map(({ id, title, under }) => (
+            <li class={under ? "under" : undefined}>
+              <a href={`#${id}`}>{title}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </main>
+  </Page>
+);

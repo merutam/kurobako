@@ -1,9 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { Heading, Layout, type SiteView } from "./components/layout";
+import type { SiteView } from "./components/layout";
+import { TextPage } from "./components/page";
 
-/** A plain form, no script, so it works everywhere. */
+/** A plain form that works without a script; the admin's page has it too. */
+export const LoginForm = ({
+  action,
+  label,
+  next,
+  error,
+  hidden = false,
+}: {
+  action: string;
+  label: string;
+  next?: string;
+  error: string;
+  hidden?: boolean;
+}) => (
+  <form id="login-form" class="form" method="post" action={action} hidden={hidden || undefined}>
+    {next === undefined ? null : <input type="hidden" name="next" value={next} />}
+    <label for="key">{label}</label>
+    <input id="key" name="key" type="password" autocomplete="current-password" required />
+    <p class={error ? "status error" : "status"} role="status" aria-live="polite">
+      {error}
+    </p>
+    <button type="submit" class="primary">
+      Log in
+    </button>
+  </form>
+);
+
 export const LoginPage = ({
   site,
   next = "/",
@@ -13,26 +40,8 @@ export const LoginPage = ({
   next?: string;
   error?: string;
 }) => (
-  <Layout site={site} title="Log in · Kurobako" scripts={[]} noIndex back="none">
-    <Heading level={1} jp="非公開">
-      Private
-    </Heading>
-    <p class="intro">This Kurobako is private. Log in with its key.</p>
-    <p id="status" class={error ? "status error" : "status"} role="status" aria-live="polite">
-      {error}
-    </p>
-    <form id="login-form" class="login-form" method="post" action={`${site.basePath}/k/login`}>
-      <fieldset>
-        <legend>Log in</legend>
-        <input type="hidden" name="next" value={next} />
-        <label for="key">Key</label>
-        <input id="key" name="key" type="password" autocomplete="current-password" required />
-        <p class="actions">
-          <button type="submit" class="primary">
-            Log in
-          </button>
-        </p>
-      </fieldset>
-    </form>
-  </Layout>
+  <TextPage site={site} heading="Log in" locked>
+    <p class="intro">This Kurobako is private.</p>
+    <LoginForm action={`${site.basePath}/k/login`} label="Key" next={next} error={error} />
+  </TextPage>
 );

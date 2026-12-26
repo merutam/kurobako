@@ -30,6 +30,8 @@ import { type Api, type AppContext, jsonError, readLimited, writeVerifier } from
 
 const BURN_HEADER_VALUES = new Set(["1", "true", "yes"]);
 const MAX_EXPIRES_IN_SECONDS = 30 * 24 * 60 * 60;
+export const longestExpiry = (itemTtlMs: number) =>
+  itemTtlMs ? itemTtlMs / 1000 : MAX_EXPIRES_IN_SECONDS;
 const MAX_READS = 1_000_000;
 /** What the page and `curl -d` send. */
 const TEXT_TYPES = new Set(["text/plain", "application/x-www-form-urlencoded"]);
@@ -53,7 +55,7 @@ const requestedExpiry = (c: AppContext, itemTtlMs: number): number | null | Resp
     return jsonError(c, 400, "Expires-In must be a positive integer of seconds.");
   }
   const seconds = Number(raw.trim());
-  const max = itemTtlMs ? itemTtlMs / 1000 : MAX_EXPIRES_IN_SECONDS;
+  const max = longestExpiry(itemTtlMs);
   if (!Number.isSafeInteger(seconds) || seconds > max) {
     return jsonError(c, 400, `Expires-In must be at most ${max} seconds.`);
   }
@@ -161,6 +163,8 @@ const sentResponse = (c: AppContext, saved: Saved) =>
     ? c.json({ ...publicItem(saved.item), existing: true }, 200)
     : c.json(publicItem(saved.item), 201);
 
+type Asked = { burn: boolean; expiresInSeconds: number | null };
+
 export const createUploads = (api: Api) => {
   const { config, later, record, visit } = api;
   const items = createItems(api);
@@ -239,15 +243,51 @@ export const createUploads = (api: Api) => {
     });
   };
 
-  /** A text already read, with nothing asked of it (mcp.ts). */
-  const sendText = async (c: AppContext, ref: NamespaceRef, bytes: Uint8Array): Promise<Saved> => {
+  /** What a send asks for, when it does not come as headers (mcp.ts). */
+  const askedOptions = async (c: AppContext, { burn, expiresInSeconds }: Asked) => ({
+    ...(await sendOptions(c, expiresInSeconds, null)),
+    burn,
+  });
+
+  /** A text already read. A limited read keeps no name: it would show. */
+  const sendText = async (
+    c: AppContext,
+    ref: NamespaceRef,
+    bytes: Uint8Array,
+    asked: Asked & { name: string | null },
+  ): Promise<Saved> => {
     const body = textBodyOf(bytes, config.inlineTextBytes);
-    const options = await sendOptions(c, null, null);
+    const options = await askedOptions(c, asked);
+    const name =
+      asked.name && !asked.burn ? { name: safeFileName(asked.name.replace(/[\\/]/g, "-")) } : {};
     const saved: Saved =
       "inline" in body
-        ? await items.save(ref, body.inline, options)
-        : await items.saveObject(ref, body.upload, body.input, options, defer(c));
+        ? await items.save(ref, { ...body.inline, ...name }, options)
+        : await items.saveObject(ref, body.upload, { ...body.input, ...name }, options, defer(c));
     record(c, "sentText");
+    return saved;
+  };
+
+  /** A file already read. */
+  const sendFile = async (
+    c: AppContext,
+    ref: NamespaceRef,
+    bytes: Uint8Array<ArrayBuffer>,
+    asked: Asked & { filename: string | null },
+  ): Promise<Saved> => {
+    const upload = {
+      body: new Blob([bytes]).stream(),
+      size: bytes.byteLength,
+      head: bytes.slice(0, SIGNATURE_BYTES),
+    };
+    const saved = await items.saveObject(
+      ref,
+      upload,
+      describePlainFile(upload, asked.filename),
+      await askedOptions(c, asked),
+      defer(c),
+    );
+    record(c, "sentFile");
     return saved;
   };
 
@@ -346,5 +386,31 @@ export const createUploads = (api: Api) => {
     });
   };
 
-  return { editText, sendText, uploadFile, uploadPlain, uploadSealed };
+  /** A text already read, in the place of another. */
+  const replaceText = async (
+    c: AppContext,
+    ref: NamespaceRef,
+    item: ItemRef,
+    bytes: Uint8Array,
+    expected: string,
+  ): Promise<ReplaceResult> => {
+    const body = textBodyOf(bytes, config.inlineTextBytes);
+    const options = await editOptions(c);
+    const result =
+      "inline" in body
+        ? await items.replace(ref, item, expected, body.inline, options)
+        : await items.replaceObject(
+            ref,
+            item,
+            expected,
+            body.upload,
+            body.input,
+            options,
+            defer(c),
+          );
+    if (result && !("error" in result)) record(c, "sentText");
+    return result;
+  };
+
+  return { editText, replaceText, sendText, sendFile, uploadFile, uploadPlain, uploadSealed };
 };

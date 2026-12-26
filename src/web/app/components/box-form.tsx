@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Kurobako contributors
+
+import { useState } from "preact/hooks";
+import { randomName, strengthOf } from "../../client/lib/names.js";
+import { boxFrom, isEncrypted } from "../lib/places";
+import css from "./box-form.module.css";
+import { Button } from "./button";
+import { Icon } from "./icon";
+
+/** A box by its name, which is all it takes to open it: so also a name nobody guesses. */
+export const BoxForm = ({
+  action = "Open",
+  encrypted: first = false,
+  onOpen,
+}: {
+  /** What its button says. */
+  action?: string;
+  encrypted?: boolean;
+  onOpen: (box: string) => void;
+}) => {
+  const [typed, setTyped] = useState("");
+  const [encrypted, setEncrypted] = useState(first);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const sealed = encrypted || isEncrypted(typed.trim().replace(/^\//, ""));
+  const canEncrypt = Boolean(globalThis.crypto?.subtle);
+  const about = () => {
+    if (sealed && typed.trim()) return strengthOf(typed.trim())?.text;
+    if (sealed) return "Only who has the name can read it. A lost name is lost for good.";
+    return canEncrypt ? "A new name makes a new box." : "Encryption needs HTTPS.";
+  };
+  return (
+    <form
+      class={css.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const found = boxFrom(typed, encrypted);
+        if ("box" in found) onOpen(found.box);
+        else setWrong(found.wrong);
+      }}
+    >
+      <div class={css.line}>
+        <label class={css.name}>
+          <span aria-hidden="true">{encrypted ? "/e#" : "/"}</span>
+          <input
+            aria-label="Box name"
+            placeholder={encrypted ? "secret name" : "another box"}
+            autocapitalize="none"
+            autocomplete="off"
+            spellcheck={false}
+            value={typed}
+            onInput={(event) => {
+              setTyped(event.currentTarget.value);
+              setWrong(null);
+            }}
+          />
+        </label>
+        <Button type="submit" main>
+          {action}
+        </Button>
+      </div>
+      <div class={css.line}>
+        <label class={css.encrypted}>
+          <input
+            type="checkbox"
+            checked={encrypted}
+            disabled={!canEncrypt}
+            onChange={(event) => {
+              setEncrypted(event.currentTarget.checked);
+              setWrong(null);
+            }}
+          />
+          Encrypted
+        </label>
+        <Button
+          onClick={() => {
+            setTyped(randomName());
+            setWrong(null);
+          }}
+        >
+          <Icon name="dice" />
+          Random name
+        </Button>
+      </div>
+      {/* Always there and always as tall, so that nothing moves while one types. */}
+      <p class={wrong ? `${css.about} ${css.wrong}` : css.about} role={wrong ? "alert" : undefined}>
+        {wrong ?? about()}
+      </p>
+    </form>
+  );
+};

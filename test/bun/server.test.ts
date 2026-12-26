@@ -12,7 +12,7 @@ import {
   openSealedSpace,
   openSharedItem,
 } from "../../public/k.mjs";
-import { STYLES } from "../../src/assets";
+import { stylesOf } from "../../src/assets";
 import { loadConfig } from "../../src/config";
 import { fromBase64Url, skipIdOf, toBase64Url, vapidKeyProblem } from "../../src/domain/push";
 import { startServer } from "../../src/infrastructure/bun/server";
@@ -76,7 +76,7 @@ describe("bun server", () => {
     try {
       const ns = fresh();
       await call(`/${ns}/ls`);
-      const styles = `/k/assets/${defined((await bundle()).manifest.files[STYLES], "styles").file}`;
+      const styles = `/k/assets/${defined((await bundle()).manifest.files[stylesOf("home")], "styles").file}`;
       expect((await call(styles)).status).toBe(200);
       expect(lines.some((line) => line.includes(`GET /${ns}/ls 200 `))).toBe(true);
       // Static files are left out, as on Cloudflare.

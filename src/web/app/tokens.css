@@ -1,0 +1,135 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* The look of mado and yami (their ui/tokens.css and themes): paper and ink, round buttons without
+   outlines, Zen Maru Gothic. What is Kurobako's own is the color of each kind of item. */
+:root,
+[data-swatch="paper"] {
+  --bg: light-dark(#f2f0eb, #131312);
+  --paper: light-dark(#fbfaf7, #1c1b19);
+  --ink: light-dark(#151515, #ece9e2);
+  --mute: light-dark(#6b6862, #9d998f);
+  --rule: light-dark(#d6d2c8, #34322e);
+  /* The ground of what one presses or types in. */
+  --fill: light-dark(rgba(78, 62, 22, 0.11), rgba(236, 233, 226, 0.08));
+  --fill-more: light-dark(rgba(78, 62, 22, 0.18), rgba(236, 233, 226, 0.14));
+  /* The first thing to do, and what is on; --on is written over it. */
+  --acc: light-dark(#151515, #ece9e2);
+  --on: light-dark(#f2f0eb, #131312);
+  --danger: light-dark(#c8372d, #e5584a);
+  --scrim: rgba(0, 0, 0, 0.5);
+
+  --sans: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --t-xs: 12px;
+  --t-sm: 14px;
+  --t-md: 16px;
+  --t-lg: 20px;
+  --t-xl: 24px;
+  --t-name: 30px;
+
+  /* A row or a button under a thumb; a small button beside something. */
+  --hit: 48px;
+  --hit-small: 40px;
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --gap: 8px;
+  --gutter: 16px;
+  /* As wide as any page gets (layout.css). */
+  --page: 1280px;
+  --slow: 0.2s;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* The same by day and by night, always under dark ink. */
+  --kind-text: light-dark(#ffffff, #ece9e2);
+  --kind-link: #a9cbff;
+  --kind-image: #8fd3e8;
+  --kind-file: #ffb09f;
+  --on-kind: #151515;
+}
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme="light"],
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"]:not([data-mode="light"]),
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+:root[data-look="sakura"],
+[data-swatch="sakura"] {
+  --bg: light-dark(#ffffff, #0b1132);
+  --paper: light-dark(#ffffff, #131c45);
+  --ink: light-dark(#0f3557, #f1f4ff);
+  --mute: light-dark(#476b87, #a5b2de);
+  --rule: light-dark(#dfeaf3, #1f2a5c);
+  --fill: light-dark(#edf5fb, #18224f);
+  --fill-more: light-dark(#dae8f3, #243067);
+  --acc: light-dark(#0b63b0, #ffd04a);
+  --on: light-dark(#ffffff, #1e1c36);
+  --danger: light-dark(#d02c4b, #ff9086);
+  --kind-text: light-dark(#edf5fb, #f1f4ff);
+}
+:root[data-look="momiji"],
+[data-swatch="momiji"] {
+  --bg: light-dark(#fffdfa, #1d1216);
+  --paper: light-dark(#ffffff, #2a1b20);
+  --ink: light-dark(#43241c, #fbeee6);
+  --mute: light-dark(#80594c, #c9a79b);
+  --rule: light-dark(#f1e2d6, #3f292d);
+  --fill: light-dark(#fbf0e6, #302025);
+  --fill-more: light-dark(#f4e0cf, #432d32);
+  --acc: light-dark(#b23a1e, #ffb454);
+  --on: light-dark(#ffffff, #2a1510);
+  --danger: light-dark(#b3204a, #ff94a0);
+  --kind-text: light-dark(#fbf0e6, #fbeee6);
+}
+@media (min-width: 700px) {
+  :root {
+    --gutter: 32px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 500 var(--t-md) / 1.5 var(--sans);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}

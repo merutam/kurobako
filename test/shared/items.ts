@@ -206,7 +206,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       });
       // The page carries the item itself, so it needs no request of its own.
       expect(embeddedItem(page)).toEqual(item);
-      expect(page).toContain(`href="${url}/ls">as json</a>`);
+      expect(page).toContain(`href="${url}/ls">as JSON</a>`);
       expect(await json<Item[]>(`${url}/ls`)).toEqual([{ id: url.split("/").pop(), ...item }]);
       expect((await call(`${url}/ls?limit=0`)).status).toBe(400);
       expect(item).toMatchObject({ kind: "text", text: "just this one" });
@@ -234,8 +234,6 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(embeddedItem(page).text).toBe(tricky);
       expect(page).not.toContain("</script><b>");
       expect(page).toContain("&lt;/script&gt;&lt;b&gt;");
-      // As one open row of a list, readable before any script.
-      expect(page).toContain('class="item open untitled"');
     });
 
     test("renders a shared long text from blob storage in the first response", async () => {
@@ -259,7 +257,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       await call(`/${ns}/${image.id}`, { method: "DELETE" });
       const gone = await call(url);
       expect(gone.status).toBe(404);
-      expect(embeddedItem(await gone.text())).toBeNull();
+      expect(await gone.text()).toContain("This shared item is gone");
       expect((await call(`${url}.json`)).status).toBe(404);
       expect((await call(`${url}/ls`)).status).toBe(404);
       expect((await call(`${url}/c`)).status).toBe(404);
@@ -299,9 +297,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
         metadata: "a2V5.bWV0YQ",
       });
       const page = await (await call(url)).text();
-      expect(page).toContain("Decrypting item…");
-      expect(page).toContain('<main data-loading="">');
-      expect(page).toContain('id="page-loading"');
+      expect(page).toContain("Decrypting");
       expect(JSON.stringify(shared)).not.toContain(id);
       expect(new Uint8Array(await (await call(`${url}/c`)).arrayBuffer())).toEqual(
         new Uint8Array([7, 7, 7]),

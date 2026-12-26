@@ -14,5 +14,5 @@
     "playwright.config.ts",
     "test/browser/server.ts"
   ],
-  "exclude": ["src/infrastructure/cloudflare", "src/worker-configuration.d.ts"]
+  "exclude": ["src/infrastructure/cloudflare", "src/worker-configuration.d.ts", "src/web/app"]
 }

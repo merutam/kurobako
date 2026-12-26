@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* The one layout of every page: a box, the home page and the documents (the last two are HTML from
+   the server, so these names are plain). A phone has its actions at the foot, a desktop in a left
+   column, and all of it in the middle of the screen, never wider than --page. */
+.shell {
+  display: grid;
+  grid-template: "top" auto "main" 1fr "side" auto / minmax(0, 1fr);
+  height: 100dvh;
+}
+.top {
+  grid-area: top;
+  padding: 14px var(--gutter) 10px;
+}
+.main {
+  grid-area: main;
+  padding: 4px var(--gutter) 12px;
+  overflow-y: auto;
+}
+.side {
+  grid-area: side;
+  /* On the server's pages the bar comes a moment later. */
+  min-height: 83px;
+  padding: 8px 12px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+}
+.wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(120px, auto);
+  gap: var(--gap);
+}
+@media (max-width: 699.98px) {
+  /* An odd one out is the oldest, never a hole by the newest. */
+  .wall > :first-child:nth-last-child(odd) {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 700px) {
+  html {
+    /* Pages with and without a scroll bar have their middle in the same place. */
+    scrollbar-gutter: stable;
+  }
+  body {
+    overflow: visible;
+  }
+  .shell {
+    grid-template: "side top" auto "side main" 1fr / 224px minmax(0, 1fr);
+    column-gap: 40px;
+    max-width: var(--page);
+    height: auto;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: 0 var(--gutter);
+  }
+  .top {
+    padding: 28px 0 12px;
+  }
+  .main {
+    padding: 0 0 48px;
+    overflow: visible;
+  }
+  .side {
+    position: sticky;
+    top: 0;
+    display: grid;
+    gap: 16px;
+    align-self: start;
+    /* Its rows reach a little out of their column. */
+    max-height: 100dvh;
+    margin: 0 -10px;
+    padding: 24px 10px;
+    overflow-y: auto;
+    border: 0;
+  }
+  .wall {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-auto-rows: minmax(150px, auto);
+  }
+}

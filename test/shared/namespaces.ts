@@ -3,7 +3,6 @@
 
 import { openSealedSpace } from "../../public/k.mjs";
 import { BUNDLE_MIME, readBundle, writeBundle } from "../../src/protocol/bundle.js";
-import { describePlain, rowHash, rowState } from "../../src/web/client/shared/item-row.js";
 import { defined, type FileItem, type Item } from "../support";
 import type { Harness } from "./index";
 import { parse, png, type Tools } from "./tools";
@@ -329,17 +328,10 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await call(`/${ns}/9.json`)).status).toBe(404);
     });
 
-    test("renders a plain namespace's initial queue without a loading screen", async () => {
+    test("a plain namespace's page comes with its queue", async () => {
       const ns = fresh();
       await sendText(ns, "visible on first paint");
       const page = await (await call(`/${ns}`)).text();
-      expect(page).toContain("<main>");
-      expect(page).not.toContain('id="page-loading"');
-      expect(page).toContain(">visible on first paint</span>");
-      // The browser keeps the server's row only if the hash of what it would make matches.
-      const [item] = await json<Item[]>(`/${ns}/ls?summary`);
-      const made = rowHash(rowState(item, describePlain(item), false, true));
-      expect(page).toContain(`data-id="${defined(item, "the item").id}" data-made="${made}"`);
       // So the page fetches nothing to start.
       const listed = await call(`/${ns}/ls?summary`);
       const embedded = /<script type="application\/json" id="queue-data">(.*?)<\/script>/s.exec(
@@ -349,9 +341,6 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         items: await listed.json(),
         revision: Number(listed.headers.get("x-queue-revision")),
       });
-      // Ready to use as it is: actions and icons included.
-      expect(page).toContain('data-action="delete"');
-      expect(page).toContain('class="item-kind">text</span>');
     });
 
     test("gives items short IDs, unique in their namespace, apart from positions", async () => {

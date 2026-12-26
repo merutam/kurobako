@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.rows {
+  display: grid;
+  margin: 0 -8px;
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--fill);
+  }
+  &:disabled,
+  &[data-disabled] {
+    opacity: 0.45;
+  }
+  /* Inside its edge: the rows touch. */
+  &:focus-visible,
+  &:has(:focus-visible) {
+    outline: 2px solid var(--acc);
+    outline-offset: -2px;
+  }
+  & svg {
+    flex: none;
+  }
+}
+.danger {
+  color: var(--danger);
+}
+.name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.note {
+  overflow: hidden;
+  color: var(--mute);
+  font-size: var(--t-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

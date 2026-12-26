@@ -16,7 +16,7 @@
     "skipLibCheck": true
   },
   // Everything but Bun's own code (src/infrastructure/bun, the client's build), which
-  // tsconfig.bun.json checks.
+  // tsconfig.bun.json checks, and the browser app, which has its own (src/web/app).
   "include": ["src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["src/infrastructure/bun", "src/web/client/build.ts"]
+  "exclude": ["src/infrastructure/bun", "src/web/client/build.ts", "src/web/app"]
 }
