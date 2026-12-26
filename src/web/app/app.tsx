@@ -14,6 +14,7 @@ import { Editor } from "./components/editor";
 import { ItemSheet } from "./components/item-sheet";
 import { LookPicker } from "./components/look-picker";
 import { MediaView } from "./components/media-view";
+import { PlayerBar } from "./components/player";
 import { ShareBox } from "./components/share-box";
 import { Side } from "./components/side";
 import { Title } from "./components/title";
@@ -23,6 +24,7 @@ import { Writer } from "./components/writer";
 import { useBox } from "./hooks/use-box";
 import { useCopied } from "./hooks/use-copied";
 import { useNarrow } from "./hooks/use-narrow";
+import { PlayerContext, usePlayer } from "./hooks/use-player";
 import { useSending } from "./hooks/use-sending";
 import { useTick } from "./hooks/use-tick";
 import { show } from "./lib/item";
@@ -72,6 +74,10 @@ export const App = ({
   const narrow = useNarrow();
   const { listing, problem, refresh, actions, abilities } = useBox(source, box);
   useTick(30_000);
+  const player = usePlayer(
+    box,
+    useCallback((item: Item) => (box && isEncrypted(box) ? null : (item.filename ?? null)), [box]),
+  );
   const limits = listing?.limits ?? null;
   const writes = Boolean(listing && actions && !listing.readOnly);
   const { draft, setDraft, dock } = useSending({
@@ -157,6 +163,7 @@ export const App = ({
           dock={dock}
           writes={!listing?.readOnly}
           onMenu={() => setOver("menu")}
+          player={<PlayerBar player={player} onOpen={(item) => setOver({ item })} />}
         >
           <BoxTools key={box} {...tools} />
         </Side>
@@ -228,20 +235,23 @@ export const App = ({
           onClose={close}
         />
       )}
+      <div hidden ref={player.place} />
       {opened && actions && (asSheet || !fills(opened)) && (
-        <ItemSheet
-          key={opened.id}
-          item={opened}
-          copied={copied === opened.id}
-          current={Boolean(limits)}
-          writes={!listing?.readOnly}
-          abilities={abilities}
-          siteUrl={listing?.url ?? ""}
-          actions={actions}
-          onCopy={copy}
-          onEdit={(item, text) => setOver({ edit: item, text })}
-          onClose={close}
-        />
+        <PlayerContext.Provider value={player}>
+          <ItemSheet
+            key={opened.id}
+            item={opened}
+            copied={copied === opened.id}
+            current={Boolean(limits)}
+            writes={!listing?.readOnly}
+            abilities={abilities}
+            siteUrl={listing?.url ?? ""}
+            actions={actions}
+            onCopy={copy}
+            onEdit={(item, text) => setOver({ edit: item, text })}
+            onClose={close}
+          />
+        </PlayerContext.Provider>
       )}
       {over && typeof over === "object" && "edit" in over && actions && (
         <Editor item={over.edit} text={over.text} edit={actions.edit} onClose={close} />

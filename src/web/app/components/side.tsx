@@ -15,6 +15,7 @@ export const Side = ({
   dock,
   writes = true,
   onMenu,
+  player,
   children,
 }: {
   /** The site's first page; null where there is none. */
@@ -24,14 +25,24 @@ export const Side = ({
   /** false: opened for reading only. */
   writes?: boolean;
   onMenu: () => void;
+  /** The bar of what plays (player.tsx). */
+  player?: ComponentChildren;
   children: ComponentChildren;
 }) => {
   const narrow = useNarrow();
-  if (narrow) return dock && <Dock {...dock} writes={writes} onMenu={onMenu} />;
+  if (narrow) {
+    return (
+      <>
+        {player}
+        {dock && <Dock {...dock} writes={writes} onMenu={onMenu} />}
+      </>
+    );
+  }
   return (
     <>
       <Brand href={home} />
       {dock && writes && <Dock {...dock} writes onMenu={null} />}
+      {player}
       {children}
     </>
   );

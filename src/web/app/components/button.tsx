@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { ComponentChildren, JSX } from "preact";
+import { newTab } from "../lib/new-tab";
 import css from "./button.module.css";
 
 type Look = { main?: boolean; wide?: boolean; danger?: boolean; children: ComponentChildren };
@@ -22,9 +23,9 @@ export const Button = ({
   </button>
 );
 
-/** Opens outside the page. */
+/** Opens outside the page (lib/new-tab.ts). */
 export const LinkButton = ({ href, children, ...look }: Look & { href: string }) => (
-  <a class={classOf({ ...look, children })} href={href} target="_blank" rel="noopener noreferrer">
+  <a class={classOf({ ...look, children })} href={href} {...newTab(href)}>
     {children}
   </a>
 );

@@ -10,6 +10,7 @@ import { useSwipe } from "../hooks/use-swipe";
 import { useTask } from "../hooks/use-task";
 import { createSkipper } from "../lib/damaged";
 import { downloadOf } from "../lib/download";
+import { newTab } from "../lib/new-tab";
 import type { Abilities, Contents, Item } from "../sources/source";
 import { Button } from "./button";
 import { Dots } from "./dots";
@@ -150,8 +151,7 @@ export const MediaView = ({
           {download?.href ? (
             <a
               href={download.href}
-              target="_blank"
-              rel="noopener noreferrer"
+              {...newTab(download.href)}
               aria-label={download.label}
               title={download.label}
             >

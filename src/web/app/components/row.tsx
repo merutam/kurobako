@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { ComponentChildren } from "preact";
+import { newTab } from "../lib/new-tab";
 import { FileButton } from "./button";
 import { Icon, type IconName } from "./icon";
 import css from "./row.module.css";
@@ -34,11 +35,7 @@ export const Row = ({
 );
 /** `here`: in the place of this page, for the site's own. */
 export const LinkRow = ({ href, here, ...look }: Look & { href: string; here?: boolean }) => (
-  <a
-    class={classOf(look)}
-    href={href}
-    {...(here ? {} : { target: "_blank", rel: "noopener noreferrer" })}
-  >
+  <a class={classOf(look)} href={href} {...(here ? {} : newTab(href))}>
     <Inside {...look} />
   </a>
 );

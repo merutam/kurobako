@@ -136,7 +136,8 @@ export const ItemSheet = ({
 
   const inside = (
     <>
-      <Contents shown={shown} value={value} />
+      {/* What opened once is only here until this closes. */}
+      <Contents shown={shown} value={value} item={once ? undefined : item} />
       {facts.length > 0 && <p class={css.facts}>{facts.join(" · ")}</p>}
       {!spent && (
         <ItemActions

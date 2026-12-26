@@ -41,8 +41,3 @@
   margin: 0 auto;
   border-radius: var(--r-sm);
 }
-.player {
-  display: block;
-  width: 100%;
-  margin-top: 12px;
-}

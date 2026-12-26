@@ -749,8 +749,38 @@ test("a recording plays, damage is told, and a PDF opens in the browser's reader
   await expect
     .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime))
     .toBeGreaterThan(0.2);
+  await expect(page.locator("section[aria-label=Playing]")).toHaveCount(0);
   await shot(page, "audio");
   await button(page, "Close").click();
+  // It plays on, with a bar to say so: the same sound, not another from its beginning.
+  const bar = page.getByRole("region", { name: "Playing" });
+  const sound = page.locator("audio");
+  const at = () => sound.evaluate((audio: HTMLAudioElement) => audio.currentTime);
+  const paused = () => sound.evaluate((audio: HTMLAudioElement) => audio.paused);
+  await expect(bar).toBeVisible();
+  expect(await paused()).toBe(false);
+  expect(await at()).toBeGreaterThan(0.2);
+  await shot(page, "audio-bar");
+  await bar.getByRole("button", { name: "Pause" }).click();
+  expect(await paused()).toBe(true);
+  const stopped = await at();
+  await bar.getByRole("button", { name: "Play", exact: true }).click();
+  await bar.getByRole("button", { name: "tom.wav" }).click();
+  await expect(player).toHaveCount(1);
+  await expect(bar).toHaveCount(0);
+  expect(await paused()).toBe(false);
+  expect(await at()).toBeGreaterThanOrEqual(stopped);
+  // Closed once it is paused, it is over; and so it is at its end.
+  await player.evaluate((audio: HTMLAudioElement) => audio.pause());
+  await button(page, "Close").click();
+  await expect(sound).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+  await button(page, "Open tom.wav").click();
+  await player.evaluate((audio: HTMLAudioElement) => audio.play());
+  await button(page, "Close").click();
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await expect(sound).toHaveCount(0);
   await button(page, "Open Gravação 1.m4a").click();
   await expect(page.getByRole("alert")).toContainText("cannot play it");
   await button(page, "Close").click();
@@ -760,6 +790,23 @@ test("a recording plays, damage is told, and a PDF opens in the browser's reader
   expect(address).toMatch(/\/c$/);
   expect((await fetch(address)).headers.get("content-disposition")).toBe("inline");
   await expect(page.getByRole("link", { name: "Download" })).toHaveAttribute("href", /\/d$/);
+  await expect(open).toHaveAttribute("target", "_blank");
+  // Installed, it opens in the box's place, which Back brings back; other sites still leave it.
+  await page.addInitScript(() => {
+    const { matchMedia } = window;
+    window.matchMedia = (query) =>
+      matchMedia.call(window, query.includes("standalone") ? "all" : query);
+  });
+  await put(box, "https://example.com/");
+  await page.goto(`${SITE}/${box}`);
+  await button(page, "Open conta.pdf").click();
+  expect(await open.getAttribute("target")).toBeNull();
+  await button(page, "Close").click();
+  await button(page, "More about https://example.com/").click();
+  await expect(page.getByRole("link", { name: "Open the link" })).toHaveAttribute(
+    "target",
+    "_blank",
+  );
 });
 
 test("dots, keys and a finger go from one picture to the next, in the wall's order", async ({
