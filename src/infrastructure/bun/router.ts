@@ -9,7 +9,14 @@
 import type { Server, ServerWebSocket } from "bun";
 import { loadConfig } from "../../config";
 import { logError } from "../../domain/log";
-import { ADMIN_PATH, routeOf, sitePath, slotOfKey, slotOwners } from "../../domain/routing";
+import {
+  ADMIN_PATH,
+  MCP_PATH,
+  routeOf,
+  sitePath,
+  slotOfKey,
+  slotOwners,
+} from "../../domain/routing";
 import { firstValue } from "../../domain/visits";
 import { printJsonLines } from "./log";
 
@@ -176,6 +183,13 @@ export const startRouter = (options: RouterOptions) => {
       const url = new URL(request.url);
       const ip = clientIp(request, server);
       const path = sitePath(options.basePath ?? "", url.pathname) ?? "";
+      // The namespace is inside the message: any one server would keep it in the wrong place.
+      if (path === MCP_PATH) {
+        return Response.json(
+          { error: "The MCP server is not available with several servers." },
+          { status: 501 },
+        );
+      }
       if (path === "/stats.json" && request.method === "GET") {
         try {
           // Let the application authenticate the visitor before using internal credentials.

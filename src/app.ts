@@ -16,6 +16,7 @@
 //   GET    /<ns>/log          who opened it; log.json for JSON
 //   GET    /<ns>/live         a WebSocket with every change
 //
+// /k/mcp offers plain namespaces to assistants (http/mcp.ts).
 // Encrypted namespaces live at /e/<id>. <item> is a position (1 is the newest), an ID or a name.
 import { Hono } from "hono";
 import type { WebAssets } from "./assets";
@@ -29,6 +30,7 @@ import { archiveRoutes } from "./http/archives";
 import { createContents } from "./http/contents";
 import { type AppContext, type AppEnv, createContext, jsonError } from "./http/context";
 import { itemRoutes } from "./http/items";
+import { mcpRoutes } from "./http/mcp";
 import { missLimit } from "./http/misses";
 import { namespaceRoutes } from "./http/namespaces";
 import { shareRoutes } from "./http/shares";
@@ -104,6 +106,7 @@ export const createApp = (config: AppConfig, assets: WebAssets, platform: Platfo
   const uploads = createUploads(api);
   if (config.accessKey) app.route("/", accessRoutes(api, config.accessKey));
   app.route("/", siteRoutes(api));
+  app.route("/", mcpRoutes(api, uploads));
   if (config.adminKey) app.route("/", adminRoutes(api, config.adminKey));
   app.route("/", shareRoutes(api, contents));
   app.route("/", viewRoutes(api, contents));

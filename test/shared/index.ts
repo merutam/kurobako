@@ -9,6 +9,7 @@ import type { AppConfig } from "../../src/config";
 import { encryptedTests } from "./encrypted";
 import { itemsTests } from "./items";
 import { limitsTests } from "./limits";
+import { mcpTests } from "./mcp";
 import { namespacesTests } from "./namespaces";
 import { siteTests } from "./site";
 import { toolsOf } from "./tools";
@@ -34,4 +35,5 @@ export const sharedTests = (harness: Harness) => {
   encryptedTests(harness, tools);
   itemsTests(harness, tools);
   siteTests(harness, tools);
+  mcpTests(harness, tools);
 };

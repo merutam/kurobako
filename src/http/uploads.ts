@@ -111,6 +111,18 @@ type TextBody =
       validate?: () => void;
     };
 
+/** Throws when the bytes are not UTF-8. */
+const textBodyOf = (bytes: Uint8Array, inlineTextBytes: number): TextBody => {
+  const text = strictUtf8().decode(bytes);
+  if (bytes.byteLength > inlineTextBytes) {
+    return {
+      upload: { body: new Blob([bytes]).stream(), size: bytes.byteLength, head: new Uint8Array() },
+      input: { kind: "text", preview: text.slice(0, TEXT_PREVIEW_CHARS) },
+    };
+  }
+  return { inline: { kind: "text", text, size: bytes.byteLength, sha256: sha256Of(bytes) } };
+};
+
 const readTextBody = async (
   c: AppContext,
   { maxTextBytes, inlineTextBytes }: { maxTextBytes: number; inlineTextBytes: number },
@@ -126,19 +138,11 @@ const readTextBody = async (
   }
   const bytes = await readBody(c, maxTextBytes);
   if (bytes instanceof Response) return bytes;
-  let text: string;
   try {
-    text = strictUtf8().decode(bytes);
+    return textBodyOf(bytes, inlineTextBytes);
   } catch {
     return jsonError(c, 415, NOT_UTF8);
   }
-  if (bytes.byteLength > inlineTextBytes) {
-    return {
-      upload: { body: new Blob([bytes]).stream(), size: bytes.byteLength, head: new Uint8Array() },
-      input: { kind: "text", preview: text.slice(0, TEXT_PREVIEW_CHARS) },
-    };
-  }
-  return { inline: { kind: "text", text, size: bytes.byteLength, sha256: sha256Of(bytes) } };
 };
 
 /** A streamed text found not to be UTF-8 while it was stored. */
@@ -233,6 +237,18 @@ export const createUploads = (api: Api) => {
       record(c, "sentText");
       return sentResponse(c, saved);
     });
+  };
+
+  /** A text already read, with nothing asked of it (mcp.ts). */
+  const sendText = async (c: AppContext, ref: NamespaceRef, bytes: Uint8Array): Promise<Saved> => {
+    const body = textBodyOf(bytes, config.inlineTextBytes);
+    const options = await sendOptions(c, null, null);
+    const saved: Saved =
+      "inline" in body
+        ? await items.save(ref, body.inline, options)
+        : await items.saveObject(ref, body.upload, body.input, options, defer(c));
+    record(c, "sentText");
+    return saved;
   };
 
   const uploadSealed = async (c: AppContext, ref: NamespaceRef) => {
@@ -330,5 +346,5 @@ export const createUploads = (api: Api) => {
     });
   };
 
-  return { editText, uploadFile, uploadPlain, uploadSealed };
+  return { editText, sendText, uploadFile, uploadPlain, uploadSealed };
 };

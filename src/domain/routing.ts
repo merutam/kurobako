@@ -16,6 +16,7 @@ export const LICENSES_PATH = "/k/licenses";
 export const PROTOCOL_VERSION = 8;
 /** Under /k: the server's own, not part of the protocol. */
 export const ADMIN_PATH = "/k/a";
+export const MCP_PATH = "/k/mcp";
 export const CLIENT_PATH = "/k.mjs";
 
 /** The well-known description is answered at the domain's root too. */

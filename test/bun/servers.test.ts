@@ -85,6 +85,10 @@ describe("several servers", () => {
     expect(new Set(names.map(nodeHolding))).toEqual(new Set([0, 1]));
   });
 
+  test("the MCP server is refused, never kept on the wrong server", async () => {
+    expect((await via("/k/mcp", { method: "POST", body: "{}" })).status).toBe(501);
+  });
+
   test("share links reach the namespace's server", async () => {
     const ns = fresh();
     await send(ns, "shared across");
