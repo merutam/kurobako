@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import packageJson from "../../package.json";
 import { defined } from "../support";
 import type { Harness } from "./index";
 import type { PublicConfig, Tools } from "./tools";
@@ -50,7 +51,9 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       expect(home).toMatch(
         /src="\/k\/assets\/site-[0-9a-z]+\.js"[\s\S]*href="\/k\/assets\/home-styles-[0-9a-f]+\.css"/,
       );
-      expect(home).toContain('href="/stats.json"><strong>');
+      expect(home).toContain(`Version ${packageJson.version}.`);
+      // For scripts: a person would only see JSON.
+      expect(home).not.toContain("stats.json");
       expect(home).toContain(`<strong>${config.maxItems} items</strong>`);
       // Every section of a document can be gone to.
       const protocol = await (await call("/k/protocol")).text();

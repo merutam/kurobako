@@ -7,6 +7,8 @@ import { ASSETS_PATH, type Manifest } from "../../../assets";
 export type SiteView = {
   basePath: string;
   manifest: Manifest;
+  version: string;
+  /** With the build, to tell two of the same version apart. */
   appVersion: string;
   publicConfig: unknown;
 };

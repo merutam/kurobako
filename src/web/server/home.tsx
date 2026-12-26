@@ -45,11 +45,11 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
             </p>
           </li>
           <li class="file">
-            <a href={`${basePath}/stats.json`}>
+            <p>
               <strong>{config.maxItems} items</strong>
               Up to {formatBytes(config.maxFileBytes)} each,{" "}
               {ttl ? `gone after ${formatDuration(ttl)}` : "kept until deleted"}.
-            </a>
+            </p>
           </li>
           <li class="link">
             <a href={`${basePath}/k/protocol#encrypted`}>
@@ -72,7 +72,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
           <li class="link">
             <a href="https://github.com/merutam/kurobako" target="_blank" rel="noopener">
               <strong>Source</strong>
-              Free software, to run on your own server.
+              Version {site.version}. Free software, to run on your own server.
             </a>
           </li>
         </ul>
