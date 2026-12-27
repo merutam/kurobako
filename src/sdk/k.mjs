@@ -594,6 +594,7 @@ const HELP_SECTIONS = [
       ["<site>/.e#<name>.json", "the items as JSON"],
       ["<site>/.e#<name>.md", "the items as Markdown, without the secret name"],
       ["<site>/.e#<name>/1", "an item's contents (1 is the newest, 0 the oldest)"],
+      ["<site>/.e#<name>/1/c", "the same, and the way to open one with limited reads"],
       ["<site>/.e#<name>/1.json", "its details and a share link"],
       ["-OJ <site>/.e#<name>/1/d", "saved under its own name"],
       ["-O <site>/.e#<name>", "every item into this folder (overwrites)"],
@@ -649,6 +650,8 @@ const HELP_SECTIONS = [
       ["-X, --request <method>", "DELETE, POST, …"],
       ["-H, --header <header>", "Burn, Reads, Expires-In, If-Match, …"],
       ["-o, --output <file>", "writes there (-o - for standard output)"],
+      ["-r, --range <range>", "a part of an item: 0-1023, 500-, -500"],
+      ["-D, --dump-header <file>", "the server's headers there (-D - for standard output)"],
       ["-O, -J", "names the file after the URL, or after the item"],
       ["--no-clobber", "never overwrites a file"],
       ["-s -S -L -f -p", "ignored, so curl commands paste as they are"],
@@ -722,6 +725,8 @@ const VALUE_OPTIONS = {
   X: "method",
   H: "header",
   o: "output",
+  r: "range",
+  D: "dumpHeader",
   "--data": "data",
   "--data-raw": "dataRaw",
   "--data-binary": "dataBinary",
@@ -729,6 +734,8 @@ const VALUE_OPTIONS = {
   "--request": "method",
   "--header": "header",
   "--output": "output",
+  "--range": "range",
+  "--dump-header": "dumpHeader",
 };
 const FLAG_OPTIONS = {
   O: "remoteName",
@@ -762,6 +769,8 @@ const parseArgs = (args) => {
     method: null,
     headers: [],
     output: null,
+    range: null,
+    dumpHeader: null,
     remoteName: false,
     headerName: false,
     noClobber: false,
@@ -1021,6 +1030,25 @@ const contentDispositionName = (header) => {
  * known before fetching, so a refused item is never consumed. `parts` streams,
  * so `| mpv -` starts at once and large files are never whole in memory.
  */
+/** As curl's -D: before the contents, wherever they go. */
+const dumpHeaders = async (response, { dumpHeader }) => {
+  if (dumpHeader === null) return;
+  const lines = [...response.headers].map(([name, value]) => `${name}: ${value}`);
+  const status = `HTTP/1.1 ${response.status} ${response.statusText}`.trim();
+  const bytes = encoder.encode(`${[status, ...lines].join("\r\n")}\r\n\r\n`);
+  if (dumpHeader === "-") return writeStdout(bytes);
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(dumpHeader, bytes);
+};
+/** What is put together here has no headers of its own. */
+const refuseHeaders = ({ dumpHeader }) => {
+  if (dumpHeader !== null) {
+    throw new Error(
+      "-D is for what comes as the server sends it; this is opened or put together here.",
+    );
+  }
+};
+
 const deliver = async ({ options, isText, ownName, urlName, load, parts }) => {
   const forced = options.output === "-";
   const toFile = forced
@@ -1337,33 +1365,83 @@ const entryJson = async (entry, options = {}) => ({
   ...(await entryText(entry, options)),
 });
 
+/** ?summary and ?limit=n, as the server reads them. */
+const listed = (entries, query) => {
+  const asked = new URLSearchParams(query);
+  const limit = asked.get("limit");
+  if (limit !== null && !/^[1-9]\d{0,5}$/.test(limit)) {
+    throw new Error("limit must be a positive whole number.");
+  }
+  return {
+    entries: limit === null ? entries : entries.slice(0, Number(limit)),
+    summary: asked.has("summary"),
+  };
+};
+
 const entriesJson = (entries, options = {}) =>
   Promise.all(entries.map((entry) => entryJson(entry, options)));
 
 /** null for a local backup's, read whole from its file. */
-const entryParts = (entry) => {
+const entryParts = (entry, range) => {
   if (entry.loadBody) return null;
   return async function* () {
-    const response = await call(entry.contentUrl);
     if (!entry.opened.bodyKey) {
-      yield* response.body;
+      const headers = range ? { Range: `bytes=${range.start}-${range.end}` } : {};
+      yield* (await call(entry.contentUrl, { headers })).body;
       return;
     }
-    yield* openStream(await entry.opened.bodyKey(), response.body, {
-      sealedSize: entry.item.size,
-    });
+    const key = await entry.opened.bodyKey();
+    if (!range) {
+      const { body } = await call(entry.contentUrl);
+      yield* openStream(key, body, { sealedSize: entry.item.size });
+      return;
+    }
+    yield* await openSealedRange(key, entry, range);
   };
 };
 
-const deliverEntry = (entry, options, urlName = ownName(entry)) =>
-  deliver({
+/** Only the segments that hold it are fetched. */
+const openSealedRange = async (key, { item, contentUrl }, { start, end }) => {
+  const step = SEGMENT_BYTES + TAG_BYTES;
+  const first = Math.floor(start / SEGMENT_BYTES);
+  const to = Math.min((Math.floor(end / SEGMENT_BYTES) + 1) * step, item.size) - 1;
+  const headers = { Range: `bytes=${first * step}-${to}` };
+  const { body } = await call(contentUrl, { headers });
+  return openStream(key, body, { sealedSize: item.size, first, start, end });
+};
+
+/** Of -r, as the server reads it: null for all of it, as for an item with limited reads. */
+const askedRange = ({ range }, { item, opened }) => {
+  if (range === null || isLimited(item)) return null;
+  const found = playRange(`bytes=${range}`, opened.metadata.size);
+  if (found === "unsatisfiable") throw new Error("The item has nothing in that range.");
+  return found;
+};
+
+/** An item's own address never spends a read, here as on the server: /c and /d do. */
+const requireOpening = (item) => {
+  if (!isLimited(item)) return;
+  const left = item.readsLeft;
+  const times = left === undefined ? "once" : left === 1 ? "once more" : `${left} more times`;
+  throw new Error(
+    `This item opens ${times}, then it is deleted. To open it, add /c to its address.`,
+  );
+};
+
+const deliverEntry = (entry, options, urlName = ownName(entry)) => {
+  const range = askedRange(options, entry);
+  return deliver({
     options,
     isText: entry.opened.metadata.kind === "text",
     ownName: ownName(entry),
     urlName,
-    load: () => contentsOf(entry),
-    parts: entryParts(entry),
+    load: async () => {
+      const contents = await contentsOf(entry);
+      return range ? contents.subarray(range.start, range.end + 1) : contents;
+    },
+    parts: entryParts(entry, range),
   });
+};
 
 /** So the output code is shared. */
 const plainEntry = (item, index, source) => ({
@@ -1535,7 +1613,7 @@ const saveAll = async (entries, options) => {
       console.log(`${label}: skipped, could not decrypt`);
     } else if (isLimited(entry.item)) {
       console.log(
-        `${label}: skipped, it deletes when opened (read it with node k.mjs <link>/${entry.number})`,
+        `${label}: skipped, it deletes when opened (read it with node k.mjs <link>/${entry.number}/c)`,
       );
     } else {
       const own = ownName(entry);
@@ -1581,12 +1659,9 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
   }
   if (suffix === ".md") return deliverMarkdown("Backup", entries, options);
   if (suffix) {
-    const listingOptions = {
-      summary: new URLSearchParams(query).has("summary"),
-      // A backup does not record the server's inline limit; ?summary still asks for a preview.
-      inlineLimit: Infinity,
-    };
-    printJson(await entriesJson(entries, listingOptions));
+    // A backup does not record the server's inline limit; ?summary still asks for a preview.
+    const { entries: some, summary } = listed(entries, query);
+    printJson(await entriesJson(some, { summary, inlineLimit: Infinity }));
     return;
   }
   // A backup cannot recreate the server-owned share URL.
@@ -1674,6 +1749,7 @@ const localRequest = async (text, options) => {
     if (filePath && !markedLocal) return false;
     throw new Error("A local backup item needs the manifest.json from its extracted backup.");
   }
+  refuseHeaders(options);
   if (options.method !== "GET" || options.data !== null || options.upload !== null) {
     throw new Error("A local backup can only be read.");
   }
@@ -1809,16 +1885,43 @@ const localRequest = async (text, options) => {
 // SECTION 18 - Encrypted uploads, edits and renames
 // ============================================================================
 
+/** What these say is sealed with the item: the server must not see them. */
+const TOLD_HEADERS = ["x-text-name", "x-filename", "x-thumbhash"];
+const splitHeaders = (headers) => {
+  const told = {};
+  const sent = {};
+  for (const header of headers) {
+    const [name, ...rest] = header.split(":");
+    const value = rest.join(":").trim();
+    if (!TOLD_HEADERS.includes(name.trim().toLowerCase())) sent[name.trim()] = value;
+    else {
+      try {
+        told[name.trim().toLowerCase()] = decodeURIComponent(value);
+      } catch {
+        throw new Error(`${name.trim()} must be percent-encoded.`);
+      }
+    }
+  }
+  return { told, sent };
+};
+
 const send = async (space, site, options, filename) => {
+  const { told, sent } = splitHeaders(options.headers);
   const base = `${site}/.e/${space.id}`;
   let contents;
   let metadata;
   if (options.upload !== null) {
     contents = await readInput(options.upload);
-    metadata = fileMetadata(contents, filename || (options.upload === "-" ? "" : options.upload));
+    const named = filename || told["x-filename"] || (options.upload === "-" ? "" : options.upload);
+    metadata = fileMetadata(contents, named);
+    const thumbhash = told["x-thumbhash"];
+    if (thumbhash && metadata.mime?.startsWith("image/") && !options.limited) {
+      metadata = { ...metadata, thumbhash };
+    }
   } else {
     contents = await dataBytes(options);
-    const title = options.limited ? "" : defaultTextName(decoder.decode(contents));
+    const given = told["x-text-name"]?.replace(/\s+/g, " ").trim();
+    const title = options.limited ? "" : given || defaultTextName(decoder.decode(contents));
     metadata = { kind: "text", title, size: contents.byteLength };
   }
   const status = await (await call(`${base}.views`)).json();
@@ -1834,12 +1937,7 @@ const send = async (space, site, options, filename) => {
     await call(base, {
       method: "POST",
       headers: {
-        ...Object.fromEntries(
-          options.headers.map((header) => {
-            const [name, ...value] = header.split(":");
-            return [name.trim(), value.join(":").trim()];
-          }),
-        ),
+        ...sent,
         "Content-Type": "application/octet-stream",
         "X-Sealed-Metadata": header,
         ...viewHeaders,
@@ -1868,8 +1966,15 @@ const describeEntry = async (entry, base) => {
   };
 };
 
+/** The one just read, unless the command says which it is made on. */
+const versionOf = ({ item }, { headers }) =>
+  headers
+    .find((header) => /^if-match\s*:/i.test(header))
+    ?.replace(/^[^:]*:\s*/, "")
+    .trim() ?? JSON.stringify(item.updatedAt ?? item.createdAt);
+
 /** Sealed again with its own key, so share links keep working. */
-const rename = async (space, site, selector, given) => {
+const rename = async (space, site, selector, given, options) => {
   const entry = await findEntry(space, site, selector);
   const name = given.replace(/\s+/g, " ").trim();
   const isText = entry.opened.metadata.kind === "text";
@@ -1886,7 +1991,7 @@ const rename = async (space, site, selector, given) => {
       method: "POST",
       headers: {
         "X-Sealed-Metadata": header,
-        "If-Match": JSON.stringify(entry.item.updatedAt ?? entry.item.createdAt),
+        "If-Match": versionOf(entry, options),
       },
     })
   ).json();
@@ -1921,7 +2026,7 @@ const edit = async (space, site, selector, options) => {
       method: "POST",
       headers: {
         "Content-Type": "application/octet-stream",
-        "If-Match": JSON.stringify(entry.item.updatedAt ?? entry.item.createdAt),
+        "If-Match": versionOf(entry, options),
         "X-Sealed-Metadata": replacement.header,
       },
       body: replacement.body,
@@ -1948,6 +2053,9 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   const base = `${site}/.e/${space.id}`;
   const { method } = options;
   const sending = options.data !== null || options.upload !== null;
+
+  // These come as the server sends them.
+  if (![".zip", ".tar", ".import", ".log", ".log.json"].includes(suffix)) refuseHeaders(options);
 
   if (suffix === ".live" && method === "GET") {
     return watchLive(base, async (item) => {
@@ -2006,11 +2114,13 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   if (suffix === ".import" && sending && (method === "POST" || method === "PUT")) {
     const body = options.data !== null ? await dataBytes(options) : await readInput(options.upload);
     const response = await call(`${base}.import`, { method: "POST", body });
+    await dumpHeaders(response, options);
     return printJson(await response.json());
   }
   if ((suffix === ".zip" || suffix === ".tar") && method === "GET") {
     const url = `${base}${suffix}${query ? `?${query}` : ""}`;
     const response = await call(url);
+    await dumpHeaders(response, options);
     const disposition = response.headers.get("content-disposition") ?? "";
     return deliver({
       options,
@@ -2033,7 +2143,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       return edit(space, site, first, options);
     }
     if (options.data !== null && second === "n" && !extra.length) {
-      return rename(space, site, first, decoder.decode(await dataBytes(options)));
+      return rename(space, site, first, decoder.decode(await dataBytes(options)), options);
     }
     if (options.upload !== null && second === undefined && !ITEM_PATTERN.test(first)) {
       return send(space, site, options, first);
@@ -2048,22 +2158,19 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       : console.log(itemsTable(entries.map(tableJson)));
   }
   if (suffix === ".json") {
-    const entries = await openList(space, site);
-    const options = {
-      summary: new URLSearchParams(query).has("summary"),
-      inlineLimit: await inlineLimitOf(base),
-    };
-    return printJson(await entriesJson(entries, options));
+    const { entries, summary } = listed(await openList(space, site), query);
+    return printJson(
+      await entriesJson(entries, { summary, inlineLimit: await inlineLimitOf(base) }),
+    );
   }
   if (suffix === ".md") {
     return deliverMarkdown("Encrypted box", await openList(space, site), options);
   }
   if (suffix) {
-    return writeStdout(
-      new Uint8Array(
-        await (await call(`${base}${suffix}`, undefined, { page: true })).arrayBuffer(),
-      ),
-    );
+    const response = await call(`${base}${suffix}`, undefined, { page: true });
+    await dumpHeaders(response, options);
+    if (suffix === ".log.json") return printJson(await response.json());
+    return writeStdout(new Uint8Array(await response.arrayBuffer()));
   }
   if (first.endsWith(".json") && second === undefined && method === "GET") {
     const same = await lookUp(space, site, first);
@@ -2090,6 +2197,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   }
   if (method === "GET" && second !== "s") {
     const entry = await findEntry(space, site, first);
+    if (!second) requireOpening(entry.item);
     return deliverEntry(entry, options, second ?? first);
   }
   throw new Error(`${method} is not used on "${path}". See: node k.mjs`);
@@ -2101,6 +2209,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
 
 const sharedRequest = async ({ base, suffix, keyText }, options) => {
   if (options.method !== "GET") throw new Error("A shared item can only be read.");
+  refuseHeaders(options);
   await requireProtocol(base);
   const item = await (await call(`${base}.json`)).json();
   const opened = await openSharedItem(keyText, item.metadata, item.size);
@@ -2116,6 +2225,7 @@ const sharedRequest = async ({ base, suffix, keyText }, options) => {
     return deliverMarkdown("Shared item", [{ ...entry, number: 1 }], options, viewEntryLink);
   }
   if (!["", "/c", "/d"].includes(suffix)) throw new Error(`Unknown path "${suffix}".`);
+  if (!suffix) requireOpening(entry.item);
   return deliverEntry(entry, options, suffix ? suffix.slice(1) : base.split("/").pop());
 };
 
@@ -2156,16 +2266,13 @@ const viewEntryLink = (entry) => {
 
 const viewRequest = async ({ base, suffix, keyText }, options) => {
   if (options.method !== "GET") throw new Error("A shared view can only be read.");
+  refuseHeaders(options);
   await requireProtocol(base);
   const entries = await openView(base, keyText);
   const [path, query = ""] = suffix.split("?", 2);
   if (path === ".json") {
-    return printJson(
-      await entriesJson(entries, {
-        summary: new URLSearchParams(query).has("summary"),
-        inlineLimit: await inlineLimitOf(base),
-      }),
-    );
+    const { entries: some, summary } = listed(entries, query);
+    return printJson(await entriesJson(some, { summary, inlineLimit: await inlineLimitOf(base) }));
   }
   if (path === ".md") return deliverMarkdown("Shared view", entries, options, viewEntryLink);
   if (path === "") {
@@ -2186,6 +2293,7 @@ const viewRequest = async ({ base, suffix, keyText }, options) => {
     });
   }
   if (rest === "/s") return console.log(viewEntryLink(entry));
+  if (!rest) requireOpening(entry.item);
   return deliverEntry(entry, options, rest ? rest.slice(1) : selector);
 };
 
@@ -2333,13 +2441,41 @@ const watchLive = async (base, nameOf) => {
 // SECTION 22 - Plain HTTP request routing
 // ============================================================================
 
+/** The body is the queue as it is now, which one would otherwise have to write by hand. */
+const createPlainView = async (base) => {
+  const { items, views } = await (await call(`${base}.views`)).json();
+  const response = await call(`${base}.views`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      viewId: newViewId(),
+      previousToken: views.find((view) => view.active)?.token ?? null,
+      entries: items.map(({ id }) => ({ id })),
+    }),
+  });
+  const created = await response.json();
+  return printJson({ ...created, url: `${new URL(base).origin}${created.url}` });
+};
+
 const plainRequest = async ({ url }, options) => {
+  const viewed = url.replace(/\.views\/?$/, "");
+  if (
+    options.method === "POST" &&
+    options.data === null &&
+    options.upload === null &&
+    viewed !== url &&
+    (await isNamespace(viewed))
+  ) {
+    refuseHeaders(options);
+    return createPlainView(viewed);
+  }
   const watched = url.replace(/\.live\/?$/, "");
   if (options.method === "GET" && watched !== url && (await isNamespace(watched))) {
     return watchLive(watched, (item) => item.name ?? item.filename ?? "");
   }
   // The bare namespace is a page; here it lists the items, like .e#<name>.
   if (options.method === "GET" && (await isNamespace(url))) {
+    refuseHeaders(options);
     const base = url.replace(/\/$/, "");
     if (options.remoteName) {
       const items = await (await call(`${base}.json`)).json();
@@ -2357,6 +2493,7 @@ const plainRequest = async ({ url }, options) => {
       return [name.trim(), value.join(":").trim()];
     }),
   );
+  if (options.range !== null) headers.Range ??= `bytes=${options.range}`;
   let body;
   let target = url;
   if (options.data !== null) {
@@ -2383,6 +2520,17 @@ const plainRequest = async ({ url }, options) => {
     body,
   });
   const type = response.headers.get("content-type") ?? "";
+  // Of an item, only two addresses are pages: one with limited reads, and a share link.
+  if (options.method === "GET" && response.ok && type.startsWith("text/html")) {
+    const address = target.replace(/\/?(?:\?.*)?$/, "");
+    const described = await reach(`${address}.json`);
+    const item = described.ok ? await described.json().catch(() => null) : null;
+    if (item?.id) {
+      requireOpening(item);
+      return plainRequest({ url: `${address}/c` }, options);
+    }
+  }
+  await dumpHeaders(response, options);
   if (!response.ok) {
     const bytes = new Uint8Array(await response.arrayBuffer());
     let error = null;
@@ -2517,7 +2665,6 @@ const playable = async (link) => {
   refuseLimited(item);
   const { metadata } = opened;
   const key = await opened.bodyKey();
-  const step = SEGMENT_BYTES + TAG_BYTES;
   return {
     filename:
       metadata.kind === "text"
@@ -2525,22 +2672,13 @@ const playable = async (link) => {
         : safeName(metadata.filename, "file"),
     mime: metadata.mime || "application/octet-stream",
     size: metadata.size,
-    fetchParts: async (range) => {
-      const first = range ? Math.floor(range.start / SEGMENT_BYTES) : 0;
-      const last = range ? Math.floor(range.end / SEGMENT_BYTES) : Infinity;
-      const to = Math.min((last + 1) * step, item.size) - 1;
-      const response = await call(contentUrl, {
-        headers: { Range: `bytes=${first * step}-${to}` },
-      });
-      return {
-        body: openStream(key, response.body, {
-          sealedSize: item.size,
-          first,
-          start: range?.start ?? 0,
-          end: range?.end ?? metadata.size - 1,
-        }),
-      };
-    },
+    fetchParts: async (range) => ({
+      body: await openSealedRange(
+        key,
+        { item, contentUrl },
+        range ?? { start: 0, end: metadata.size - 1 },
+      ),
+    }),
   };
 };
 

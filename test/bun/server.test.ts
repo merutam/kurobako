@@ -183,7 +183,8 @@ describe("bun server", () => {
     expect(await k(`${link}/2`)).toBe("first text");
     expect(await k(`${link}/0`)).toBe("first text");
     expect(await k(`${link}/2/c`)).toBe("first text");
-    expect(await k(`${link}/1`)).toBe("second text");
+    expect((await run([`${link}/1`])).error).toContain("opens once, then it is deleted");
+    expect(await k(`${link}/1/c`)).toBe("second text");
     expect(JSON.parse(await k(`${link}.json`))).toHaveLength(1);
 
     // /e edits a text under the same item, using the version k.mjs just read.
@@ -324,8 +325,7 @@ describe("bun server", () => {
     expect(markdown).not.toContain(encodeURIComponent(secret));
     await k("-o", "box.md", `${link}.md`);
     expect(readFileSync(join(workDir, "box.md"), "utf8")).toBe(markdown);
-    expect(await k(`${link}/1`)).toBe("not to be read");
-    await k("-X", "DELETE", `${link}/1`);
+    expect(await k(`${link}/1/c`)).toBe("not to be read");
 
     // Plain links pass through as curl would send them; errors go to standard error.
     const ns = fresh();
@@ -802,7 +802,7 @@ describe("bun server", () => {
     const refused = await run("play", "--player", "bun", `${link}/1`);
     expect(refused.code).toBe(1);
     expect(refused.error).toContain("deleted once read");
-    expect(new TextDecoder().decode((await run(`${link}/1`)).out)).toBe("once");
+    expect(new TextDecoder().decode((await run(`${link}/1/c`)).out)).toBe("once");
     rmSync(workDir, { recursive: true, force: true });
     await own.stop();
   });

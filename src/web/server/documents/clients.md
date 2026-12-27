@@ -114,9 +114,8 @@ node k.mjs "$BOX/.e#<secret name>"
 nix run github:merutam/kurobako#k -- "$BOX/.e#<secret name>"
 ```
 
-It takes `curl`'s options. On a plain namespace, every command above works with
-`node k.mjs` in place of `curl`. On an encrypted one, `.e#<secret name>` takes the
-place of the name:
+Every `curl` command above works with `node k.mjs` in its place, on both kinds of
+namespace. On an encrypted one, `.e#<secret name>` takes the place of the name:
 
 ```
 node k.mjs "$BOX/.e#<secret name>.json"
@@ -126,12 +125,17 @@ node k.mjs "$BOX/.e#<secret name>/1"
 node k.mjs "$BOX/.e#<secret name>/1/s"
 ```
 
-It also does what `curl` does not:
+There, `-D` only works with `.zip`, `.tar`, `.import`, `.log` and `.log.json`: the
+rest is opened on your machine, and has no headers.
+
+It also fills in the `If-Match` of an edit, exits with an error when a request
+fails, and does what `curl` does not:
 
 | Command | Does |
 | --- | --- |
 | `node k.mjs -O "$BOX/.e#<secret name>"` | saves every item to this folder |
 | `node k.mjs "$BOX/.e#<secret name>.md"` | prints the items as Markdown, decrypted here and without the secret name |
+| `node k.mjs -X POST "$BOX/ns.views"` | makes a shared view |
 | `node k.mjs "$BOX/.e#<secret name>.live"` | prints a line for each change |
 | `node k.mjs play "$BOX/.e#<secret name>/1"` | plays an item in mpv. `serve` gives an address for another player |
 | `node k.mjs "$BOX/.v/<token>.json#<key>"` | opens an encrypted view |
