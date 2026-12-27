@@ -21,6 +21,7 @@ export const PATHS = {
   down: "M12 4v12M7 11l5 5 5-5M5 20h14",
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   box: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8",
+  bookmark: "M7 4h10v16l-5-4-5 4z",
   bell: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   dice: "M5 5h14v14H5zM9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 12h.01",

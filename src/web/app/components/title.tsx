@@ -39,6 +39,18 @@ export const Title = ({
         {locked && <Icon name="lock" size={20} />}
         <h1>{name}</h1>
         {about && <p>{about.filter(Boolean).join(", ")}</p>}
+        {/* As tall and about as wide as what comes with the items, so that the name does not move. */}
+        {!listing && (
+          <>
+            <p class={css.coming} aria-hidden="true">
+              0 of 20, tap one to copy it
+            </p>
+            <p class={`formats ${css.coming}`} aria-hidden="true">
+              <span>.json</span>
+              {!locked && <span>.md</span>}
+            </p>
+          </>
+        )}
         {listing && (
           <p class="formats">
             {[[".json", listing.links.json] as const, [".md", listing.links.markdown] as const].map(

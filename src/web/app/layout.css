@@ -38,7 +38,8 @@
   gap: 0 4px;
   margin: 0 0 0 -8px;
 
-  & a {
+  /* A span holds the place of one that is on its way (components/title.tsx). */
+  & :is(a, span) {
     display: flex;
     align-items: center;
     min-height: var(--hit-small);

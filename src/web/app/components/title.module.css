@@ -31,3 +31,6 @@
     font-size: var(--t-sm);
   }
 }
+.coming {
+  visibility: hidden;
+}

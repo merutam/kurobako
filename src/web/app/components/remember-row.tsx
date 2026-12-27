@@ -20,7 +20,7 @@ export const RememberRow = ({
   return (
     <>
       <Row
-        icon="box"
+        icon="bookmark"
         note={on ? "on" : "off"}
         onClick={() => {
           if (on) forget(box);

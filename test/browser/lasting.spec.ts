@@ -275,3 +275,53 @@ test("an encrypted box shows its texts one by one", async ({ browser }) => {
   await expect.poll(lines).toBe(2);
   await context.close();
 });
+
+for (const [device, viewport] of [
+  ["phone", { width: 390, height: 780 }],
+  ["desktop", { width: 1280, height: 800 }],
+] as const) {
+  test(`on a ${device}, a box's title stays in its place as its items come`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ viewport, serviceWorkers: "block" });
+    const page = await context.newPage();
+    const title = page.getByRole("heading", { level: 1 });
+    const moved: Record<string, number[]> = {};
+    // One that leaves room beside it, and one that does not.
+    for (const name of [Math.random().toString(36).slice(2, 6), `um nome comprido ${fresh()}`]) {
+      await page.goto(`${SITE}/.licenses`);
+      await page.goto(`${SITE}/.e#${encodeURIComponent(name)}`);
+      for (const state of ["empty", "with an item"]) {
+        if (state !== "empty") {
+          await button(page, "Write", true).click();
+          await page.getByLabel("Text to send").fill("um texto");
+          await button(page, "Send", true).click();
+          await tile(page, "um texto");
+        }
+        const { promise: held, resolve: go } = Promise.withResolvers<void>();
+        const list = /\/\.e\/[\w-]+\.json/;
+        await page.route(list, async (route) => {
+          await held;
+          await route.continue();
+        });
+        await page.reload();
+        await expect(page.getByText(/^Opening/)).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const before = await title.boundingBox();
+        const main = await page.locator("main").boundingBox();
+        go();
+        await expect(page.getByText(/^\d+ of \d+/)).toBeVisible();
+        const after = await title.boundingBox();
+        const mainAfter = await page.locator("main").boundingBox();
+        moved[`${name}, ${state}`] = [
+          (after?.y ?? 0) - (before?.y ?? 0),
+          // An empty box says less beside its name, which may take a line less.
+          state === "empty" ? 0 : (mainAfter?.y ?? 0) - (main?.y ?? 0),
+        ];
+        await page.unroute(list);
+      }
+    }
+    for (const [name, by] of Object.entries(moved)) expect.soft(by, name).toEqual([0, 0]);
+    await context.close();
+  });
+}
