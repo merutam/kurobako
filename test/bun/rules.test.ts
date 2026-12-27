@@ -449,6 +449,14 @@ describe("rules kept in two places", () => {
     expect(CLI_TEXT_PREVIEW_CHARS).toBe(TEXT_PREVIEW_CHARS);
   });
 
+  test("k.mjs opens with an index of its sections, as they are", async () => {
+    const source = await Bun.file(join(import.meta.dir, "..", "..", "src/sdk/k.mjs")).text();
+    const found = (line: RegExp) => Array.from(source.matchAll(line), ([, at, name]) => [at, name]);
+    const sections = found(/^\/\/ SECTION (\d+) - (.+)$/gm);
+    expect(sections.length).toBeGreaterThan(0);
+    expect(found(/^\/\/ {3}(\d\d) {2}(.+)$/gm)).toEqual(sections);
+  });
+
   test("the protocol's version: k.mjs speaks the server's", () => {
     expect(K_PROTOCOL).toBe(PROTOCOL_VERSION);
   });

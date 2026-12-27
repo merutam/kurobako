@@ -16,6 +16,33 @@
 //
 // Each item has its own random key, wrapped by the namespace key (AES-KW), so
 // a share link's item key reveals that one item and nothing else.
+//
+// Sections (search for "SECTION 04" to reach one):
+//
+//   01  Protocol parameters and shared primitives
+//   02  Encodings and common utilities
+//   03  Item metadata validation and serialization
+//   04  Authenticated encryption and segmented bodies
+//   05  Secret names, text titles and URL fragments
+//   06  Key derivation and namespace access
+//   07  Read-only views and shared item access
+//   08  CLI constants, usage and entry-point detection
+//   09  CLI argument and URL parsing
+//   10  HTTP transport, discovery and protocol compatibility
+//   11  CLI input, output and downloads
+//   12  File, media and MIME detection
+//   13  Safe filenames and text download names
+//   14  Encrypted item listing and lookup
+//   15  Item presentation: JSON, contents and streaming
+//   16  Human-readable tables and formatting
+//   17  Bulk export and offline backup reading
+//   18  Encrypted uploads, edits and renames
+//   19  Encrypted namespace request routing
+//   20  Shared item and read-only view routes
+//   21  Plain namespace detection and live updates
+//   22  Plain HTTP request routing
+//   23  Media playback: links and local HTTP server
+//   24  CLI dispatcher and direct execution
 
 // ============================================================================
 // SECTION 01 - Protocol parameters and shared primitives
