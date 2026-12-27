@@ -92,13 +92,16 @@
 }
 /* The height there is to see. Installed, Firefox for Android has no address bar but counts its 56 px
    as there to use, and the foot of the page ends below the screen: the small height leaves them out.
-   Any other browser has only one height there. */
+   For Firefox alone: Chrome may leave them out too with no bar in sight, as when one comes back from
+   a page of plain text, and the foot of the page would hang over a gap. */
 :root {
   --screen: 100dvh;
 }
 @media (display-mode: standalone) {
-  :root {
-    --screen: 100svh;
+  @supports (-moz-appearance: none) {
+    :root {
+      --screen: 100svh;
+    }
   }
 }
 @media (min-width: 700px) {

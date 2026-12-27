@@ -1288,3 +1288,27 @@ test("holding a card chooses it without the phone's own menu; a picture opened w
   expect(await hold("main li button", "mouse")).toBe("its own");
   await phone.close();
 });
+
+test("installed, the page is as tall as what is seen, but for Firefox's count", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto(`${SITE}/${fresh()}`);
+  /** What the styles say for an installed app, which no browser is here. */
+  const screen = await page.evaluate(() => {
+    const said = (rules: CSSRuleList): string | undefined =>
+      [...rules].reduce<string | undefined>((found, rule) => {
+        if (rule instanceof CSSMediaRule) {
+          if (!rule.conditionText.includes("standalone")) return found;
+          return said(rule.cssRules) ?? found;
+        }
+        if (rule instanceof CSSSupportsRule) {
+          return CSS.supports(rule.conditionText) ? (said(rule.cssRules) ?? found) : found;
+        }
+        const own = rule instanceof CSSStyleRule && rule.style.getPropertyValue("--screen").trim();
+        return own || found;
+      }, undefined);
+    return [...document.styleSheets].map((sheet) => said(sheet.cssRules)).find(Boolean);
+  });
+  expect(screen).toBe(browserName === "firefox" ? "100svh" : "100dvh");
+});
