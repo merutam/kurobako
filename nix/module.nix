@@ -11,7 +11,7 @@
 # garage.replicationFactor copies of every file. Each machine running the
 # server runs a Garage node too, a storage node or a gateway (one that keeps
 # nothing and passes requests on), and the server talks to it alone, so no
-# single node is in its way. See the README, "Replicated storage", for the one-time
+# single node is in its way. See docs/self-hosting.md, "Replicated storage", for the one-time
 # setup of the cluster.
 { self }:
 {
@@ -56,7 +56,7 @@ in
         ITEM_TTL_SECONDS = 0;
       };
       description = ''
-        The server's settings, as environment variables (see README.md).
+        The server's settings, as environment variables (see docs/self-hosting.md).
         Secrets (ADMIN_KEY, ACCESS_KEY, an S3 store's keys) go in
         environmentFile instead, out of the Nix store.
       '';

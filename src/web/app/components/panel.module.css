@@ -127,7 +127,7 @@
       flex-wrap: wrap;
       order: 1;
       align-content: start;
-      width: 240px;
+      width: 256px;
     }
     & .actions {
       display: contents;
@@ -135,6 +135,10 @@
       & > :last-child {
         flex: 0 0 100%;
         order: -1;
+      }
+      /* At the right from the start: what comes with the text goes between it and the way out. */
+      & > :nth-last-child(2) {
+        margin-left: auto;
       }
     }
   }

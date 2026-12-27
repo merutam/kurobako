@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// Same settings and defaults as the Worker's vars (see README.md), plus the ones below.
+// Same settings and defaults as the Worker's vars (see docs/self-hosting.md), plus the ones below.
 
 import { join } from "node:path";
 import { S3Client, type Server } from "bun";

@@ -331,7 +331,8 @@ test("a text of a format is colored while it is written, letter for letter", asy
   // And a new one, as soon as its format is chosen.
   await button(page, "Write").click();
   await page.keyboard.type("select 1");
-  await page.getByLabel("Format").selectOption("SQL");
+  // The last window may still be on its way out.
+  await page.getByRole("dialog", { name: "New" }).getByLabel("Format").selectOption("SQL");
   await expect(copy.locator(".hljs-keyword")).toHaveText("select");
 });
 
@@ -426,8 +427,12 @@ test("on its side, a phone's keyboard leaves in sight what one types and sends w
   await shot(page, "side-another");
   await button(page, "Close", true).click();
   await button(page, "Write").click();
+  const file = page.locator("dialog[open] label", { hasText: /^File$/ });
+  const before = await file.boundingBox();
   await page.keyboard.type("uma linha\noutra");
-  for (const name of ["Send", "Close"]) await over(name);
+  for (const name of ["Send", "Close", "Discard"]) await over(name);
+  // Discard comes into a place that was kept for it.
+  expect(await file.boundingBox()).toEqual(before);
   await shot(page, "side-write");
 });
 
