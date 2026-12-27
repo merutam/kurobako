@@ -5,7 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { swipe } from "./hands";
-import { allowClipboard } from "./shared";
+import { allowClipboard, FORGETS } from "./shared";
 
 const SITE = "http://127.0.0.1:33110";
 const PHONE = { width: 390, height: 780 };
@@ -35,6 +35,8 @@ test.beforeEach(async ({ page, context }) => {
   await allowClipboard(context);
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (event) => {
+      // WebKit's own page around a plain text has styles inline; ours says its base.
+      if (document.documentElement.dataset.base === undefined) return;
       throw new Error(`Refused by the policy: ${event.violatedDirective} ${event.blockedURI}`);
     });
   });
@@ -90,7 +92,7 @@ for (const [device, viewport] of [
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
       if (name === "Access log")
-        await expect(dialog.getByText(/Mozilla|Firefox/).first()).toBeVisible();
+        await expect(dialog.getByText(/Mozilla|Firefox|Safari/).first()).toBeVisible();
       expect(await wide(), name).toEqual([]);
       await shot(page, `${device}-${name.replaceAll(" ", "-")}`);
       // To a phone's menu; a desktop has none to go back to.
@@ -225,66 +227,71 @@ test("an item read once opens here, spends one read and stays until closed", asy
   await expect(page.getByText("An empty box.")).toBeVisible();
 });
 
-test("a random name opens an encrypted box, whose name and contents stay here", async ({
-  page,
-}) => {
-  const asked: string[] = [];
-  page.on("request", (request) => asked.push(`${request.url()} ${request.postData() ?? ""}`));
-  await page.goto(`${SITE}/${fresh()}`);
-  await button(page, "Open a box").click();
-  await page.getByRole("checkbox", { name: "Encrypted" }).check();
-  await button(page, "Random name").click();
-  const secret = await page.getByLabel("Box name").inputValue();
-  expect(secret).toMatch(/^\w{5}(-\w{5}){2}$/);
-  await expect(page.getByText("Strong name.")).toBeVisible();
-  await shot(page, "another-encrypted");
-  await button(page, "Open", true).click();
-  await expect(page.getByRole("heading", { name: `/.e#${secret}` })).toBeVisible();
-  await expect(page.getByText("An empty box.")).toBeVisible();
+test.describe("with a service worker", () => {
+  // It opens an encrypted download in parts (playwright.config.ts blocks it in WebKit).
+  test.use({ serviceWorkers: "allow" });
 
-  await button(page, "Write").click();
-  await page.keyboard.type("diário");
-  await button(page, "Send", true).click();
-  await expect(button(page, "Copy diário")).toBeVisible();
-  await page
-    .getByLabel("Files", { exact: true })
-    .setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: png });
-  await button(page, "Send", true).click();
-  await expect(page.locator("li img")).toHaveCount(1);
-  await shot(page, "encrypted");
-  await button(page, "Copy diário").click();
-  expect(await clipboardOf(page)).toBe("diário");
-  await button(page, "More about diário").click();
-  await button(page, "Edit").click();
-  await page.keyboard.type(" de hoje");
-  await button(page, "Save").click();
-  await expect(button(page, "Copy diário de hoje")).toBeVisible();
+  test("a random name opens an encrypted box, whose name and contents stay here", async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(`${request.url()} ${request.postData() ?? ""}`));
+    await page.goto(`${SITE}/${fresh()}`);
+    await button(page, "Open a box").click();
+    await page.getByRole("checkbox", { name: "Encrypted" }).check();
+    await button(page, "Random name").click();
+    const secret = await page.getByLabel("Box name").inputValue();
+    expect(secret).toMatch(/^\w{5}(-\w{5}){2}$/);
+    await expect(page.getByText("Strong name.")).toBeVisible();
+    await shot(page, "another-encrypted");
+    await button(page, "Open", true).click();
+    await expect(page.getByRole("heading", { name: `/.e#${secret}` })).toBeVisible();
+    await expect(page.getByText("An empty box.")).toBeVisible();
 
-  // The same after a reload; another device with the link for reading only sees it, and no more.
-  await page.reload();
-  await expect(button(page, "Copy diário de hoje")).toBeVisible();
-  await button(page, "Open foto.png").click();
-  const download = page.waitForEvent("download");
-  await button(page, "Download").click();
-  expect((await download).suggestedFilename()).toBe("foto.png");
-  await button(page, "Close").click();
-  await button(page, "Share this box").click();
-  await button(page, "View only").click();
-  await button(page, "Make a view-only link").click();
-  await button(page, "Copy link").click();
-  const link = await clipboardOf(page);
-  expect(link).toMatch(/\/\.v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
-  expect(link).not.toContain(secret);
-  const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
-  expect(kept).not.toContain(secret);
-  await page.goto(link);
-  await expect(button(page, "Copy diário de hoje")).toBeVisible();
-  await expect(button(page, "Write")).toHaveCount(0);
-  await button(page, "More about diário").click();
-  await expect(button(page, "Close")).toBeVisible();
-  await expect(button(page, "Delete")).toHaveCount(0);
-  for (const request of asked) expect(request).not.toContain(secret);
-  expect(asked.join()).not.toContain("diário");
+    await button(page, "Write").click();
+    await page.keyboard.type("diário");
+    await button(page, "Send", true).click();
+    await expect(button(page, "Copy diário")).toBeVisible();
+    await page
+      .getByLabel("Files", { exact: true })
+      .setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: png });
+    await button(page, "Send", true).click();
+    await expect(page.locator("li img")).toHaveCount(1);
+    await shot(page, "encrypted");
+    await button(page, "Copy diário").click();
+    expect(await clipboardOf(page)).toBe("diário");
+    await button(page, "More about diário").click();
+    await button(page, "Edit").click();
+    await page.keyboard.type(" de hoje");
+    await button(page, "Save").click();
+    await expect(button(page, "Copy diário de hoje")).toBeVisible();
+
+    // The same after a reload; another device with the link for reading only sees it, and no more.
+    await page.reload();
+    await expect(button(page, "Copy diário de hoje")).toBeVisible();
+    await button(page, "Open foto.png").click();
+    const download = page.waitForEvent("download");
+    await button(page, "Download").click();
+    expect((await download).suggestedFilename()).toBe("foto.png");
+    await button(page, "Close").click();
+    await button(page, "Share this box").click();
+    await button(page, "View only").click();
+    await button(page, "Make a view-only link").click();
+    await button(page, "Copy link").click();
+    const link = await clipboardOf(page);
+    expect(link).toMatch(/\/\.v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
+    expect(link).not.toContain(secret);
+    const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+    expect(kept).not.toContain(secret);
+    await page.goto(link);
+    await expect(button(page, "Copy diário de hoje")).toBeVisible();
+    await expect(button(page, "Write")).toHaveCount(0);
+    await button(page, "More about diário").click();
+    await expect(button(page, "Close")).toBeVisible();
+    await expect(button(page, "Delete")).toHaveCount(0);
+    for (const request of asked) expect(request).not.toContain(secret);
+    expect(asked.join()).not.toContain("diário");
+  });
 });
 
 test("a text of a format is colored while it is written, letter for letter", async ({ page }) => {
@@ -485,105 +492,110 @@ test("Koma is on a phone's box and home, once", async ({ page }) => {
   await expect(page.locator(".side .mark")).toBeVisible();
 });
 
-test("photos come as they near the screen, over their blur; encrypted ones in parts", async ({
-  page,
-}) => {
-  await page.setViewportSize(PHONE);
-  await page.goto(`${SITE}/${fresh()}`);
-  const COUNT = 20;
-  const drawn = await page.evaluate((count) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 480;
-    canvas.height = 360;
-    const context = canvas.getContext("2d") as CanvasRenderingContext2D;
-    return Array.from({ length: count }, (_, index) => {
-      const sky = context.createLinearGradient(0, 0, 480, 360);
-      sky.addColorStop(0, `hsl(${index * 18} 80% 70%)`);
-      sky.addColorStop(1, `hsl(${index * 18 + 90} 70% 25%)`);
-      context.fillStyle = sky;
-      context.fillRect(0, 0, 480, 360);
-      return canvas.toDataURL("image/png").split(",")[1] as string;
-    });
-  }, COUNT);
-  const files = drawn.map((data, index) => ({
-    name: `${index}.png`,
-    mimeType: "image/png",
-    buffer: Buffer.from(data, "base64"),
-  }));
-  const secret = `fotos na gaveta ${Date.now()}`;
-  for (const [box, encrypted] of [
-    [`${SITE}/${fresh()}`, false],
-    [`${SITE}/.e#${encodeURIComponent(secret)}`, true],
-  ] as const) {
-    await page.goto(box);
-    await page.getByLabel("Photo", { exact: true }).setInputFiles(files);
-    await button(page, "Send", true).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator("li")).toHaveCount(COUNT);
+test.describe("with a service worker", () => {
+  // Encrypted photos come through it (playwright.config.ts blocks it in WebKit).
+  test.use({ serviceWorkers: "allow" });
 
-    await page.reload();
-    const photos = page.locator("li img");
-    await expect(page.locator("li")).toHaveCount(COUNT);
-    await expect(photos.last()).toBeVisible();
-    expect(await photos.count()).toBeLessThan(COUNT);
-    expect(await photos.last().getAttribute("src")).toMatch(
-      encrypted ? /\/\.stream\/[0-9a-f]{32}$/ : /\/[a-z]{6}\/c$/,
-    );
-    // The oldest, far above: only its blur is here.
-    const far = page.locator("li").first();
-    await expect(far.locator("img")).toHaveCount(0);
-    await expect(far.locator("[style*='data:image/png']")).toHaveCount(1);
-    await far.scrollIntoViewIfNeeded();
-    await expect(far.locator("img")).toHaveCount(1);
-    await expect
-      .poll(() => far.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
-      .toBe(480);
-    // Shown, it needs no blur behind it.
-    await expect(far.locator("[style*='data:image/png']")).toHaveCount(0);
-    await shot(page, encrypted ? "photos-encrypted" : "photos");
-    // A dot for each still fits on a phone.
-    await button(page, "Open 0.png", true).click();
-    const placeOf = async (name: string) => {
-      const { x, y, width, height } = (await button(page, name, true).boundingBox()) ?? {
-        x: 0,
-        y: 0,
-        width: 0,
-        height: 0,
-      };
-      return { left: x, right: x + width, middle: y + height / 2 };
-    };
-    const inRow = async (number: number) => {
-      const close = await placeOf("Close");
-      const dot = await placeOf(`${number} of ${COUNT}: ${number - 1}.png`);
-      const download = (await page.getByLabel("Download").boundingBox())?.x ?? 0;
-      return (
-        close.left < 20 &&
-        close.right < dot.left &&
-        dot.right < download &&
-        // Come to rest where the edge does not fade it.
-        (number === 1 || dot.left - close.right > 36) &&
-        (number === COUNT || download - dot.right > 36) &&
-        Math.abs(close.middle - dot.middle) < 1
+  test("photos come as they near the screen, over their blur; encrypted ones in parts", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(`${SITE}/${fresh()}`);
+    const COUNT = 20;
+    const drawn = await page.evaluate((count) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 480;
+      canvas.height = 360;
+      const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+      return Array.from({ length: count }, (_, index) => {
+        const sky = context.createLinearGradient(0, 0, 480, 360);
+        sky.addColorStop(0, `hsl(${index * 18} 80% 70%)`);
+        sky.addColorStop(1, `hsl(${index * 18 + 90} 70% 25%)`);
+        context.fillStyle = sky;
+        context.fillRect(0, 0, 480, 360);
+        return canvas.toDataURL("image/png").split(",")[1] as string;
+      });
+    }, COUNT);
+    const files = drawn.map((data, index) => ({
+      name: `${index}.png`,
+      mimeType: "image/png",
+      buffer: Buffer.from(data, "base64"),
+    }));
+    const secret = `fotos na gaveta ${Date.now()}`;
+    for (const [box, encrypted] of [
+      [`${SITE}/${fresh()}`, false],
+      [`${SITE}/.e#${encodeURIComponent(secret)}`, true],
+    ] as const) {
+      await page.goto(box);
+      await page.getByLabel("Photo", { exact: true }).setInputFiles(files);
+      await button(page, "Send", true).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.locator("li")).toHaveCount(COUNT);
+
+      await page.reload();
+      const photos = page.locator("li img");
+      await expect(page.locator("li")).toHaveCount(COUNT);
+      await expect(photos.last()).toBeVisible();
+      expect(await photos.count()).toBeLessThan(COUNT);
+      expect(await photos.last().getAttribute("src")).toMatch(
+        encrypted ? /\/\.stream\/[0-9a-f]{32}$/ : /\/[a-z]{6}\/c$/,
       );
-    };
-    // The lit one is always in sight, whichever it is, and even on a small phone.
-    for (const width of [320, PHONE.width]) {
-      await page.setViewportSize({ ...PHONE, width });
-      for (const number of [1, 10, 20]) {
-        const lit = page.locator("dialog [aria-current]");
-        for (let step = 0; step < COUNT; step += 1) {
-          const now = Number.parseInt((await lit.getAttribute("aria-label")) ?? "", 10);
-          if (now === number) break;
-          await page.keyboard.press(now < number ? "ArrowRight" : "ArrowLeft");
-          await expect(lit).not.toHaveAttribute("aria-label", new RegExp(`^${now} of`));
+      // The oldest, far above: only its blur is here.
+      const far = page.locator("li").first();
+      await expect(far.locator("img")).toHaveCount(0);
+      await expect(far.locator("[style*='data:image/png']")).toHaveCount(1);
+      await far.scrollIntoViewIfNeeded();
+      await expect(far.locator("img")).toHaveCount(1);
+      await expect
+        .poll(() => far.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBe(480);
+      // Shown, it needs no blur behind it.
+      await expect(far.locator("[style*='data:image/png']")).toHaveCount(0);
+      await shot(page, encrypted ? "photos-encrypted" : "photos");
+      // A dot for each still fits on a phone.
+      await button(page, "Open 0.png", true).click();
+      const placeOf = async (name: string) => {
+        const { x, y, width, height } = (await button(page, name, true).boundingBox()) ?? {
+          x: 0,
+          y: 0,
+          width: 0,
+          height: 0,
+        };
+        return { left: x, right: x + width, middle: y + height / 2 };
+      };
+      const inRow = async (number: number) => {
+        const close = await placeOf("Close");
+        const dot = await placeOf(`${number} of ${COUNT}: ${number - 1}.png`);
+        const download = (await page.getByLabel("Download").boundingBox())?.x ?? 0;
+        return (
+          close.left < 20 &&
+          close.right < dot.left &&
+          dot.right < download &&
+          // Come to rest where the edge does not fade it.
+          (number === 1 || dot.left - close.right > 36) &&
+          (number === COUNT || download - dot.right > 36) &&
+          Math.abs(close.middle - dot.middle) < 1
+        );
+      };
+      // The lit one is always in sight, whichever it is, and even on a small phone.
+      for (const width of [320, PHONE.width]) {
+        await page.setViewportSize({ ...PHONE, width });
+        for (const number of [1, 10, 20]) {
+          const lit = page.locator("dialog [aria-current]");
+          for (let step = 0; step < COUNT; step += 1) {
+            const now = Number.parseInt((await lit.getAttribute("aria-label")) ?? "", 10);
+            if (now === number) break;
+            await page.keyboard.press(now < number ? "ArrowRight" : "ArrowLeft");
+            await expect(lit).not.toHaveAttribute("aria-label", new RegExp(`^${now} of`));
+          }
+          await expect.poll(() => inRow(number), `${number} at ${width}`).toBe(true);
+          await shot(page, `media-many-${width}-${number}`);
         }
-        await expect.poll(() => inRow(number), `${number} at ${width}`).toBe(true);
-        await shot(page, `media-many-${width}-${number}`);
+        expect((await placeOf("More")).right).toBeGreaterThan(width - 20);
       }
-      expect((await placeOf("More")).right).toBeGreaterThan(width - 20);
+      await button(page, "Close", true).click();
     }
-    await button(page, "Close", true).click();
-  }
+  });
 });
 
 test("a photo that does not come keeps its blur, with its name", async ({ page }) => {
@@ -658,7 +670,9 @@ test("highlight.js loads only once there is code to color", async ({ page }) => 
 
 test("what another app shares waits in the writer, and the theme is the site's", async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName === "webkit", FORGETS);
   const box = fresh();
   await page.goto(`${SITE}/${box}`);
   const id = "0123456789abcdef0123456789abcdef";
@@ -753,7 +767,9 @@ test("on a phone, another box is typed right in the menu, which keeps its size",
 
 test("a photo fills the screen and a video plays in it, on both kinds of screen", async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName === "webkit", "Its build for tests cannot record the video.");
   const box = fresh();
   await page.goto(`${SITE}/${box}`);
   const [photo, video] = await page.evaluate(async () => {

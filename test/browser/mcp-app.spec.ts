@@ -366,8 +366,9 @@ test("opens an encrypted box in the page: the connector sees neither its name no
   expect(await copied(page)).toEqual([`${SHOWN}/.e#${secret}`]);
   await button(page, "Close", true).click();
   // The site itself opens what was sent from here.
-  await page.goto(`${SITE}/.e#${secret}`);
-  await expect(page.getByRole("button", { name: "Copy diário secreto!" })).toBeVisible();
+  const site = await page.context().newPage();
+  await site.goto(`${SITE}/.e#${secret}`);
+  await expect(site.getByRole("button", { name: "Copy diário secreto!" })).toBeVisible();
   expect(calls.length).toBeGreaterThan(3);
   for (const call of calls) {
     expect(call).not.toContain(secret);
@@ -444,11 +445,12 @@ test("an encrypted box's view-only link is made here, and shows what comes next"
   await button(page, "Close", true).click();
   await write("depois");
 
-  await page.goto(link.replace(SHOWN, SITE));
-  await expect(button(page, "Copy antes")).toBeVisible();
-  await expect(button(page, "Copy depois")).toBeVisible();
-  await expect(button(page, "Write")).toHaveCount(0);
-  expect(await page.content()).not.toContain(secret);
+  const site = await page.context().newPage();
+  await site.goto(link.replace(SHOWN, SITE));
+  await expect(button(site, "Copy antes")).toBeVisible();
+  await expect(button(site, "Copy depois")).toBeVisible();
+  await expect(button(site, "Write")).toHaveCount(0);
+  expect(await site.content()).not.toContain(secret);
 });
 
 test("a photo that the connector does not bring keeps its name over its blur", async ({ page }) => {

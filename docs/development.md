@@ -201,14 +201,20 @@ bun run check          # all of the below, side by side where it can (--quick: n
 bun run test           # build, Workers (vitest) and Bun tests
 bun run typecheck
 bun run lint
-bun run test:browser   # what the pages do, in Chrome and Firefox
+bun run test:browser   # what the pages do, in Chrome, Firefox and WebKit
 bun run test:screens   # how they look, against the pictures kept on this machine
 bun run test:speed     # how fast they answer, against the times kept on this machine
 ```
 
-`bunx playwright install chromium` brings a Chromium; Firefox is the installed
-one. On NixOS both are the system's, found by themselves
-(`PLAYWRIGHT_CHROMIUM_EXECUTABLE` and `PLAYWRIGHT_FIREFOX_EXECUTABLE` name others).
+`bunx playwright install chromium webkit` brings two of the browsers; Firefox is the
+installed one. On NixOS Chromium and Firefox are the system's, found by themselves, and
+`ops/webkit.sh` brings WebKit (`bun run check` calls it the first time): Playwright
+drives only a build of its own, so an installed Epiphany does not do.
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE`, `PLAYWRIGHT_FIREFOX_EXECUTABLE` and
+`PLAYWRIGHT_WEBKIT_EXECUTABLE` name others.
+
+WebKit stands for Safari and every browser of an iPhone, but it is not one: a phone's
+keyboard, bars and gestures are only seen on the phone.
 
 `test/shared/` runs against both the Worker and Bun; `test/bun/` is the Bun
 server end to end (each file starts its own server from `harness.ts`);

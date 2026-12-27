@@ -30,7 +30,10 @@ export const useDialog = (onClose: () => void) => {
       dialog?.addEventListener("close", (event) => event.stopImmediatePropagation(), true);
       dialog?.close();
       // As it was: a click leaves no ring.
-      if (before instanceof HTMLElement) before.focus({ focusVisible: ringed } as FocusOptions);
+      if (!(before instanceof HTMLElement)) return;
+      // The dialog gave it back already: WebKit with a ring, which focusing it again would not take.
+      if (before.matches(":focus-visible") && !ringed) before.blur();
+      before.focus({ focusVisible: ringed } as FocusOptions);
     };
   }, []);
   return {

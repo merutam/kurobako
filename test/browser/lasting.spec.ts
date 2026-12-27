@@ -4,7 +4,7 @@
 // What goes wrong, or on, while a box is open: a lost connection, a page left in the background, a
 // server that asks to wait, a device that keeps nothing.
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
-import { SITE } from "./shared";
+import { FORGETS, SITE } from "./shared";
 
 let boxes = 0;
 const fresh = () => `last-${Date.now().toString(36)}-${process.env.TEST_PARALLEL_INDEX}${boxes++}`;
@@ -146,6 +146,7 @@ test("files dropped on the page are sent, and never open in its place", async ({
 });
 
 test("a box can be followed on this device, and no longer", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", FORGETS);
   // No push service is reached: this browser's subscription is made up, and so is the answer.
   const publicKey = Buffer.from([4, ...Array(64).fill(7)]).toString("base64url");
   const endpoint = "https://fcm.googleapis.com/fcm/send/made-up";

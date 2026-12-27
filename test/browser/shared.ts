@@ -21,10 +21,42 @@ export type Links = {
   secretView: string;
 };
 
+/** Why some tests are not for WebKit. */
+export const FORGETS =
+  "In its private sessions, caches do not last from one page to the next; no iPhone app shares to a site either.";
+/**
+ * The login's cookie is for HTTPS alone. Chrome and Firefox take it from this computer without, but
+ * WebKit does not: there, the tests take that word out of it.
+ */
+export const keepCookies = async (page: Page, browserName: string) => {
+  if (browserName !== "webkit") return;
+  await page.route(/\/\.(admin\/)?login$/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch({ maxRedirects: 0 });
+    const cookie = response.headers()["set-cookie"];
+    if (!cookie) return route.fulfill({ response });
+    const [pair = ""] = cookie.split(";");
+    const at = pair.indexOf("=");
+    const { origin } = new URL(route.request().url());
+    await page
+      .context()
+      .addCookies([
+        { name: pair.slice(0, at), value: pair.slice(at + 1), url: origin, sameSite: "Lax" },
+      ]);
+    const to = new URL(response.headers().location ?? "/", route.request().url()).href;
+    await route.fulfill({
+      contentType: "text/html",
+      body: `<meta http-equiv="refresh" content="0;url=${to}">`,
+    });
+  });
+};
+
 /** Firefox has no such permission to give: playwright.config.ts opens its clipboard. */
 export const allowClipboard = async (context: BrowserContext) => {
-  if (context.browser()?.browserType().name() !== "chromium") return;
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: SITE });
+  const name = context.browser()?.browserType().name();
+  if (name === "firefox") return;
+  const permissions = ["clipboard-read", ...(name === "chromium" ? ["clipboard-write"] : [])];
+  await context.grantPermissions(permissions, { origin: SITE });
 };
 
 export const shot = async (page: Page, name: string) => {

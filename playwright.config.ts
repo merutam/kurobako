@@ -16,6 +16,10 @@ const chrome =
   (existsSync("/etc/NIXOS")
     ? installed("google-chrome-stable", "google-chrome", "chromium")
     : undefined);
+/** Playwright's own build, the only one it drives: ops/webkit.sh brings it to NixOS. */
+const nixWebkit = join(import.meta.dirname, ".checks/webkit/pw_run.sh");
+const webkit =
+  process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE || (existsSync(nixWebkit) ? nixWebkit : undefined);
 const use = { headless: true, launchOptions: { executablePath: chrome } };
 /** Not what the pages do: how they look, and how fast (their own commands in package.json). */
 const APART = /(screens|speed)\.spec\.ts/;
@@ -48,6 +52,18 @@ export default defineConfig({
           executablePath: process.env.PLAYWRIGHT_FIREFOX_EXECUTABLE || installed("firefox"),
           firefoxUserPrefs: { "dom.events.testing.asyncClipboard": true },
         },
+      },
+    },
+    {
+      name: "webkit",
+      workers: 4,
+      testIgnore: APART,
+      use: {
+        ...use,
+        browserName: "webkit",
+        launchOptions: { executablePath: webkit },
+        // What goes through one is out of the reach of page.route there. A test that needs it asks.
+        serviceWorkers: "block",
       },
     },
     {

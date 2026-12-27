@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { ACCESS_KEY, ADMIN_KEY, PRIVATE, SITE, shot } from "./shared";
+import { ACCESS_KEY, ADMIN_KEY, FORGETS, keepCookies, PRIVATE, SITE, shot } from "./shared";
 
-test("a private site opens with its key, and leads where one was going", async ({ page }) => {
+test("a private site opens with its key, and leads where one was going", async ({
+  page,
+  browserName,
+}) => {
+  await keepCookies(page, browserName);
   await page.goto(`${PRIVATE}/casa`);
   await expect(page.getByRole("heading", { name: "Log in", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Kurobako" })).toBeVisible();
@@ -19,7 +23,11 @@ test("a private site opens with its key, and leads where one was going", async (
   await expect(page.getByRole("heading", { name: "/casa" })).toBeVisible();
 });
 
-test("the admin sees the boxes, and restores a backup dropped on its field", async ({ page }) => {
+test("the admin sees the boxes, and restores a backup dropped on its field", async ({
+  page,
+  browserName,
+}) => {
+  await keepCookies(page, browserName);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const box = `adm${Date.now()}`;
@@ -70,7 +78,8 @@ test("the log of an encrypted box has its name and the way back", async ({ page 
   await expect(page.getByRole("heading", { name: `/.e#${secret}` })).toBeVisible();
 });
 
-test("what another app shared waits for a box to be chosen", async ({ page }) => {
+test("what another app shared waits for a box to be chosen", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", FORGETS);
   await page.goto(`${SITE}/.licenses`);
   await page.evaluate(async () => {
     const { serviceWorker } = navigator;
@@ -102,7 +111,9 @@ test("what another app shared waits for a box to be chosen", async ({ page }) =>
 
 test("what was shared can be thrown away, and a text sent from its page asks for a box", async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName === "webkit", FORGETS);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   // Chrome only writes down what the Content-Security-Policy blocks.

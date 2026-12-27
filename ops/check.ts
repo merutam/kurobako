@@ -6,6 +6,7 @@
 //
 //   bun run check             everything
 //   bun run check --quick     without the browsers
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 type Step = { name: string; command: string[] };
@@ -21,9 +22,18 @@ const browsers = (name: string, ...projects: string[]) =>
   );
 
 const quick = process.argv.includes("--quick");
+/** NixOS cannot run the one Playwright downloads: ops/webkit.sh brings another, once. */
+const needsWebkit =
+  existsSync("/etc/NIXOS") &&
+  !process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE &&
+  !existsSync(join(import.meta.dir, "../.checks/webkit"));
 const STAGES: Step[][] = [
   // The other checks read what these write.
-  [script("build"), script("build:mcp")],
+  [
+    script("build"),
+    script("build:mcp"),
+    ...(needsWebkit && !quick ? [run("get WebKit", "ops/webkit.sh")] : []),
+  ],
   [
     script("typecheck"),
     script("lint"),
@@ -33,7 +43,7 @@ const STAGES: Step[][] = [
   ...(quick
     ? []
     : [
-        [browsers("browsers and screens", "chrome", "firefox", "screens")],
+        [browsers("browsers and screens", "chrome", "firefox", "webkit", "screens")],
         [browsers("speed", "speed")],
       ]),
 ];
