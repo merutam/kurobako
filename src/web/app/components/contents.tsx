@@ -7,6 +7,7 @@ import type { Item, Contents as Loaded } from "../sources/source";
 import { Bundle } from "./bundle";
 import { Code } from "./code";
 import css from "./contents.module.css";
+import { Linked } from "./linked";
 import { Markdown } from "./markdown";
 import { InPlace, Sound } from "./player";
 
@@ -40,7 +41,9 @@ export const Contents = ({
       ) : extension && kind === "text" ? (
         <Code text={text} extension={extension} />
       ) : (
-        <p class={css.text}>{note ?? text}</p>
+        <p class={css.text}>
+          {note ?? (kind === "text" || kind === "link" ? <Linked text={text} links /> : text)}
+        </p>
       )}
     </div>
   );

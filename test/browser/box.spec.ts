@@ -405,6 +405,42 @@ test("what is in a text of Markdown is only text", async ({ page }) => {
   await expect(inside).toContainText("<img src=x onerror=alert(1)>");
 });
 
+test("a link in the middle of a text opens with Ctrl on its card, and by itself in its window", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await context.route("https://a.test/**", (route) => route.fulfill({ body: "there" }));
+  const box = fresh();
+  await put(box, "# Lista\n\nem https://a.test/md, hoje", { "X-Text-Name": "lista.md" });
+  await put(box, "https://a.test/only");
+  await put(box, "veja https://a.test/w_(x)?a=1&b=2. Depois (https://a.test/two) me diga");
+  await page.goto(`${SITE}/${box}`);
+  const opens = async (name: string | RegExp, act: () => Promise<void>) => {
+    const [there] = await Promise.all([context.waitForEvent("page"), act()]);
+    await expect(there).toHaveURL(name);
+    await there.close();
+  };
+  const tile = page.locator(".wall li", { hasText: "veja" });
+  const links = tile.locator("[data-href]");
+  await expect(links).toHaveText(["https://a.test/w_(x)?a=1&b=2", "https://a.test/two"]);
+  const control = { modifiers: ["ControlOrMeta" as const] };
+  await opens("https://a.test/w_(x)?a=1&b=2", () => links.first().click(control));
+  await opens("https://a.test/two", () => links.last().click(control));
+  await opens("https://a.test/md", () =>
+    page.locator(".wall li", { hasText: "Lista" }).locator("[data-href]").click(control),
+  );
+  await opens("https://a.test/only", () => button(page, "Copy https://a.test/only").click(control));
+  // Without Ctrl it copies, as all of the card does.
+  await links.first().click();
+  await expect(tile).toContainText("Copied");
+  expect(await clipboardOf(page)).toContain("veja https");
+
+  await button(page, "More about veja").click();
+  const inside = page.getByRole("dialog").getByRole("link", { name: "https://a.test/two" });
+  await opens("https://a.test/two", () => inside.click());
+});
+
 test("on its side, a phone's keyboard leaves in sight what one types and sends with", async ({
   page,
 }) => {

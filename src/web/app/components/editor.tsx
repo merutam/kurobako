@@ -7,6 +7,7 @@ import { useTask } from "../hooks/use-task";
 import { show } from "../lib/item";
 import type { Item } from "../sources/source";
 import { Button } from "./button";
+import { Keys } from "./keys";
 import { Panel } from "./panel";
 import { Format } from "./send-options";
 import options from "./send-options.module.css";
@@ -72,6 +73,7 @@ export const Editor = ({
           )}
           <Button main disabled={busy || !text.trim()} onClick={save}>
             {busy ? "Saving" : "Save"}
+            {!busy && <Keys mod>↵</Keys>}
           </Button>
         </>
       }

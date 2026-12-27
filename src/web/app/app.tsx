@@ -23,6 +23,7 @@ import { inWallOrder, Wall } from "./components/wall";
 import { Writer } from "./components/writer";
 import { useBox } from "./hooks/use-box";
 import { useCopied } from "./hooks/use-copied";
+import { useKeys } from "./hooks/use-keys";
 import { useNarrow } from "./hooks/use-narrow";
 import { PlayerContext, usePlayer } from "./hooks/use-player";
 import { useSending } from "./hooks/use-sending";
@@ -89,6 +90,7 @@ export const App = ({
     listens: !over,
     onWriter: useCallback(() => setOver("writer"), []),
   });
+  useKeys({ o: () => setOver("another") }, Boolean(box) && !over);
   useEffect(() => {
     // Of an encrypted box, not even what is being written: the reload would open another box.
     onKeep?.(box && isEncrypted(box) ? { box: null, text: "" } : { box, text: draft?.text ?? "" });

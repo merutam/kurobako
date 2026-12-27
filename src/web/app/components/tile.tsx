@@ -5,9 +5,12 @@ import { formatAge } from "../../client/shared/format.js";
 import type { Reader } from "../hooks/use-box";
 import { isFile, show } from "../lib/item";
 import { isMarkdown } from "../lib/markdown";
+import { openLink } from "../lib/new-tab";
 import type { Item } from "../sources/source";
 import { Code } from "./code";
 import { Icon } from "./icon";
+import { MOD } from "./keys";
+import { Linked } from "./linked";
 import { Markdown } from "./markdown";
 import { Photo } from "./photo";
 import css from "./tile.module.css";
@@ -45,6 +48,13 @@ export const Tile = ({
   const name = label.slice(0, 80);
   const beginning = label.trimStart().slice(0, MAX_PREVIEW);
   const fits = item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES);
+  /** The address under the pointer; of a link, all of its tile. */
+  const addressAt = (target: EventTarget | null) => {
+    if (kind === "link") return label.trim();
+    const address = (target as Element | null)?.closest<HTMLElement>("[data-href]")?.dataset.href;
+    // Of a long text there is only the beginning here, which may end inside of it.
+    return address && (copy !== null || !label.endsWith(address)) ? address : null;
+  };
   return (
     <li class={`${css.tile} ${css[kind]}`}>
       {kind === "image" && <Photo item={item} read={fits ? read : null} />}
@@ -52,7 +62,17 @@ export const Tile = ({
         type="button"
         class={css.act}
         aria-label={`${copies ? "Copy" : "Open"} ${name}`}
-        onClick={() => (copies ? onCopy(item, copy) : onOpen(item))}
+        title={
+          /^(text|link)$/.test(kind) && /https?:\/\/\S/.test(beginning)
+            ? `${MOD} click opens the link`
+            : undefined
+        }
+        onClick={(event) => {
+          const address = event.ctrlKey || event.metaKey ? addressAt(event.target) : null;
+          if (address) openLink(address);
+          else if (copies) onCopy(item, copy);
+          else onOpen(item);
+        }}
       >
         {file && <span class={css.extension}>{extension}</span>}
         {kind === "text" && isMarkdown(extension) ? (
@@ -61,7 +81,13 @@ export const Tile = ({
           <Code className={css.formatted} text={beginning} extension={extension} />
         ) : (
           <span class={css.label}>
-            {kind === "link" ? label.replace(/^https?:\/\/(www\.)?/, "") : label}
+            {kind === "link" ? (
+              label.replace(/^https?:\/\/(www\.)?/, "")
+            ) : kind === "text" ? (
+              <Linked text={label.slice(0, MAX_PREVIEW)} />
+            ) : (
+              label
+            )}
           </span>
         )}
       </button>

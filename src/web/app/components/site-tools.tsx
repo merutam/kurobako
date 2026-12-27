@@ -36,7 +36,7 @@ export const SiteTools = ({
         Theme
       </Row>
       {!inMenu && (
-        <Row icon="box" onClick={() => onPage("another")}>
+        <Row icon="box" keys="O" onClick={() => onPage("another")}>
           Open a box
         </Row>
       )}

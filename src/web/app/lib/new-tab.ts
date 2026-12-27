@@ -11,3 +11,12 @@ export const newTab = (href: string) =>
   installed.matches && new URL(href, window.location.href).origin === window.location.origin
     ? {}
     : { target: "_blank", rel: "noopener noreferrer" };
+
+/** Opens it as a link would, for what cannot be one. */
+export const openLink = (href: string) => {
+  const link = Object.assign(document.createElement("a"), { href, ...newTab(href) });
+  // In the page, for who follows its links by its own way.
+  document.body.append(link);
+  link.click();
+  link.remove();
+};

@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+.keys {
+  display: none;
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  opacity: 0.65;
+
+  &::after {
+    content: attr(data-keys);
+  }
+}
+/* Where there is likely a keyboard, and room. */
+@media (min-width: 700px) and (hover: hover) and (pointer: fine) {
+  .keys {
+    display: inline;
+  }
+}

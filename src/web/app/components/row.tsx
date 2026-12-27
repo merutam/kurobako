@@ -5,20 +5,24 @@ import type { ComponentChildren } from "preact";
 import { newTab } from "../lib/new-tab";
 import { FileButton } from "./button";
 import { Icon, type IconName } from "./icon";
+import { Keys } from "./keys";
 import css from "./row.module.css";
 
 type Look = {
   icon: IconName;
   danger?: boolean;
   note?: ComponentChildren;
+  /** The letter that does the same (hooks/use-keys.ts). */
+  keys?: string;
   children: ComponentChildren;
 };
 
-const Inside = ({ icon, note, children }: Look) => (
+const Inside = ({ icon, note, keys, children }: Look) => (
   <>
     <Icon name={icon} />
     <span class={css.name}>{children}</span>
     {note && <span class={css.note}>{note}</span>}
+    {keys && <Keys>{keys}</Keys>}
   </>
 );
 const classOf = ({ danger }: Look) => (danger ? `${css.row} ${css.danger}` : css.row);
@@ -29,7 +33,13 @@ export const Row = ({
   disabled,
   ...look
 }: Look & { onClick: () => void; disabled?: boolean }) => (
-  <button type="button" class={classOf(look)} disabled={disabled} onClick={onClick}>
+  <button
+    type="button"
+    class={classOf(look)}
+    aria-keyshortcuts={look.keys}
+    disabled={disabled}
+    onClick={onClick}
+  >
     <Inside {...look} />
   </button>
 );

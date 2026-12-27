@@ -88,6 +88,11 @@ JSX. Bun and Cloudflare share everything but their adapters.
   neither opens images nor sees an encrypted one's.
 - A phone on its side leaves some 100 px over its keyboard: there, panels one types
   in (`Panel`'s `typing`) start at the top, with the field and its buttons first.
+- An address in a text is a link in the item's window. On its card, where a tap copies,
+  Ctrl and a click open it (`addressAt` in `components/tile.tsx`).
+- A key that does what a button does is written on the button (`components/keys.tsx`),
+  where there is a mouse. `hooks/use-keys.ts` has those that are one letter: they rest
+  while something is over the page or one writes.
 - What only one place has (the site or Claude) is together in the menu, after the
   box's own rows and above Theme (`components/box-tools.tsx`).
 - Texts are written in one field (`components/text-field.tsx`): of a format, its

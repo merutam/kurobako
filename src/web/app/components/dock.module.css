@@ -64,6 +64,9 @@
     &:hover {
       background: var(--fill-more);
     }
+    & > span {
+      margin-left: auto;
+    }
   }
   .main,
   .main:hover {

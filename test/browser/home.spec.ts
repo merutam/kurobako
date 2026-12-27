@@ -107,6 +107,41 @@ test("an encrypted box takes what home sends, and is never remembered", async ({
   await expect(page).toHaveURL(`${SITE}/`);
 });
 
+test("a letter opens Write, the files or another box, and the buttons say which", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  // Listening from the start: the browser takes a while to begin telling.
+  let choosers = 0;
+  page.on("filechooser", () => choosers++);
+  for (const path of ["/", `/${fresh()}`]) {
+    await page.goto(`${SITE}${path}`);
+    await ready(page);
+    await expect(button(page, "Write").locator("[data-keys]")).toHaveAttribute("data-keys", "W");
+    await expect(button(page, "Paste").locator("[data-keys]")).toHaveAttribute("data-keys", /V$/);
+    await page.keyboard.press("w");
+    const field = page.getByLabel("Text to send");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("");
+    // What one writes is only written.
+    await page.keyboard.type("wf");
+    await expect(field).toHaveValue("wf");
+    await button(page, "Discard").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const before = choosers;
+    await page.keyboard.press("f");
+    await expect.poll(() => choosers).toBe(before + 1);
+    await page.keyboard.press("o");
+    await expect(page.getByLabel("Box name")).toBeFocused();
+    await expect(page.getByLabel("Box name")).toHaveValue("");
+    await button(page, "Close").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The browser's own.
+    await page.keyboard.press("Control+Shift+ArrowLeft");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+});
+
 test("home opens a box without sending, and has the app's themes", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto(`${SITE}/`);

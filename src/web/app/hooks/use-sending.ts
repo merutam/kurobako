@@ -28,7 +28,7 @@ export const useSending = ({
   /** What is already there to send. */
   first?: { text?: string; files?: File[] };
   ready: boolean;
-  /** Whether a paste anywhere on the page counts. */
+  /** Whether a paste anywhere on the page counts, and its keys. */
   listens: boolean;
   /** Shows the writer. */
   onWriter: () => void;
@@ -94,6 +94,7 @@ export const useSending = ({
     setDraft,
     dock: {
       disabled: !ready,
+      listens: ready && listens,
       files: Boolean(limits),
       sending,
       onFiles: attach,

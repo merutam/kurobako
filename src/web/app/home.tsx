@@ -8,6 +8,7 @@ import { LookPicker } from "./components/look-picker";
 import { Side } from "./components/side";
 import { type SitePanel, SiteTools } from "./components/site-tools";
 import { Writer } from "./components/writer";
+import { useKeys } from "./hooks/use-keys";
 import { useNarrow } from "./hooks/use-narrow";
 import { useSending } from "./hooks/use-sending";
 import { useUnnamed } from "./hooks/use-unnamed";
@@ -41,6 +42,7 @@ export const Home = ({
     onWriter: useCallback(() => setOver("writer"), []),
     onSent: arrive,
   });
+  useKeys({ o: () => setOver("another") }, !over && !asking);
   const close = () => setOver(null);
   const tools = { places: sitePlaces, onPage: setOver, onOpen: go };
   return (

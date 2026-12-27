@@ -15,6 +15,11 @@ const MAX_LINE = 4_000;
 
 export const isMarkdown = (extension: string) => /^(md|markdown)$/i.test(extension);
 
+/** An address in a text, without the punctuation after it. Parentheses count when both are there. */
+export const ADDRESS =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the placeholders of inlineHtml.
+  /https?:\/\/(?:[^\s<>()\u0001]|\([^\s<>()\u0001]*\))*(?:[^\s<>().,;:!?'"*\]\u0001]|\([^\s<>()\u0001]*\))/g;
+
 const inlineHtml = (source: string, links: boolean): string => {
   const kept: string[] = [];
   // Placeholders hold what is already HTML, so the passes below leave it alone.
@@ -23,7 +28,7 @@ const inlineHtml = (source: string, links: boolean): string => {
     keep(
       links
         ? `<a class="md-link" target="_blank" rel="noopener noreferrer" href="${escaped(address)}">${inside}</a>`
-        : `<span class="md-link">${inside}</span>`,
+        : `<span class="md-link" data-href="${escaped(address)}">${inside}</span>`,
     );
   const marked = source
     // biome-ignore lint/suspicious/noControlCharactersInRegex: the placeholders' own.
@@ -33,8 +38,7 @@ const inlineHtml = (source: string, links: boolean): string => {
     .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, text: string, address: string) =>
       link(address, escaped(text)),
     )
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: the placeholders' own.
-    .replace(/https?:\/\/[^\s<>()\u0001]*[^\s<>().,;:!?'"\u0001]/g, (address) =>
+    .replace(ADDRESS, (address) =>
       link(address, escaped(address.replace(/^https?:\/\/(www\.)?/, ""))),
     );
   return (

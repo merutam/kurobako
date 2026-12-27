@@ -8,6 +8,7 @@ import type { SendSettings } from "../lib/send-settings";
 import type { Limits } from "../sources/source";
 import { Button, FileButton } from "./button";
 import { Icon } from "./icon";
+import { Keys } from "./keys";
 import { Panel } from "./panel";
 import { SendOptions } from "./send-options";
 import { loadEditor, TextField } from "./text-field";
@@ -132,6 +133,7 @@ export const Writer = ({
             onClick={() => send(text)}
           >
             {sending ?? "Send"}
+            {!sending && <Keys mod>↵</Keys>}
           </Button>
         </>
       }

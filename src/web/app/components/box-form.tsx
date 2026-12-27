@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useState } from "preact/hooks";
 import { randomName, strengthOf } from "../../client/lib/names.js";
 import { boxFrom, isEncrypted } from "../lib/places";
@@ -14,6 +14,7 @@ export const BoxForm = ({
   action = "Open",
   encrypted: first = false,
   wayOut,
+  field,
   onOpen,
 }: {
   /** What its button says. */
@@ -21,6 +22,7 @@ export const BoxForm = ({
   encrypted?: boolean;
   /** Of the window it is the foot of: its button goes beside it. */
   wayOut?: ComponentChildren;
+  field?: RefObject<HTMLInputElement | null>;
   onOpen: (box: string) => void;
 }) => {
   const [typed, setTyped] = useState("");
@@ -52,6 +54,7 @@ export const BoxForm = ({
         <label class={css.name}>
           <span aria-hidden="true">{encrypted ? "/e#" : "/"}</span>
           <input
+            ref={field}
             aria-label="Box name"
             placeholder={encrypted ? "secret name" : "another box"}
             autocapitalize="none"
