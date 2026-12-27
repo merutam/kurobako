@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* What opens over the page, as it comes and goes (lib/windows.ts). */
+dialog::backdrop,
+.instead > * {
+  animation: appear var(--slow) var(--ease);
+}
+/* In another's place: the page behind is already dark, and the window already there. */
+dialog.instead,
+.instead::backdrop {
+  animation: none;
+}
+/* While it grows or shrinks its foot stays at the foot, with the way out under the same thumb. */
+.instead[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.instead > * {
+  flex: none;
+}
+.leaving,
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+/* The backdrop of what is leaving: the browser's own went with it. */
+.veil {
+  background: var(--scrim);
+  animation: disappear 0.15s ease-out forwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes disappear {
+  to {
+    opacity: 0;
+  }
+}
+@media (min-width: 700px) {
+  /* What is behind stays where it is, and the strip of its scroll bar gets dark with it: a backdrop
+     does not cover it. */
+  html {
+    background: var(--bg);
+    transition: background-color var(--slow) var(--ease);
+  }
+  html:has(dialog:modal) {
+    overflow: hidden;
+    background: color-mix(in srgb, #000000 50%, var(--bg));
+  }
+  body {
+    height: auto;
+    min-height: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog::backdrop,
+  .instead > * {
+    animation: none;
+  }
+  html {
+    transition: none;
+  }
+}

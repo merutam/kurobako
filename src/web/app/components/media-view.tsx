@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { formatBytes, formatExpiry } from "../../client/shared/format.js";
 import type { Actions } from "../hooks/use-box";
 import { useDialog } from "../hooks/use-dialog";
 import { useLoaded } from "../hooks/use-loaded";
-import { useSwipe } from "../hooks/use-swipe";
 import { useTask } from "../hooks/use-task";
 import { createSkipper } from "../lib/damaged";
 import { downloadOf } from "../lib/download";
+import type { Gestures } from "../lib/gestures";
+import { show } from "../lib/item";
 import { newTab } from "../lib/new-tab";
 import type { Abilities, Contents, Item } from "../sources/source";
-import { Button } from "./button";
 import { Dots } from "./dots";
 import { Icon } from "./icon";
 import { ItemActions } from "./item-actions";
@@ -116,7 +116,27 @@ export const MediaView = ({
       );
     }
   }, [item.id]);
-  const swipe = useSwipe(go, (way) => Boolean(beside(way)));
+  const photo = show(item).kind === "image";
+  const stage = useRef<HTMLDivElement>(null);
+  const gestures = useRef<Gestures | null>(null);
+  const now = useRef({ go, beside, photo });
+  now.current = { go, beside, photo };
+  useEffect(() => {
+    import("../lib/gestures").then(
+      ({ mountGestures }) => {
+        if (!stage.current) return;
+        gestures.current = mountGestures({
+          stage: stage.current,
+          isPhoto: () => now.current.photo,
+          can: (way) => Boolean(now.current.beside(way)),
+          go: (way) => now.current.go(way),
+        });
+      },
+      // Without them there are still the dots and the keys.
+      () => {},
+    );
+  }, []);
+  useLayoutEffect(() => gestures.current?.reset(), [item.id]);
   // Before the next paint: a second key, right after the first, goes on from there.
   useLayoutEffect(() => {
     if (more) return;
@@ -126,6 +146,8 @@ export const MediaView = ({
       if (event.target instanceof HTMLVideoElement) return;
       if (event.key === "ArrowRight") go(1);
       if (event.key === "ArrowLeft") go(-1);
+      if (event.key === "+" || event.key === "=") gestures.current?.zoomBy(1.5);
+      if (event.key === "-") gestures.current?.zoomBy(1 / 1.5);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -133,7 +155,7 @@ export const MediaView = ({
   return (
     <>
       <dialog {...dialog} class={css.view} aria-label={name}>
-        <div class={css.stage} {...swipe}>
+        <div class={photo ? `${css.stage} ${css.photo}` : css.stage} ref={stage}>
           <Media key={item.id} name={name} load={current ? () => actions.read(item) : null} />
         </div>
         {saving.error && saved === item.id && (
@@ -183,15 +205,7 @@ export const MediaView = ({
         </div>
       </dialog>
       {more && (
-        <Panel
-          label={name}
-          onClose={() => setMore(false)}
-          foot={
-            <Button wide onClick={() => setMore(false)}>
-              Back
-            </Button>
-          }
-        >
+        <Panel label={name} onClose={() => setMore(false)} way="back">
           <p class={css.facts}>{facts.filter(Boolean).join(" · ")}</p>
           <ItemActions
             item={item}

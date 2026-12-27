@@ -3,7 +3,6 @@
 
 import { useState } from "preact/hooks";
 import { applyLook, currentLook, LOOKS, type Look, MODES } from "../lib/look";
-import { Button } from "./button";
 import css from "./look-picker.module.css";
 import { Panel } from "./panel";
 import { Segments } from "./segments";
@@ -13,15 +12,7 @@ export const LookPicker = ({ onBack }: { onBack: () => void }) => {
   const [look, setLook] = useState(currentLook);
   const change = (part: Partial<Look>) => setLook(applyLook({ ...look, ...part }));
   return (
-    <Panel
-      label="Theme"
-      onClose={onBack}
-      foot={
-        <Button wide onClick={onBack}>
-          Back
-        </Button>
-      }
-    >
+    <Panel label="Theme" onClose={onBack} way="menu">
       <div class={css.themes}>
         {LOOKS.map(([id, name]) => (
           <button

@@ -5,20 +5,29 @@ import type { ComponentChildren, JSX } from "preact";
 import { newTab } from "../lib/new-tab";
 import css from "./button.module.css";
 
-type Look = { main?: boolean; wide?: boolean; danger?: boolean; children: ComponentChildren };
+type Look = {
+  main?: boolean;
+  wide?: boolean;
+  danger?: boolean;
+  round?: boolean;
+  children: ComponentChildren;
+};
 
-const classOf = ({ main, wide, danger }: Look) =>
-  [css.button, main && css.main, wide && css.wide, danger && css.danger].filter(Boolean).join(" ");
+const classOf = ({ main, wide, danger, round }: Look) =>
+  [css.button, main && css.main, wide && css.wide, danger && css.danger, round && css.round]
+    .filter(Boolean)
+    .join(" ");
 
-/** `main` is the one thing a screen is for; `wide` takes the room left in its row. */
+/** `main` is the one thing a screen is for; `wide` takes the room left in its row; `round` has an icon alone. */
 export const Button = ({
   main,
   wide,
   danger,
+  round,
   children,
   ...rest
 }: Look & JSX.IntrinsicElements["button"]) => (
-  <button type="button" {...rest} class={classOf({ main, wide, danger, children })}>
+  <button type="button" {...rest} class={classOf({ main, wide, danger, round, children })}>
     {children}
   </button>
 );

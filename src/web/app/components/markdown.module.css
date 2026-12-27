@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* What Markdown looks like (lib/markdown.ts): in a tile, in an item's sheet and as it is written.
+   Its lines are HTML of ours, not the app's elements, so their names are plain. */
+.text {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+
+  & :global(.md-line) {
+    display: block;
+    min-height: 1.4em;
+  }
+  & :global(.heading) {
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  & :global(.h1) {
+    font-size: 1.35em;
+  }
+  & :global(.h2) {
+    font-size: 1.2em;
+  }
+  & :global(.h3) {
+    font-size: 1.1em;
+  }
+  & strong {
+    font-weight: 700;
+  }
+  & :global(.quote) {
+    padding-left: 0.7em;
+    border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent);
+  }
+  & :global(.item:not(.raw)) {
+    position: relative;
+    padding-left: 1.1em;
+
+    &::before {
+      content: "•";
+      position: absolute;
+      left: 0.25em;
+    }
+  }
+  & :global(.code),
+  & :global(.table),
+  & code {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    font: 500 0.88em / 1.6 var(--mono);
+  }
+  & :global(.code),
+  & :global(.table) {
+    padding: 0 0.7em;
+  }
+  & code {
+    padding: 1px 0.35em;
+    border-radius: 5px;
+  }
+  & :global(.fence) {
+    opacity: 0.6;
+    font: 500 0.88em / 1.6 var(--mono);
+  }
+  & :global(.md-link) {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  & :global(.md-check) {
+    display: inline-grid;
+    place-items: center;
+    width: 1.05em;
+    height: 1.05em;
+    margin-right: 0.45em;
+    vertical-align: -0.15em;
+    border: 1.5px solid currentColor;
+    border-radius: 5px;
+  }
+  & :global(.md-check.on) {
+    background: currentColor;
+  }
+  & :global(.md-check svg) {
+    width: 0.8em;
+    height: 0.8em;
+    fill: none;
+    stroke: var(--md-ground, var(--kind-text));
+    stroke-width: 3;
+  }
+}

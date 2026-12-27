@@ -5,6 +5,8 @@
 // brings it at once, and it keeps none with a connection open. So whoever has a connection ends it
 // first, which takes a round trip, and only then does the page go.
 
+import { marked } from "./back";
+
 type Leaving = () => Promise<unknown>;
 const listeners = new Set<Leaving>();
 /** Without an answer, it goes anyway. */
@@ -13,7 +15,9 @@ const MOST_MS = 300;
 export const goTo = async (address: string) => {
   const late = new Promise((resolve) => setTimeout(resolve, MOST_MS));
   await Promise.race([Promise.all([...listeners].map((ends) => ends())), late]);
-  window.location.assign(address);
+  // Back from there leads to this page, and not to a window that was open over it.
+  if (marked()) window.location.replace(address);
+  else window.location.assign(address);
 };
 
 const clicked = (event: MouseEvent) => {

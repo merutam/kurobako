@@ -65,7 +65,7 @@ const WAYS: Record<string, (page: Page) => Promise<number>> = {
     await took(page);
     await page.keyboard.type("select", { delay: 60 });
     const time = await took(page);
-    await button(page, "Cancel").click();
+    await button(page, "Discard").click();
     return time;
   },
   "a photo under the finger": async (page) => {

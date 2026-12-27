@@ -121,7 +121,7 @@ test("a box's backup goes back into another, and a file that is not one is refus
   await expect(panel.getByRole("alert")).toBeVisible();
   await field.setInputFiles({ name: "casa.zip", mimeType: "application/zip", buffer: zip });
   await expect(panel.getByRole("status")).toContainText("2");
-  await button(page, "Back", true).click();
+  await button(page, "Close", true).click();
   await tile(page, "guardado um");
   await tile(page, "guardado dois");
 });
@@ -225,7 +225,7 @@ test("a device that keeps nothing still opens, copies, sends and changes its the
   await button(page, "Theme").click();
   await button(page, "Momiji").click();
   await expect(page.locator("html")).toHaveAttribute("data-look", "momiji");
-  await button(page, "Back", true).click();
+  await button(page, "Close", true).click();
   await button(page, "Write", true).click();
   await page.getByLabel("Text to send").fill("sem guardar");
   await button(page, "Send", true).click();

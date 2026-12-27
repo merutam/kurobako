@@ -6,11 +6,19 @@ import { useColors } from "../hooks/use-colors";
 import css from "./code.module.css";
 
 /** A text of a format, plain until the colors arrive. */
-export const Code = ({ text, extension }: { text: string; extension: string }) => {
+export const Code = ({
+  text,
+  extension,
+  className = "",
+}: {
+  text: string;
+  extension: string;
+  className?: string;
+}) => {
   const colors = useColors(extension);
   const html = useMemo(() => colors?.(text) ?? null, [text, extension, Boolean(colors)]);
   return (
-    <pre class={`${css.code} ${css.colors}`}>
+    <pre class={`${css.code} ${css.colors} ${className}`}>
       {html === null ? <code>{text}</code> : <code dangerouslySetInnerHTML={{ __html: html }} />}
     </pre>
   );

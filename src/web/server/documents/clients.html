@@ -7,7 +7,7 @@
 <p class="intro">
   The ways to use a Kurobako server: the browser, <code>curl</code>,
   <code>k.mjs</code> on the command line, <code>ksync</code> on the desktop,
-  and assistants such as Claude, over MCP. Every server speaks the same <a href="/k/protocol">protocol</a>,
+  and AI assistants, over MCP. Every server speaks the same <a href="/k/protocol">protocol</a>,
   so each works with any of them.
 </p>
 <p class="page-parts">
@@ -380,32 +380,27 @@ selection = "clipboard"           # or "primary", the middle-click selection</co
   (a namespace), send to it and share it. There is nothing to install.
 </p>
 <h3>Connecting</h3>
-<ul>
-  <li>
-    <strong>Claude</strong>, on the web, desktop or phone: add a custom
-    connector, in the settings on the web, with the address
-    <code>https://&lt;site&gt;/k/mcp</code>. It asks for no login. Your Claude
-    plan or organization may limit custom connectors.
-  </li>
-  <li>
-    <strong>Claude Code</strong>:
-    <code>claude mcp add --transport http kurobako https://&lt;site&gt;/k/mcp</code>.
-  </li>
-  <li>
-    <strong>Any other client</strong> that takes a remote server over
-    Streamable HTTP: the same address.
-  </li>
-</ul>
+<p>
+  In your assistant's settings, add a remote server (some call it a custom
+  connector) with this address, over Streamable HTTP. It asks for no login:
+</p>
+<pre><code>https://&lt;site&gt;/k/mcp</code></pre>
 <p>
   Then ask in your own words: “what is in my box casa?”, “send this list to
-  casa”. The site must be reachable by the assistant: Claude's servers cannot
-  open one that is only on your network, but Claude Code on it can.
+  casa”.
 </p>
-<p>
-  A private server wants its key in a header, so it works only with clients
-  that can send one. In Claude Code, add
-  <code>--header "Authorization: Bearer &lt;key&gt;"</code> to the command.
-</p>
+<ul>
+  <li>
+    <strong>The assistant must reach the site.</strong> One that runs on its
+    maker's servers cannot open a site that is only on your network; one that
+    runs on your computer can.
+  </li>
+  <li>
+    <strong>A private server</strong> wants its key in a header,
+    <code>Authorization: Bearer &lt;key&gt;</code>, so it works only with
+    clients that can send one.
+  </li>
+</ul>
 <h3>Tools</h3>
 <div class="table-scroll">
   <table class="data-table">
@@ -454,7 +449,7 @@ selection = "clipboard"           # or "primary", the middle-click selection</co
       </tr>
       <tr>
         <td><code>encrypted_box</code></td>
-        <td>for Kurobako's own app inside Claude; an assistant has no use for it</td>
+        <td>for Kurobako's own app inside an assistant, which has no other use for it</td>
       </tr>
     </tbody>
   </table>

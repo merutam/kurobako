@@ -231,7 +231,7 @@ const SCREENS: Screen[] = [
     act: async (page) => {
       await press("More about wifi", "Edit")(page);
       await page.getByRole("textbox", { name: "Text" }).fill("wifi: outro");
-      await button(page, "Cancel").click();
+      await button(page, "Close").click();
     },
   },
   { name: "item copied", at: CASA, act: press("Copy wifi") },
@@ -295,6 +295,8 @@ for (const { name, at, devices = BOTH, looks = ["light"], whole, act } of SCREEN
           ...DEVICES[device],
           colorScheme: mode as "light" | "dark",
           reducedMotion: "reduce",
+          // What goes through it is out of the reach of page.route.
+          serviceWorkers: "block",
           locale: "en-US",
           timezoneId: "UTC",
         });

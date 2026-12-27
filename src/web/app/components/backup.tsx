@@ -5,7 +5,6 @@ import { useState } from "preact/hooks";
 import { useTask } from "../hooks/use-task";
 import type { Abilities, Listing } from "../sources/source";
 import css from "./box-settings.module.css";
-import { Button } from "./button";
 import { Panel } from "./panel";
 import { FileRow, LinkRow, Rows } from "./row";
 
@@ -22,15 +21,7 @@ export const Backup = ({
   const { busy, error, run } = useTask();
   const [said, setSaid] = useState<string | null>(null);
   return (
-    <Panel
-      label="Backup, JSON"
-      onClose={onBack}
-      foot={
-        <Button wide onClick={onBack}>
-          Back
-        </Button>
-      }
-    >
+    <Panel label="Backup, JSON" onClose={onBack} way="menu">
       <p class={css.about}>Items that are deleted when opened are left out of a backup.</p>
       <Rows>
         <LinkRow icon="down" note="zip" href={links.backup}>

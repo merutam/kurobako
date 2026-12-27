@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { randomName, strengthOf } from "../../client/lib/names.js";
 import { boxFrom, isEncrypted } from "../lib/places";
@@ -12,11 +13,14 @@ import { Icon } from "./icon";
 export const BoxForm = ({
   action = "Open",
   encrypted: first = false,
+  wayOut,
   onOpen,
 }: {
   /** What its button says. */
   action?: string;
   encrypted?: boolean;
+  /** Of the window it is the foot of: its button goes beside it. */
+  wayOut?: ComponentChildren;
   onOpen: (box: string) => void;
 }) => {
   const [typed, setTyped] = useState("");
@@ -29,9 +33,14 @@ export const BoxForm = ({
     if (sealed) return "Only who has the name can read it. A lost name is lost for good.";
     return canEncrypt ? "A new name makes a new box." : "Encryption needs HTTPS.";
   };
+  const open = (
+    <Button type="submit" main>
+      {action}
+    </Button>
+  );
   return (
     <form
-      class={css.form}
+      class={wayOut ? `${css.form} ${css.foot}` : css.form}
       onSubmit={(event) => {
         event.preventDefault();
         const found = boxFrom(typed, encrypted);
@@ -55,9 +64,7 @@ export const BoxForm = ({
             }}
           />
         </label>
-        <Button type="submit" main>
-          {action}
-        </Button>
+        {!wayOut && open}
       </div>
       <div class={css.line}>
         <label class={css.encrypted}>
@@ -86,6 +93,12 @@ export const BoxForm = ({
       <p class={wrong ? `${css.about} ${css.wrong}` : css.about} role={wrong ? "alert" : undefined}>
         {wrong ?? about()}
       </p>
+      {wayOut && (
+        <div class={css.line}>
+          {wayOut}
+          {open}
+        </div>
+      )}
     </form>
   );
 };

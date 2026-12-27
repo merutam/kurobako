@@ -41,6 +41,15 @@ JSX. Bun and Cloudflare share everything but their adapters.
   the site's own API and `sources/live.ts`; `sources/claude-encrypted.ts` through
   the connector. `sources/claude.ts` does plain boxes with the connector's tools.
   What only one place can do is in `Abilities`.
+- What opens over the page is a `<dialog>` made with `hooks/use-dialog.ts`, which
+  gives it its way out for free: the exit's animation (`lib/windows.ts`), Back on
+  a touch screen (`lib/back.ts`) and a foot that stays over a phone's keyboard
+  (`lib/keyboard.ts`). In a `Panel` the way out is always at the foot's left and
+  the main action at its right, within a thumb's reach.
+- Markdown (`lib/markdown.ts` shows it, `lib/markdown-editor.ts` writes it) comes
+  from yami's `social/markdown`. The editor and `lib/gestures.ts` (a photo's zoom
+  and swipe) load apart: they import nothing at run time, or Bun would split
+  what the page shares with them into one more request.
 - An encrypted box's name is its key: the app never writes it to storage, nor
   gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
   carries only what the page's own requests to `/e/<id>` would.

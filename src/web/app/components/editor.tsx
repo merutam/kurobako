@@ -59,7 +59,23 @@ export const Editor = ({
     });
   };
   return (
-    <Panel label="Edit" tall onClose={leave}>
+    <Panel
+      label="Edit"
+      tall
+      onClose={leave}
+      foot={
+        <>
+          {leaving && (
+            <Button danger onClick={onClose}>
+              Discard changes
+            </Button>
+          )}
+          <Button main disabled={busy || !text.trim()} onClick={save}>
+            {busy ? "Saving" : "Save"}
+          </Button>
+        </>
+      }
+    >
       <div class={css.writer}>
         <TextField
           field={field}
@@ -80,14 +96,6 @@ export const Editor = ({
             {error}
           </p>
         )}
-        <div class={css.bar}>
-          <Button danger={leaving} onClick={leave}>
-            {leaving ? "Tap again to discard" : "Cancel"}
-          </Button>
-          <Button main wide disabled={busy || !text.trim()} onClick={save}>
-            {busy ? "Saving" : "Save"}
-          </Button>
-        </div>
         <div class={options.options}>
           <Format value={format} onChange={setFormat} />
         </div>

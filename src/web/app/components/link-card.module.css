@@ -10,6 +10,8 @@
 /* Dark on light in every theme, to scan. */
 .code {
   width: min(220px, 60vw);
+  /* Its room is there before it is. */
+  aspect-ratio: 1;
   justify-self: center;
   border-radius: var(--r-md);
   background: #ffffff;

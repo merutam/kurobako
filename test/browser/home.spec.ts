@@ -32,7 +32,7 @@ test("the first visit is a box to use at once, named when something is sent", as
   await expect(ask).toBeVisible();
   await shot(page, "home-ask-phone");
   // Given up: what was pasted is not lost.
-  await ask.getByRole("button", { name: "Cancel" }).click();
+  await ask.getByRole("button", { name: "Close" }).click();
   await expect(page.getByLabel("Text to send")).toHaveValue("primeiro item");
   await button(page, "Send").click();
   const box = fresh();
@@ -56,30 +56,35 @@ test("the first visit is a box to use at once, named when something is sent", as
   expect(errors).toEqual([]);
 });
 
-test("several files ask for a box once, and a refused send can go again", async ({ page }) => {
-  await page.setViewportSize(DESKTOP);
-  await page.goto(`${SITE}/`);
-  await ready(page);
-  const box = fresh();
-  await page.locator('#side input[type="file"]').setInputFiles(
-    ["um.txt", "dois.txt"].map((name) => ({
-      name,
-      mimeType: "text/plain",
-      buffer: Buffer.from(name),
-    })),
-  );
-  await page.route(`${SITE}/${box}/**`, (route) => route.abort(), { times: 1 });
-  const ask = page.getByRole("dialog", { name: "Send to which box?" });
-  for (const refused of [true, false]) {
-    await page.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
-    if (await ask.getByRole("checkbox").isChecked()) await ask.getByRole("checkbox").uncheck();
-    await ask.getByLabel("Box name").fill(box);
-    await ask.getByRole("button", { name: "Send" }).click();
-    if (refused) await expect(page.getByRole("alert")).toBeVisible();
-  }
-  await expect(page).toHaveURL(`${SITE}/${box}`);
-  await expect(page.getByRole("button", { name: "Open um.txt" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open dois.txt" })).toBeVisible();
+test.describe("without a service worker", () => {
+  // What goes through it is out of the reach of page.route.
+  test.use({ serviceWorkers: "block" });
+
+  test("several files ask for a box once, and a refused send can go again", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`${SITE}/`);
+    await ready(page);
+    const box = fresh();
+    await page.locator('#side input[type="file"]').setInputFiles(
+      ["um.txt", "dois.txt"].map((name) => ({
+        name,
+        mimeType: "text/plain",
+        buffer: Buffer.from(name),
+      })),
+    );
+    await page.route(`${SITE}/${box}/**`, (route) => route.abort(), { times: 1 });
+    const ask = page.getByRole("dialog", { name: "Send to which box?" });
+    for (const refused of [true, false]) {
+      await page.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
+      if (await ask.getByRole("checkbox").isChecked()) await ask.getByRole("checkbox").uncheck();
+      await ask.getByLabel("Box name").fill(box);
+      await ask.getByRole("button", { name: "Send" }).click();
+      if (refused) await expect(page.getByRole("alert")).toBeVisible();
+    }
+    await expect(page).toHaveURL(`${SITE}/${box}`);
+    await expect(page.getByRole("button", { name: "Open um.txt" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open dois.txt" })).toBeVisible();
+  });
 });
 
 test("an encrypted box takes what home sends, and is never remembered", async ({ page }) => {
@@ -110,7 +115,7 @@ test("home opens a box without sending, and has the app's themes", async ({ page
   await button(page, "Theme").click();
   await button(page, "Momiji").click();
   await expect(page.locator("html")).toHaveAttribute("data-look", "momiji");
-  await button(page, "Back").click();
+  await button(page, "Close").click();
   await button(page, "Open a box").click();
   const box = fresh();
   await page.getByRole("checkbox", { name: "Encrypted" }).uncheck();
@@ -220,7 +225,7 @@ test("a row picked by mouse has no ring after its panel; by keyboard, one of its
   const theme = button(page, "Theme");
   const ring = () => theme.evaluate((node) => getComputedStyle(node).outlineStyle);
   await theme.click();
-  await button(page, "Back").click();
+  await button(page, "Close").click();
   expect(await ring()).toBe("none");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");

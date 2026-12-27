@@ -4,14 +4,19 @@
 import { formatAge } from "../../client/shared/format.js";
 import type { Reader } from "../hooks/use-box";
 import { isFile, show } from "../lib/item";
+import { isMarkdown } from "../lib/markdown";
 import type { Item } from "../sources/source";
+import { Code } from "./code";
 import { Icon } from "./icon";
+import { Markdown } from "./markdown";
 import { Photo } from "./photo";
 import css from "./tile.module.css";
 
 /** A larger photo shows once it is opened; from near, sooner. */
 const MAX_THUMBNAIL_BYTES = 1_200_000;
 const MAX_NEAR_THUMBNAIL_BYTES = 10_000_000;
+/** More of a text than any tile has room for. */
+const MAX_PREVIEW = 1_200;
 
 export const Tile = ({
   item,
@@ -38,6 +43,7 @@ export const Tile = ({
   const file = isFile(kind);
   const copies = copy !== null || (near && !file && kind !== "once");
   const name = label.slice(0, 80);
+  const beginning = label.trimStart().slice(0, MAX_PREVIEW);
   const fits = item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES);
   return (
     <li class={`${css.tile} ${css[kind]}`}>
@@ -49,9 +55,15 @@ export const Tile = ({
         onClick={() => (copies ? onCopy(item, copy) : onOpen(item))}
       >
         {file && <span class={css.extension}>{extension}</span>}
-        <span class={css.label}>
-          {kind === "link" ? label.replace(/^https?:\/\/(www\.)?/, "") : label}
-        </span>
+        {kind === "text" && isMarkdown(extension) ? (
+          <Markdown className={css.formatted} text={beginning} />
+        ) : kind === "text" && extension && extension !== "txt" ? (
+          <Code className={css.formatted} text={beginning} extension={extension} />
+        ) : (
+          <span class={css.label}>
+            {kind === "link" ? label.replace(/^https?:\/\/(www\.)?/, "") : label}
+          </span>
+        )}
       </button>
       <span class={said ? css.said : css.age}>
         {said ??

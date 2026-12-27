@@ -33,7 +33,7 @@ export const Clone = ({
     <BoxPanel
       label="Copy to a new box"
       action="Copy"
-      way="Back"
+      way="menu"
       onOpen={(box) => {
         if (busy) return;
         setDone({ copied: 0, skipped: 0 });

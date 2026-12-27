@@ -3,6 +3,8 @@
 
 /* Dark in every theme: around a picture nothing else should shine. */
 .view {
+  /* A finger drawn sideways goes to the next one. */
+  touch-action: pinch-zoom;
   width: 100%;
   max-width: none;
   height: var(--screen);
@@ -14,13 +16,38 @@
   background: #0d0d0c;
   color: #ece9e2;
 
+  animation: appear 0.15s ease-out;
+
   &:focus {
     outline: none;
+  }
+  &:global(.leaving) {
+    animation: vanish 0.15s ease-out forwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view {
+    animation: none;
+  }
+}
+@keyframes vanish {
+  to {
+    opacity: 0;
   }
 }
 .stage {
   position: absolute;
   inset: 0;
+}
+.photo,
+.view:has(.photo) {
+  touch-action: none;
+}
+.photo {
+  cursor: zoom-in;
+}
+.photo[data-zoomed] {
+  cursor: grab;
 }
 .media {
   position: absolute;
@@ -51,12 +78,12 @@
 }
 .buttons {
   position: absolute;
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  bottom: max(16px, env(safe-area-inset-bottom));
   right: 16px;
   left: 16px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--gap);
   /* Between them, a finger is on the picture. */
   pointer-events: none;
 
@@ -70,8 +97,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 52px;
-    height: 52px;
+    width: var(--hit);
+    height: var(--hit);
     padding: 0;
     border: 0;
     border-radius: 50%;

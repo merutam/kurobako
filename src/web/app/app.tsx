@@ -201,7 +201,7 @@ export const App = ({
       )}
       {over === "look" && <LookPicker onBack={back} />}
       {over === "another" && (
-        <BoxPanel label="Open a box" way="Back" onOpen={openBox} onClose={back} />
+        <BoxPanel label="Open a box" way="menu" onOpen={openBox} onClose={back} />
       )}
       {over === "settings" && limits && <BoxSettings box={box} limits={limits} onBack={back} />}
       {over === "backup" && listing && (

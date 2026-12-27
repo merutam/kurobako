@@ -67,7 +67,6 @@
   }
   .main,
   .main:hover {
-    order: -1;
     background: var(--acc);
   }
 }

@@ -73,7 +73,6 @@ export const Home = ({
         <BoxPanel
           label="Send to which box?"
           action="Send"
-          way="Cancel"
           encrypted
           onOpen={asking.pick}
           onClose={asking.cancel}

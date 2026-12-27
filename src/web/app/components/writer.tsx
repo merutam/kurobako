@@ -3,13 +3,15 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Actions } from "../hooks/use-box";
+import { extensionOf, kindOf } from "../lib/item";
 import type { SendSettings } from "../lib/send-settings";
 import type { Limits } from "../sources/source";
 import { Button, FileButton } from "./button";
 import { Icon } from "./icon";
 import { Panel } from "./panel";
 import { SendOptions } from "./send-options";
-import { TextField } from "./text-field";
+import { loadEditor, TextField } from "./text-field";
+import tile from "./tile.module.css";
 import css from "./writer.module.css";
 
 export type Draft = {
@@ -33,8 +35,16 @@ const Attached = ({ file, onRemove }: { file: File; onRemove: () => void }) => {
     [picture],
   );
   return (
-    <li>
-      {picture ? <img src={picture} alt={file.name} /> : <span>{file.name}</span>}
+    // The color it will have in the box.
+    <li class={tile[kindOf(file)]}>
+      {picture ? (
+        <img src={picture} alt={file.name} />
+      ) : (
+        <span>
+          <b>{extensionOf(file.name) || "file"}</b>
+          {file.name}
+        </span>
+      )}
       <button type="button" aria-label={`Remove ${file.name}`} onClick={onRemove}>
         <Icon name="x" size={16} />
       </button>
@@ -44,8 +54,7 @@ const Attached = ({ file, onRemove }: { file: File; onRemove: () => void }) => {
 
 /**
  * Where a send is put together. `pasting` is for a page that may not read the
- * clipboard: the person's own paste sends at once. The buttons follow the text
- * instead of the screen's foot, which a phone's keyboard covers.
+ * clipboard: the person's own paste sends at once.
  */
 export const Writer = ({
   draft,
@@ -67,6 +76,9 @@ export const Writer = ({
   // Photos come from their own button: no keyboard then.
   useLayoutEffect(() => {
     if (!files.length) field.current?.focus();
+  }, []);
+  useEffect(() => {
+    loadEditor().catch(() => {});
   }, []);
   const change = (part: Partial<Draft>) => onChange({ ...draft, error: undefined, ...part });
 
@@ -94,7 +106,36 @@ export const Writer = ({
   const attach = (more: File[]) => change({ files: [...files, ...more], pasting: false });
 
   return (
-    <Panel label={pasting ? "Paste to send" : "New"} tall onClose={onClose}>
+    <Panel
+      label={pasting ? "Paste to send" : "New"}
+      tall
+      onClose={onClose}
+      foot={
+        <>
+          {(text || files.length > 0) && (
+            <Button
+              round
+              aria-label="Discard"
+              disabled={Boolean(sending)}
+              onClick={() => onChange(null)}
+            >
+              <Icon name="trash" />
+            </Button>
+          )}
+          <FileButton disabled={!limits || Boolean(sending)} onFiles={attach}>
+            <Icon name="file" />
+            File
+          </FileButton>
+          <Button
+            main
+            disabled={Boolean(sending) || !(text.trim() || files.length)}
+            onClick={() => send(text)}
+          >
+            {sending ?? "Send"}
+          </Button>
+        </>
+      }
+    >
       <div class={css.writer}>
         <TextField
           field={field}
@@ -137,23 +178,6 @@ export const Writer = ({
             {error}
           </p>
         )}
-        <div class={css.bar}>
-          <Button aria-label="Cancel" onClick={() => onChange(null)}>
-            <Icon name="x" />
-          </Button>
-          <FileButton disabled={!limits || Boolean(sending)} onFiles={attach}>
-            <Icon name="file" />
-            File
-          </FileButton>
-          <Button
-            main
-            wide
-            disabled={Boolean(sending) || !(text.trim() || files.length)}
-            onClick={() => send(text)}
-          >
-            {sending ?? "Send"}
-          </Button>
-        </div>
         {limits && (
           <SendOptions
             value={settings}

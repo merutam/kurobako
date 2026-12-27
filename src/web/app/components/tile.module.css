@@ -67,6 +67,13 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+/* Its lines are of several heights, so it is cut by how tall it is, softly. */
+.formatted {
+  max-height: 11em;
+  overflow: hidden;
+  line-height: 1.35;
+  mask-image: linear-gradient(#000 calc(11em - 32px), transparent 11em);
+}
 .link .label {
   text-decoration: underline;
   text-underline-offset: 3px;

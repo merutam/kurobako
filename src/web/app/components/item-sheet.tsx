@@ -79,10 +79,11 @@ export const ItemSheet = ({
     !spent && item.expiresAt && formatExpiry(item.expiresAt),
   ].filter(Boolean);
 
-  const main = () => {
+  /** `wide`: alone at the foot of its page. */
+  const main = (wide: boolean) => {
     if (copy !== null) {
       return (
-        <Button main wide onClick={() => onCopy(item, copy)}>
+        <Button main wide={wide} onClick={() => onCopy(item, copy)}>
           {copied ? "Copied" : "Copy"}
         </Button>
       );
@@ -92,7 +93,7 @@ export const ItemSheet = ({
       return (
         <Button
           main
-          wide
+          wide={wide}
           disabled={busy}
           onClick={() => run(async () => setSpent(await actions.read(item)))}
         >
@@ -103,7 +104,7 @@ export const ItemSheet = ({
     if (!file) {
       return (
         address && (
-          <LinkButton main wide href={address}>
+          <LinkButton main wide={wide} href={address}>
             {once ? "Open once" : "Open it whole"}
           </LinkButton>
         )
@@ -112,7 +113,7 @@ export const ItemSheet = ({
     const download = downloadOf(item, abilities, siteUrl);
     if (download?.save) {
       return (
-        <Button main wide disabled={busy} onClick={() => run(download.save)}>
+        <Button main wide={wide} disabled={busy} onClick={() => run(download.save)}>
           Download
         </Button>
       );
@@ -121,11 +122,11 @@ export const ItemSheet = ({
     return (
       download && (
         <>
-          <LinkButton main={!reader} wide href={download.href}>
+          <LinkButton main={!reader} wide={wide} href={download.href}>
             {download.label}
           </LinkButton>
           {reader && (
-            <LinkButton main wide href={reader}>
+            <LinkButton main wide={wide} href={reader}>
               Open
             </LinkButton>
           )}
@@ -162,24 +163,12 @@ export const ItemSheet = ({
     return (
       <div class={css.page}>
         {inside}
-        <div class={css.foot}>{main()}</div>
+        <div class={css.foot}>{main(true)}</div>
       </div>
     );
   }
   return (
-    <Panel
-      label={label.slice(0, 80)}
-      title={null}
-      onClose={onClose}
-      foot={
-        <>
-          <Button wide={Boolean(spent) && copy === null} onClick={onClose}>
-            Close
-          </Button>
-          {main()}
-        </>
-      }
-    >
+    <Panel label={label.slice(0, 80)} title={null} onClose={onClose} foot={main(false)}>
       {inside}
     </Panel>
   );

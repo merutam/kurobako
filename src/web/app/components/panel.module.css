@@ -4,8 +4,8 @@
 .panel {
   width: 100%;
   max-width: none;
-  max-height: 88dvh;
-  margin: auto 0 0;
+  max-height: calc(88dvh - var(--keys, 0px));
+  margin: auto 0 var(--keys, 0);
   padding: 0;
   overflow: hidden;
   border: 0;
@@ -16,6 +16,9 @@
 
   &:focus {
     outline: none;
+  }
+  &:global(.leaving) {
+    animation: down 0.15s ease-in forwards;
   }
   &::backdrop {
     background: var(--scrim);
@@ -40,16 +43,37 @@
   overscroll-behavior: contain;
   padding: 2px 20px 16px;
 }
+/* What is written takes all the room there is. */
+.tall .body {
+  height: 100%;
+}
+.tall .contents {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
 .foot {
   display: flex;
   flex: none;
+  align-items: center;
   gap: var(--gap);
-  padding: 8px 16px 16px;
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom));
+}
+.actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: var(--gap);
+
+  & > :last-child {
+    min-width: 112px;
+  }
 }
 @media (max-width: 699.98px) {
   .tall {
-    height: var(--screen);
+    height: calc(var(--screen) - var(--keys, 0px) - var(--pan, 0px));
     max-height: none;
+    margin-top: var(--pan, 0);
     border-radius: 0;
   }
 }
@@ -91,10 +115,39 @@
       padding-top: 8px;
     }
   }
+  /* The text, and what to do with it at its side. */
+  .tall {
+    & .body {
+      flex-direction: row;
+    }
+    & .contents {
+      padding-right: 0;
+    }
+    & .foot {
+      flex-wrap: wrap;
+      order: 1;
+      align-content: start;
+      width: 240px;
+    }
+    & .actions {
+      display: contents;
+
+      & > :last-child {
+        flex: 0 0 100%;
+        order: -1;
+      }
+    }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel {
     animation: none;
+  }
+}
+@keyframes down {
+  to {
+    transform: translateY(24px);
+    opacity: 0;
   }
 }
 @keyframes up {

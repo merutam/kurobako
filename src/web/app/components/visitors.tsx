@@ -4,7 +4,7 @@
 import { formatAge } from "../../client/shared/format.js";
 import type { Actions } from "../hooks/use-box";
 import { useLoaded } from "../hooks/use-loaded";
-import { Button, LinkButton } from "./button";
+import { LinkButton } from "./button";
 import { Panel } from "./panel";
 import css from "./visitors.module.css";
 
@@ -24,14 +24,8 @@ export const Visitors = ({
     <Panel
       label="Access log"
       onClose={onBack}
-      foot={
-        <>
-          <Button wide onClick={onBack}>
-            Back
-          </Button>
-          <LinkButton href={log}>Full log</LinkButton>
-        </>
-      }
+      way="menu"
+      foot={<LinkButton href={log}>Full log</LinkButton>}
     >
       {error && <p role="alert">{error}</p>}
       {!value && !error && <p>Opening the log</p>}

@@ -3,19 +3,29 @@
 
 import type { TargetedEvent } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
+import { opened } from "../lib/back";
+import { followKeyboard } from "../lib/keyboard";
+import { windowEnters, windowLeaves } from "../lib/windows";
 
 /** What makes a <dialog> modal for as long as it is drawn. */
 export const useDialog = (onClose: () => void) => {
   const ref = useRef<HTMLDialogElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   // Before the next paint: what is typed right after the tap already lands inside.
   useLayoutEffect(() => {
     const before = document.activeElement;
     const ringed = before?.matches(":focus-visible");
     const dialog = ref.current;
+    followKeyboard();
     dialog?.showModal();
     // Not its first field, which would bring up a phone's keyboard unasked.
     dialog?.focus();
+    if (dialog) windowEnters(dialog);
+    const closed = opened(() => close.current());
     return () => {
+      closed();
+      if (dialog) windowLeaves(dialog);
       // While it is open, nothing outside it takes the focus. Whoever drew it knows it is gone.
       dialog?.addEventListener("close", (event) => event.stopImmediatePropagation(), true);
       dialog?.close();

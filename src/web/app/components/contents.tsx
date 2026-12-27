@@ -2,11 +2,16 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { Shown } from "../lib/item";
+import { isMarkdown } from "../lib/markdown";
 import type { Item, Contents as Loaded } from "../sources/source";
 import { Bundle } from "./bundle";
 import { Code } from "./code";
 import css from "./contents.module.css";
+import { Markdown } from "./markdown";
 import { InPlace, Sound } from "./player";
+
+/** A longer one is shown as it was written. */
+const MAX_FORMATTED = 60_000;
 
 /** An item's contents, as far as they are known: a name or a beginning until the rest comes. */
 export const Contents = ({
@@ -30,6 +35,8 @@ export const Contents = ({
         <InPlace label={label} video={video} audio={audio} />
       ) : bundle ? (
         <Bundle entries={bundle} />
+      ) : kind === "text" && isMarkdown(extension) && text.length <= MAX_FORMATTED ? (
+        <Markdown text={text} links />
       ) : extension && kind === "text" ? (
         <Code text={text} extension={extension} />
       ) : (

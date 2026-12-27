@@ -92,7 +92,8 @@ for (const [device, viewport] of [
         await expect(dialog.getByText(/Mozilla|Firefox/).first()).toBeVisible();
       expect(await wide(), name).toEqual([]);
       await shot(page, `${device}-${name.replaceAll(" ", "-")}`);
-      await button(page, "Back", true).click();
+      // To a phone's menu; a desktop has none to go back to.
+      await button(page, device === "phone" ? "Back" : "Close", true).click();
       if (device === "phone") {
         await shot(page, "phone-menu");
         await button(page, "Close").click();
@@ -183,7 +184,7 @@ test("edits a text and its format; leaving asks; someone else's edit is kept", a
   await page.keyboard.type(" + 1");
   await shot(page, "edit");
   await page.keyboard.press("Escape");
-  await expect(button(page, "Tap again to discard")).toBeVisible();
+  await expect(button(page, "Discard changes")).toBeVisible();
   await page.keyboard.type(";");
   await page.getByLabel("Format").selectOption("SQL");
   await button(page, "Save").click();
@@ -288,16 +289,16 @@ test("a random name opens an encrypted box, whose name and contents stay here", 
 test("a text of a format is colored while it is written, letter for letter", async ({ page }) => {
   await page.setViewportSize(PHONE);
   const box = fresh();
-  const text =
-    "# Título\n\nUm **negrito bem comprido** e um `código`, até passar da linha. ".repeat(8);
-  await put(box, `${text}\n`, { "X-Text-Name": "notas.md" });
+  const line = "select 'um texto bem comprido, até passar da linha' from notas where id > 30; ";
+  const text = `-- título\n\n${line}`.repeat(8);
+  await put(box, `${text}\n`, { "X-Text-Name": "notas.sql" });
   await page.goto(`${SITE}/${box}`);
-  await button(page, "More about # Título").click();
+  await button(page, "More about -- título").click();
   await button(page, "Edit").click();
   const field = page.getByLabel("Text", { exact: true });
   const copy = page.locator("dialog pre code");
-  await expect(copy.locator(".hljs-section").first()).toHaveText("# Título");
-  await expect(copy.locator(".hljs-strong").first()).toHaveText("**negrito bem comprido**");
+  await expect(copy.locator(".hljs-comment").first()).toHaveText("-- título");
+  await expect(copy.locator(".hljs-keyword").first()).toHaveText("select");
   /** The copy has the field's text in the same lines, and as far down. */
   const same = () =>
     field.evaluate((area: HTMLTextAreaElement) => {
@@ -312,8 +313,8 @@ test("a text of a format is colored while it is written, letter for letter", asy
     });
   const FINE = { text: true, height: true, scroll: true };
   await expect.poll(same).toEqual(FINE);
-  await page.keyboard.type("- item **novo**\n");
-  await expect(copy).toContainText("- item **novo**");
+  await page.keyboard.type("select 'novo'\n");
+  await expect(copy).toContainText("select 'novo'");
   await expect.poll(same).toEqual(FINE);
   await expect(field).toHaveCSS("color", "rgba(0, 0, 0, 0)");
   await shot(page, "edit-colored");
@@ -324,14 +325,83 @@ test("a text of a format is colored while it is written, letter for letter", asy
   await page.getByLabel("Format").selectOption("Plain text");
   await expect(copy).toHaveCount(0);
   await expect(field).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
-  await button(page, "Cancel").click();
-  await button(page, "Tap again to discard").click();
+  await button(page, "Close").click();
+  await button(page, "Discard changes").click();
 
   // And a new one, as soon as its format is chosen.
   await button(page, "Write").click();
   await page.keyboard.type("select 1");
   await page.getByLabel("Format").selectOption("SQL");
   await expect(copy.locator(".hljs-keyword")).toHaveText("select");
+});
+
+test("Markdown shows as it will look, in a tile, open and as it is written", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  await put(box, "# Compras\n\n- [x] pão\n- [ ] **café** em https://a.test/loja\n\n> logo", {
+    "X-Text-Name": "lista.md",
+  });
+  await page.goto(`${SITE}/${box}`);
+  const tile = page.locator(".wall li");
+  await expect(tile.locator(".heading")).toHaveText("Compras");
+  await expect(tile.locator("strong")).toHaveText("café");
+  await expect(tile.locator(".md-check")).toHaveCount(2);
+  // A tap copies: a link in it would take the page away.
+  await expect(tile.locator("a")).toHaveCount(0);
+  await button(page, "More about # Compras").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.locator("a.md-link")).toHaveAttribute("href", "https://a.test/loja");
+  await button(page, "Edit").click();
+
+  const field = page.getByLabel("Text", { exact: true });
+  await expect(field).toHaveAttribute("contenteditable", "true");
+  await expect(field).toBeFocused();
+  await expect(field.locator(".quote.raw")).toHaveText("> logo");
+  await expect(field.locator(".heading")).toHaveText("Compras");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("e depois");
+  await expect(field.locator(".raw")).toHaveText("> e depois");
+  // A box is ticked in its place, and a mark goes around what is selected.
+  await field.locator(".md-check").last().click();
+  await expect(field.locator(".md-check.on")).toHaveCount(2);
+  await page.keyboard.press("Shift+Control+ArrowLeft");
+  await button(page, "Bold").click();
+  await expect(field.locator(".raw")).toHaveText("> e **depois**");
+  await page.keyboard.press("Control+z");
+  await expect(field.locator(".raw")).toHaveText("> e depois");
+  await shot(page, "edit-markdown");
+  // Another format has the same text and the cursor where it was.
+  await page.getByLabel("Format").selectOption("Plain text");
+  await expect(field).toHaveValue(/- \[x\] \*\*café[\s\S]*> logo\n> e depois$/);
+  await page.getByLabel("Format").selectOption("Markdown");
+  await button(page, "Save").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(tile.locator(".quote")).toHaveText(["logo", "e depois"]);
+  const [item] = await (await page.request.get(`${SITE}/${box}/ls`)).json();
+  expect(item.text).toContain("- [x] **café**");
+});
+
+test("what is in a text of Markdown is only text", async ({ page }) => {
+  const box = fresh();
+  const bad = [
+    "<img src=x onerror=alert(1)>",
+    "[a](javascript:alert(1))",
+    '[a](https://a.test/"onmouseover="alert(1))',
+    "`<b>` **<i>x</i>** \u00010\u0002",
+    "https://a.test/<script>alert(1)</script>",
+  ].join("\n");
+  await put(box, bad, { "X-Text-Name": "a.md" });
+  await page.goto(`${SITE}/${box}`);
+  await button(page, "More about <img").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.locator("a").first()).toBeVisible();
+  const inside = sheet.locator(".md-line").first().locator("..");
+  await expect(inside.locator("img, script, i, b")).toHaveCount(0);
+  await expect(inside.locator("[onerror], [onmouseover]")).toHaveCount(0);
+  for (const link of await inside.locator("a").all()) {
+    expect(await link.getAttribute("href")).toMatch(/^https:/);
+  }
+  await expect(inside).toContainText("<img src=x onerror=alert(1)>");
 });
 
 test("on its side, a phone's keyboard leaves in sight what one types and sends with", async ({
@@ -354,10 +424,10 @@ test("on its side, a phone's keyboard leaves in sight what one types and sends w
   expect(field?.y).toBeLessThan(40);
   expect(field?.width).toBeGreaterThan(200);
   await shot(page, "side-another");
-  await button(page, "Back", true).click();
+  await button(page, "Close", true).click();
   await button(page, "Write").click();
   await page.keyboard.type("uma linha\noutra");
-  for (const name of ["Send", "Cancel"]) await over(name);
+  for (const name of ["Send", "Close"]) await over(name);
   await shot(page, "side-write");
 });
 
@@ -532,16 +602,21 @@ test("a bundle sent before is still readable", async ({ page, request }) => {
 
 test("highlight.js loads only once there is code to color", async ({ page }) => {
   const box = fresh();
-  await put(box, "select 1", { "X-Text-Name": "text.sql" });
+  await put(box, "um");
   const lazy: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/lazy-")) lazy.push(request.url());
   });
   await page.goto(`${SITE}/${box}`);
-  await expect(button(page, "Copy select 1")).toBeVisible();
+  await expect(button(page, "Copy um")).toBeVisible();
+  await page.waitForLoadState("networkidle");
   expect(lazy).toEqual([]);
+  // Its tile has the colors too.
+  await put(box, "select 1", { "X-Text-Name": "text.sql" });
+  await expect(page.locator(".wall .hljs-keyword")).toHaveText("select");
+  expect(lazy).toHaveLength(1);
   await button(page, "More about select 1").click();
-  await expect(page.locator(".hljs-keyword")).toHaveText("select");
+  await expect(page.getByRole("dialog").locator(".hljs-keyword")).toHaveText("select");
 });
 
 test("what another app shares waits in the writer, and the theme is the site's", async ({
@@ -558,7 +633,7 @@ test("what another app shares waits in the writer, and the theme is the site's",
   await page.goto(`${SITE}/${box}?share=${id}`);
   await expect(page.getByLabel("Text to send")).toHaveValue("olha isto\n\nhttps://a.test/");
   await expect(page).toHaveURL(`${SITE}/${box}`);
-  await button(page, "Cancel").click();
+  await button(page, "Discard").click();
   await button(page, "Theme").click();
   await button(page, "Momiji").click();
   await button(page, "Dark").click();

@@ -99,3 +99,49 @@ test("what another app shared waits for a box to be chosen", async ({ page }) =>
     "shared from an app",
   );
 });
+
+test("what was shared can be thrown away, and a text sent from its page asks for a box", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  // Chrome only writes down what the Content-Security-Policy blocks.
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) errors.push(message.text());
+  });
+  const id = "0123456789abcdef0123456789abcdef";
+  await page.goto(`${SITE}/k/share`);
+  await expect(page.getByRole("alert")).toContainText("Nothing to share here");
+  await page.evaluate(async (share) => {
+    const cache = await caches.open("kurobako-shares");
+    const details = { title: "", text: "olha isto", url: "", files: [] };
+    await cache.put(`${location.origin}/k/share/${share}`, Response.json(details));
+  }, id);
+  await page.goto(`${SITE}/k/share?id=${id}`);
+  await expect(page.locator("main")).toContainText("olha isto");
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("status")).toHaveText("Discarded.");
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("Nothing to share here");
+
+  const box = `shw${Date.now()}`;
+  await page.getByRole("button", { name: "Write" }).click();
+  const field = page.getByLabel("Text to send");
+  await expect(field).toBeFocused();
+  await field.fill("select 1 -- nota");
+  await page.getByLabel("Format").selectOption("sql");
+  await expect(page.locator("dialog .hljs-keyword")).toHaveText("select");
+  // Closed, it keeps what was written.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Write" }).click();
+  await expect(field).toHaveValue("select 1 -- nota");
+  await page.keyboard.press("Control+Enter");
+  const asked = page.getByRole("dialog", { name: "Send to which box?" });
+  await asked.getByLabel("Encrypted").uncheck();
+  await asked.getByLabel("Box name").fill(box);
+  await asked.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page).toHaveURL(`${SITE}/${box}`);
+  await expect(page.locator("main")).toContainText("select 1");
+  expect(errors).toEqual([]);
+});

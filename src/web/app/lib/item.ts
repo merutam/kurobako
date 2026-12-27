@@ -29,6 +29,10 @@ const kindOfFile = (mime = ""): Kind => {
   return first === "audio" || first === "video" ? first : "file";
 };
 
+/** What a file will be once it is sent. */
+export const kindOf = ({ type }: File): Kind =>
+  type.startsWith("image/") ? "image" : kindOfFile(type);
+
 export const show = (item: Item): Shown => {
   if (limitedItem(item)) {
     const label = (item.readsLeft ?? 1) > 1 ? `Opens ${item.readsLeft} times` : "Opens once";

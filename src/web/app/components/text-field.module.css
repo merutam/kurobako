@@ -67,3 +67,50 @@
     }
   }
 }
+/* The editor (lib/markdown-editor.ts) over its tools (text-tools.tsx). */
+.formatted {
+  --md-ground: var(--bg);
+
+  display: flex;
+  flex-direction: column;
+
+  & textarea,
+  & :global(.md-editor) {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  & :global(.md-editor) {
+    padding: 14px 16px;
+    overflow: hidden auto;
+    outline: 0;
+    cursor: text;
+  }
+  & :global(.md-editor.empty)::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    color: var(--mute);
+    pointer-events: none;
+  }
+  & :global(.md-editor.source .md-line) {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 500 0.94em / 1.6 var(--mono);
+  }
+  & :global(.md-check) {
+    cursor: pointer;
+  }
+  /* It has the text; the editor shows it. */
+  & textarea:global(.md-under) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+}

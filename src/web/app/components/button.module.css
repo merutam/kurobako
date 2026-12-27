@@ -44,6 +44,11 @@
 .wide {
   flex: 1;
 }
+.round {
+  flex: none;
+  width: var(--hit);
+  padding: 0;
+}
 .input {
   position: absolute;
   width: 1px;

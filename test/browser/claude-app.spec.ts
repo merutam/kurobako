@@ -95,12 +95,12 @@ for (const [device, viewport] of [
       expect(item?.name).toBe("text.sql");
       expect(item?.expiresAt).toBeTruthy();
       await button(page, "More about select 1").click();
-      await expect(page.locator(".hljs-keyword")).toHaveText("select");
+      await expect(page.getByRole("dialog").locator(".hljs-keyword")).toHaveText("select");
       await page.keyboard.press("Escape");
 
       await button(page, "Write").click();
       await page.keyboard.type("segredo");
-      await page.getByLabel("Delete after first open").check();
+      await page.getByRole("dialog").getByLabel("Delete after first open").check();
       await button(page, "Send", true).click();
       await button(page, "Open Opens once").click();
       await expect(page.getByText("Opening it uses it up")).toBeVisible();
@@ -186,7 +186,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("alert")).toContainText("b.bin is larger than");
     await expect(button(page, "Remove a.txt")).toHaveCount(0);
     await button(page, "Remove b.bin").click();
-    await button(page, "Cancel").click();
+    await button(page, "Close").click();
     expect(await itemsOf(box)).toHaveLength(1);
   });
 
@@ -363,7 +363,7 @@ test("opens an encrypted box in the page: the connector sees neither its name no
   await button(page, "Share this box").click();
   await button(page, "Copy link").click();
   expect(await copied(page)).toEqual([`${SHOWN}/e#${secret}`]);
-  await button(page, "Back", true).click();
+  await button(page, "Close", true).click();
   // The site itself opens what was sent from here.
   await page.goto(`${SITE}/e#${secret}`);
   await expect(page.getByRole("button", { name: "Copy diário secreto!" })).toBeVisible();
@@ -440,7 +440,7 @@ test("an encrypted box's view-only link is made here, and shows what comes next"
   await button(page, "Copy link").click();
   const [link = ""] = await copied(page);
   expect(link).toMatch(/\/v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
-  await button(page, "Back", true).click();
+  await button(page, "Close", true).click();
   await write("depois");
 
   await page.goto(link.replace(SHOWN, SITE));

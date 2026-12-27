@@ -31,22 +31,14 @@ export const ShareBox = ({
   const [view, setView] = useState(viewUrl ?? null);
   const { busy, error, run } = useTask();
   return (
-    <Panel
-      label={`Share ${name}`}
-      onClose={onBack}
-      foot={
-        <Button wide onClick={onBack}>
-          Back
-        </Button>
-      }
-    >
+    <Panel label={`Share ${name}`} onClose={onBack} way="menu">
       {!readOnly && (
         <Segments label="What the link allows" options={WAYS} value={way} onChange={setWay} />
       )}
       {way === "box" && !readOnly ? (
         <>
           <p class={css.about}>Whoever opens it can read, send and delete.</p>
-          <LinkCard url={url} />
+          <LinkCard key={url} url={url} />
         </>
       ) : (
         <>
@@ -54,7 +46,7 @@ export const ShareBox = ({
             Shows what is here and what comes next, for reading only. The box's name is not told.
           </p>
           {view ? (
-            <LinkCard url={view} />
+            <LinkCard key={view} url={view} />
           ) : (
             <Button
               main
