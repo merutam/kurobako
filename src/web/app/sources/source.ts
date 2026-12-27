@@ -31,8 +31,8 @@ export type Listing = {
   url: string;
   /** null from a server that only lists items and takes plain texts. */
   limits: Limits | null;
-  /** Its log and its items as JSON, as pages; its items as one file. */
-  links: { log: string; json: string; backup: string };
+  /** Its log as a page, its items for a program and as one file. An encrypted one has no Markdown. */
+  links: { log: string; json: string; markdown: string | null; backup: string };
   /** Of a view, its own link. A box needs one made. */
   viewUrl?: string;
   /** Opened by that link. */

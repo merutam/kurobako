@@ -3,9 +3,10 @@
 
 import { raw } from "hono/html";
 import type { AppConfig } from "../../config";
-import { CLIENTS_PATH, HOME_TEXT_PATH, PROTOCOL_PATH } from "../../domain/routing";
+import { CLIENTS_PATH, HOME_TEXT_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../../domain/routing";
 import { formatBytes, formatDuration } from "../client/shared/format.js";
 import { mark } from "../client/shared/mark.js";
+import { Formats } from "./components/formats";
 import type { SiteView } from "./components/layout";
 import { Page } from "./components/page";
 
@@ -129,6 +130,14 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
             );
           })}
         </ul>
+        <p class="version">
+          <Formats
+            links={{
+              JSON: `${basePath}${WELL_KNOWN_PATH}`,
+              Markdown: `${basePath}${HOME_TEXT_PATH}`,
+            }}
+          />
+        </p>
       </main>
     </Page>
   );

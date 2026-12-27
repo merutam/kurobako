@@ -14,7 +14,8 @@ export const formatBytes = (bytes) => {
   const units = ["kB", "MB", "GB"];
   let value = bytes / 1000;
   let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
+  // As it would be written: 999,999 bytes are 1 MB, not 1000 kB.
+  while (value >= 999.5 && unit < units.length - 1) {
     value /= 1000;
     unit += 1;
   }

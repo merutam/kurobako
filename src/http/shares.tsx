@@ -10,12 +10,13 @@ import { renderPage } from "../web/server/components/layout";
 import { SharedItemPage } from "../web/server/shared-item";
 import type { createContents } from "./contents";
 import { type Api, type AppContext, type AppEnv, jsonError } from "./context";
+import { itemsMarkdown } from "./items-markdown";
 
 const SHARE_GONE = "This shared item is gone.";
 
 export const shareRoutes = (api: Api, { serveItem }: ReturnType<typeof createContents>) => {
   const app = new Hono<AppEnv>();
-  const { later, visit, countVisitor, platform, config, siteView } = api;
+  const { later, visit, countVisitor, markdown, platform, config, siteView } = api;
   const shares = createShares(api);
 
   const peekShared = async (c: AppContext, token: string) => {
@@ -28,10 +29,18 @@ export const shareRoutes = (api: Api, { serveItem }: ReturnType<typeof createCon
   app.get(`${SHARED_PATH}/:token`, async (c) => {
     const param = c.req.param("token");
     const asJson = param.endsWith(".json");
-    const token = asJson ? param.slice(0, -".json".length) : param;
+    const token = param.replace(/\.(?:json|md)$/, "");
     // The item can expire or be read once.
     c.header("Cache-Control", "no-store");
     const stored = await peekShared(c, token);
+    if (param.endsWith(".md")) {
+      if (!stored) return jsonError(c, 404, SHARE_GONE);
+      const url = `${platform.origin(c)}${config.basePath}${SHARED_PATH}/${token}`;
+      return markdown(
+        c,
+        itemsMarkdown("Shared item", [sharedItem(stored)], () => url),
+      );
+    }
     if (asJson)
       return stored ? c.json({ id: token, ...sharedItem(stored) }) : jsonError(c, 404, SHARE_GONE);
     countVisitor(c);

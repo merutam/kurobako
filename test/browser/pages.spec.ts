@@ -146,6 +146,50 @@ test("what was shared can be thrown away, and a text sent from its page asks for
   expect(errors).toEqual([]);
 });
 
+test("every page leads to the same for a program", async ({ page }) => {
+  const box = `formats-${Date.now().toString(36)}`;
+  const data = { headers: { "Content-Type": "text/plain" }, data: "x" };
+  await page.request.post(`${SITE}/${box}`, data);
+  const share = (await (await page.request.post(`${SITE}/${box}/1/s`)).text()).trim();
+  await page.request.post(`${SITE}/${box}`, { ...data, headers: { ...data.headers, Reads: "2" } });
+  const shared = new URL(share).pathname;
+  for (const viewport of [
+    { width: 390, height: 780 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const [path, ...formats] of [
+      [`/${box}`, `/${box}.json`, `/${box}.md`],
+      [shared, `${shared}.json`, `${shared}.md`],
+      [`/${box}.log`, `/${box}.log.json`],
+      ["/.protocol", "/.protocol.md"],
+      ["/.clients", "/.clients.md"],
+      ["/.licenses", "/.licenses.md"],
+    ] as [string, ...string[]][]) {
+      await page.goto(`${SITE}${path}`);
+      const links = page.locator(".formats a, .version a, .intro a[href*='.i/']");
+      await expect(links, path).toHaveCount(formats.length);
+      for (const [index, address] of formats.entries()) {
+        await expect(links.nth(index)).toBeVisible();
+        const href = String(await links.nth(index).getAttribute("href"));
+        expect(new URL(href, SITE).pathname).toBe(address);
+        expect((await page.request.get(new URL(href, SITE).href)).status(), address).toBe(200);
+      }
+      if (process.env.SHOTS) {
+        const name = path.replace(box, "box").replace(shared, "shared").replace(/\W+/g, "");
+        await page.screenshot({ path: `${process.env.SHOTS}/f-${viewport.width}-${name}.png` });
+      }
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto(`${SITE}/${box}/1`);
+  await expect(page.locator(".version a")).toHaveText(["This page as JSON"]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-390-limited.png` });
+  await page.goto(`${SITE}/#about`);
+  await expect(page.locator(".version a")).toHaveText(["JSON", "Markdown"]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-390-home.png` });
+});
+
 test("on a phone, what one presses on a short page is by the thumb", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const box = `low-${Date.now().toString(36)}`;

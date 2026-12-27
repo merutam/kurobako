@@ -182,7 +182,12 @@ export const modeSource = async ({
     items: await Promise.all(items.map(itemOf)),
     url: mode.shareUrl,
     limits: { ...limits, fileBytes: mode.fileLimit(limits.fileBytes) },
-    links: { log: `${base}.log${logHash}`, json: `${base}.json`, backup: `${base}.zip` },
+    links: {
+      log: `${base}.log${logHash}`,
+      json: `${base}.json`,
+      markdown: mode.encrypted ? null : `${base}.md`,
+      backup: `${base}.zip`,
+    },
     viewUrl: mode.readOnlyUrl,
     readOnly,
     shared: mode.shared,

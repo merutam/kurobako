@@ -42,8 +42,8 @@ test("the first visit is a box to use at once, named when something is sent", as
   await expect(page).toHaveURL(`${SITE}/${box}`);
   await expect(page.getByRole("button", { name: "Copy primeiro item" })).toBeVisible();
 
-  // From then on, the site's address is that box.
-  await page.goto(`${SITE}/`);
+  // From then on, the site's address is that box. Firefox may say that the page it leaves was aborted.
+  await page.goto(`${SITE}/`).catch(() => {});
   await expect(page).toHaveURL(`${SITE}/${box}`);
   await button(page, "Box").click();
   await page.getByRole("link", { name: "About", exact: true }).click();

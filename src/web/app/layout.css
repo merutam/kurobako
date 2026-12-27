@@ -31,6 +31,29 @@
   grid-auto-rows: minmax(120px, auto);
   gap: var(--gap);
 }
+/* The same page for a program: small, and still 40px to press. */
+.formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin: 0 0 0 -8px;
+
+  & a {
+    display: flex;
+    align-items: center;
+    min-height: var(--hit-small);
+    padding: 0 8px;
+    border-radius: var(--r-sm);
+    color: var(--mute);
+    font: 500 var(--t-sm) / 1 var(--mono);
+    text-decoration: none;
+
+    &:hover {
+      background: var(--fill);
+      color: var(--ink);
+    }
+  }
+}
 .mark {
   display: block;
   flex: none;

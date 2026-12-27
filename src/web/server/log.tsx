@@ -23,14 +23,14 @@ export const LogPage = ({
   <TextPage
     site={site}
     heading="Access log"
+    formats={{ JSON: jsonHref }}
     {...(name === null ? { scripts: ["log"] } : { title: `/${name} access log · Kurobako` })}
   >
     <p class="intro">
       <a id="log-box" href={name === null ? undefined : `${site.basePath}/${name}`}>
         {name === null ? "An encrypted box" : `/${name}`}
       </a>
-      , {entries.length} IP{entries.length === 1 ? "" : "s"}, times in UTC,{" "}
-      <a href={jsonHref}>as JSON</a>
+      , {entries.length} IP{entries.length === 1 ? "" : "s"}, times in UTC
     </p>
     {entries.length ? (
       <ol class="log">

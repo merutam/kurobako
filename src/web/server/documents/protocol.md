@@ -112,6 +112,7 @@ have 14 characters of base64url, in which case matters.
 | --- | --- |
 | `GET /.i/<token>` | an HTML page |
 | `GET /.i/<token>.json` | the item, with its token as `id` |
+| `GET /.i/<token>.md` | the same as Markdown |
 | `GET /.i/<token>/c`, `/d` | its contents, or a download |
 | `GET /.v/<token>` | an HTML page |
 | `GET /.v/<token>.json` | the view's items, as in a namespace, with their tokens as IDs. Takes `?summary` and `?limit=n`. `X-View-Active` says whether new sends join it |

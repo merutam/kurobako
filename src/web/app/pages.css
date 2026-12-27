@@ -18,6 +18,15 @@ html {
 .intro {
   color: var(--mute);
 }
+/* What a page ends with: the version, and where it is for a program. */
+.version {
+  margin-top: 48px;
+  color: var(--mute);
+  font-size: var(--t-sm);
+}
+:is(.home, .low) .version {
+  margin-top: 16px;
+}
 
 /* One shared item, before the app or without it. */
 .shared > :is(pre, img, video) {
@@ -33,8 +42,8 @@ html {
   align-items: center;
   gap: 12px;
 }
-.text > .titled {
-  margin-bottom: 12px;
+.text .titled {
+  margin-bottom: 8px;
 }
 
 /* The name of a page whose .main the app draws. */

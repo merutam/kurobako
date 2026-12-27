@@ -69,7 +69,7 @@ export const itemsMarkdown = (
   [
     `# ${title}\n`,
     items.length
-      ? `${items.length} item${items.length === 1 ? "" : "s"}, newest first.\n`
+      ? `${items.length === 1 ? "1 item." : `${items.length} items, newest first.`}\n`
       : "Nothing is here.\n",
     ...items.map((item, index) => section(item, index + 1, urlOf(item.id ?? ""))),
   ].join("\n");

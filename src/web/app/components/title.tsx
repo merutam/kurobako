@@ -2,12 +2,16 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { useNarrow } from "../hooks/use-narrow";
+import { newTab } from "../lib/new-tab";
 import type { Listing } from "../sources/source";
 import { Icon } from "./icon";
 import { Mark } from "./mark";
 import css from "./title.module.css";
 
-/** Nothing here is to be pressed: it is out of the thumb's reach. */
+/**
+ * Out of the thumb's reach: nothing here is needed to use a box. Its addresses for a program are, to
+ * be learned by whoever visits it (server/components/formats.tsx is the other pages').
+ */
 export const Title = ({
   name,
   locked,
@@ -35,6 +39,18 @@ export const Title = ({
         {locked && <Icon name="lock" size={20} />}
         <h1>{name}</h1>
         {about && <p>{about.filter(Boolean).join(", ")}</p>}
+        {listing && (
+          <p class="formats">
+            {[[".json", listing.links.json] as const, [".md", listing.links.markdown] as const].map(
+              ([label, href]) =>
+                href && (
+                  <a key={label} href={href} {...newTab(href)}>
+                    {label}
+                  </a>
+                ),
+            )}
+          </p>
+        )}
       </div>
     </header>
   );

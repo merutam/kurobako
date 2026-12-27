@@ -21,6 +21,7 @@ export const AdminPage = ({
     site={site}
     heading="Admin"
     low={!data}
+    formats={data ? { JSON: `${site.basePath}${ADMIN_PATH}/overview` } : undefined}
     scripts={data ? ["admin"] : []}
     data={data ? { id: "admin-data", value: data } : undefined}
   >

@@ -1134,14 +1134,22 @@ test("what is written during a send stays, and one that failed says so in the ba
   expect((await itemsOf(box)).map(({ text }) => text)).toEqual(["primeiro"]);
 });
 
-test("the writer says how many bytes are left, and does not send too many", async ({ page }) => {
+test("the writer says how much of the limit is taken, and does not send too much", async ({
+  page,
+}) => {
   await page.goto(`${SITE}/${fresh()}`);
   await button(page, "Write").click();
   const field = page.getByLabel("Text to send");
+  await expect(page.getByText("0 B / 1 MB")).toBeVisible();
+  const before = await field.boundingBox();
+  await field.fill("é");
+  await expect(page.getByText("2 B / 1 MB")).toBeVisible();
+  // Its place was kept.
+  expect(await field.boundingBox()).toEqual(before);
   await field.fill("é".repeat(100_000));
-  await expect(page.getByText("800,000 bytes left")).toBeVisible();
+  await expect(page.getByText("200 kB / 1 MB")).toBeVisible();
   await field.fill("é".repeat(550_000));
-  await expect(page.getByText("100,000 bytes too long")).toBeVisible();
+  await expect(page.getByText("100 kB over 1 MB")).toBeVisible();
   await expect(button(page, "Send", true)).toBeDisabled();
 });
 

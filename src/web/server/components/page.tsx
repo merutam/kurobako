@@ -5,6 +5,7 @@ import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import { stylesOf, TEXT_STYLES } from "../../../assets";
 import { mark } from "../../client/shared/mark.js";
+import { type FormatLinks, Formats } from "./formats";
 import { assetUrl, entryOf, Head, ScriptData, Scripts, type SiteView } from "./layout";
 
 /**
@@ -80,6 +81,7 @@ export const Titled = ({ children }: { children: Child }) => (
 export const TextPage = ({
   heading,
   low = false,
+  formats,
   children,
   ...page
 }: Omit<Parameters<typeof Page>[0], "title"> & {
@@ -87,6 +89,8 @@ export const TextPage = ({
   title?: string;
   /** A few words and what to press: at a phone's foot, by the thumb. */
   low?: boolean;
+  /** Where the same is for a program. */
+  formats?: FormatLinks;
 }) => (
   <Page title={`${heading} · Kurobako`} noIndex text {...page}>
     <main class={low ? "main text low" : "main text"}>
@@ -94,6 +98,11 @@ export const TextPage = ({
         <h1>{heading}</h1>
       </Titled>
       {children}
+      {formats ? (
+        <p class="version">
+          <Formats links={formats} />
+        </p>
+      ) : null}
     </main>
   </Page>
 );
@@ -133,7 +142,7 @@ export const DocumentPage = ({
         </nav>
         {children}
         <p class="version">
-          Kurobako {site.appVersion}. <a href={text}>This page as Markdown</a>
+          Kurobako {site.appVersion}. <Formats links={{ Markdown: text }} />
         </p>
       </div>
       {/* head/parts/on-this-page.js marks where one is. */}

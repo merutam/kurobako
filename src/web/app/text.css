@@ -11,11 +11,6 @@
 .toc {
   display: none;
 }
-.version {
-  margin-top: 48px;
-  color: var(--mute);
-  font-size: var(--t-sm);
-}
 @media (min-width: 700px) {
   .text {
     padding-top: 28px;
@@ -93,6 +88,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap);
+  margin: 18px 0 22px;
 
   & a {
     display: flex;

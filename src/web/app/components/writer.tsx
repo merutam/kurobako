@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { numberFormatter } from "../../client/shared/format.js";
+import { formatBytes } from "../../client/shared/format.js";
 import { extensionOf, kindOf } from "../lib/item";
 import type { SendSettings } from "../lib/send-settings";
 import type { Limits } from "../sources/source";
@@ -60,10 +60,12 @@ const encoder = new TextEncoder();
 /** Only native code goes over the text: some 2 ms for the longest one, far less for any other. */
 const bytesOf = (text: string) => encoder.encode(text).byteLength;
 
-/** What still fits in a text. The limit is in bytes, and an accent or an emoji takes several. */
-const Room = ({ left }: { left: number }) => (
-  <p class={left < 0 ? `${css.room} ${css.over}` : css.room}>
-    {numberFormatter.format(Math.abs(left))} bytes {left < 0 ? "too long" : "left"}
+/** How much of a text's limit is taken, always there so that nothing moves with the first letter. */
+const Room = ({ used, most }: { used: number; most: number }) => (
+  <p class={used > most ? `${css.room} ${css.over}` : css.room}>
+    {used > most
+      ? `${formatBytes(used - most)} over ${formatBytes(most)}`
+      : `${formatBytes(used)} / ${formatBytes(most)}`}
   </p>
 );
 
@@ -90,7 +92,8 @@ export const Writer = ({
 }) => {
   const { text, files, settings, pasting, error } = draft;
   const field = useRef<HTMLTextAreaElement>(null);
-  const left = useMemo(() => (limits ? limits.textBytes - bytesOf(text) : 0), [text, limits]);
+  const used = useMemo(() => bytesOf(text), [text]);
+  const fits = !limits || used <= limits.textBytes;
   // Photos come from their own button: no keyboard then.
   useLayoutEffect(() => {
     if (!files.length) field.current?.focus();
@@ -100,7 +103,7 @@ export const Writer = ({
   }, []);
   const change = (part: Partial<Draft>) => onChange({ ...draft, error: undefined, ...part });
 
-  const ready = !sending && left >= 0 && Boolean(text.trim() || files.length);
+  const ready = !sending && fits && Boolean(text.trim() || files.length);
   const attach = (more: File[]) => change({ files: [...files, ...more], pasting: false });
 
   return (
@@ -157,7 +160,7 @@ export const Writer = ({
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && ready) onSend(text);
           }}
         />
-        {limits && text && <Room left={left} />}
+        {limits && <Room used={used} most={limits.textBytes} />}
         {files.length > 0 && (
           <ul class={css.files}>
             {files.map((file, index) => (
