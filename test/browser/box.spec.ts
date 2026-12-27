@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // The app as the site's page of a box, plain and encrypted.
+import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { swipe } from "./hands";
 import { allowClipboard } from "./shared";
@@ -618,27 +619,22 @@ test("a wrong or missing secret name asks for one", async ({ page }) => {
   await shot(page, "no-name");
 });
 
-test("a bundle sent before is still readable", async ({ page, request }) => {
-  const { writeBundle } = await import("../../src/protocol/bundle.js");
+test("a file that opens once is saved from its window", async ({ page, request }) => {
   const box = fresh();
-  const text = (path: string, contents: string) => ({
-    path,
-    type: "text/plain",
-    text: true,
-    bytes: new TextEncoder().encode(contents),
-  });
-  const bundle = writeBundle({
-    main: "a.txt",
-    entries: [text("a.txt", "primeiro"), text("b.txt", "segundo")],
-  });
   await request.post(`${SITE}/${box}/new`, {
-    headers: { "Content-Type": "application/octet-stream", "X-Filename": "junto.tar" },
-    data: Buffer.from(bundle),
+    headers: { "Content-Type": "application/octet-stream", "X-Filename": "junto.tar", Burn: "1" },
+    data: Buffer.from("primeiro"),
   });
   await page.goto(`${SITE}/${box}`);
-  await button(page, "Open junto").click();
-  await expect(page.getByText("primeiro")).toBeVisible();
-  await expect(page.getByText("segundo")).toBeVisible();
+  await button(page, "Open Opens once").click();
+  await button(page, "Open it").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("junto.tar");
+  await shot(page, "once-file");
+  const [saved] = await Promise.all([page.waitForEvent("download"), button(page, "Save").click()]);
+  expect(saved.suggestedFilename()).toBe("junto.tar");
+  expect((await readFile(await saved.path())).toString()).toBe("primeiro");
+  expect(await itemsOf(box)).toEqual([]);
 });
 
 test("highlight.js loads only once there is code to color", async ({ page }) => {

@@ -76,7 +76,7 @@ const objectResponse = (
   unnamed: (id: string) => string,
   range: ByteRange | null = null,
 ) => {
-  // Shown in a tab only when nothing in it can act; a PDF, in the browser's own reader. Anything else (an SVG, a bundle, an unknown file)
+  // Shown in a tab only when nothing in it can act; a PDF, in the browser's own reader. Anything else (an SVG, an unknown file)
   // downloads, even from the inline address, so a page that looks like a sign-in form never opens
   // under this site's name. An <img> or <video> ignores the disposition, so pages show them the same.
   const disposition =

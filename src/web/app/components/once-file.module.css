@@ -1,26 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later
    Copyright (C) 2026 Kurobako contributors */
 
-.parts {
-  display: grid;
-  gap: 16px;
-
-  & img {
-    display: block;
-    max-width: 100%;
-    border-radius: var(--r-sm);
-  }
-}
-.text {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.foot {
+.file {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 6px;
   font-size: var(--t-sm);
   overflow-wrap: anywhere;
 }

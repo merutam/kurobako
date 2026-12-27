@@ -3,7 +3,6 @@
 
 // A namespace's items, newest first, and the rules for making and renaming them.
 
-import { BUNDLE_MIME } from "../../protocol/bundle.js";
 import type { Sql } from "../host";
 import { safeFileName, safeMediaName } from "../media";
 import {
@@ -238,11 +237,8 @@ export const newItem = (
 /**
  * Keeps ID, dates, expiry and share link. A text named by hand keeps its name.
  * An encrypted item keeps its wrapped key; its client sealed a new revision.
- * Only bundles take another bundle; other files and limited items stay as sent.
+ * Files and limited items stay as sent.
  */
-const isBundleItem = (item: StoredItem | SaveInput) =>
-  item.kind === "file" && "mime" in item && item.mime === BUNDLE_MIME;
-
 export const replacedItem = (
   item: StoredItem,
   input: SaveInput,
@@ -256,22 +252,14 @@ export const replacedItem = (
     if (input.metadata.split(".")[0] !== item.metadata.split(".")[0]) {
       return { error: "The item's key cannot change." };
     }
-  } else {
-    const text = item.kind === "text" && input.kind === "text";
-    const bundle = isBundleItem(item) && isBundleItem(input);
-    if (!text && !bundle) {
-      return { error: "Only texts and bundles can be edited, each into its own kind." };
-    }
+  } else if (item.kind !== "text" || input.kind !== "text") {
+    return { error: "Only texts can be edited." };
   }
   const replaced = newItem(item.id, input, false, item.createdAt, item.expiresAt);
   if (item.kind === "text" && replaced.kind === "text") {
     const start = "text" in item ? item.text : (item.preview ?? "");
     const byHand = item.name !== undefined && item.name !== defaultTextName(start);
     if (byHand) replaced.name = item.name;
-  }
-  // A bundle sent again without a name keeps its own.
-  if (replaced.kind === "file" && item.kind === "file" && input.kind === "file" && !input.named) {
-    replaced.filename = item.filename;
   }
   return { ...replaced, updatedAt };
 };

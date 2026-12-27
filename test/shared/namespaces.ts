@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { openSealedSpace } from "../../public/k.mjs";
-import { BUNDLE_MIME, readBundle, writeBundle } from "../../src/protocol/bundle.js";
 import { defined, type FileItem, type Item } from "../support";
 import type { Harness } from "./index";
 import { parse, png, type Tools } from "./tools";
@@ -169,84 +168,24 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(new Uint8Array(await part.arrayBuffer())).toEqual(bytes.slice(0, 3));
     });
 
-    test("tells a bundle by its manifest and serves it as the tar it is", async () => {
-      const ns = fresh("bundle");
-      const encoder = new TextEncoder();
-      const bytes = writeBundle({
-        main: "notes.md",
-        entries: [
-          { path: "notes.md", type: "text/markdown", text: true, bytes: encoder.encode("# hi") },
-          { path: "photo.png", type: "image/png", bytes: png },
-        ],
-      });
-      // curl -T notes.tar <site>/<ns>/
-      const sent = await json<FileItem>(`/${ns}/notes`, { method: "PUT", body: bytes });
-      expect(sent).toMatchObject({ kind: "file", mime: BUNDLE_MIME, filename: "notes.tar" });
-      const download = await call(`/${ns}/${sent.id}/d`);
-      expect(download.headers.get("content-type")).toBe(BUNDLE_MIME);
-      const back = readBundle(new Uint8Array(await download.arrayBuffer()));
-      expect(back.main).toBe("notes.md");
-      expect(
-        back.entries.map((entry: { path: string; text: boolean }) => [entry.path, entry.text]),
-      ).toEqual([
-        ["notes.md", true],
-        ["photo.png", false],
-      ]);
-      // Any other tar stays a plain download.
-      const tar = new Uint8Array(1024);
-      tar.set(encoder.encode("other.txt"), 0);
-      const other = await json<FileItem>(`/${ns}/other.tar`, { method: "PUT", body: tar });
-      expect(other.mime).toBe("application/octet-stream");
-    });
-
-    test("edits a bundle into another bundle, and nothing else into one", async () => {
-      const ns = fresh("bundle-edit");
-      const encoder = new TextEncoder();
-      const bundle = (text: string) =>
-        writeBundle({
-          main: "notes.md",
-          entries: [
-            { path: "notes.md", type: "text/markdown", text: true, bytes: encoder.encode(text) },
-            { path: "assets/photo.png", type: "image/png", bytes: png },
-          ],
-        });
-      const edit = (item: Item, body: Uint8Array | string, headers: Record<string, string> = {}) =>
+    test("a file stays as it was sent: only texts are edited", async () => {
+      const ns = fresh("file-edit");
+      const bytes = new TextEncoder().encode("as it was sent");
+      const sent = await json<FileItem>(`/${ns}/notes.tar`, { method: "PUT", body: bytes });
+      const text = await parse<Item>(sendText(ns, "a text"));
+      const edit = (item: Item, type: string, body: Uint8Array | string) =>
         call(`/${ns}/${item.id}/e`, {
           method: "POST",
-          headers: {
-            "content-type": "application/octet-stream",
-            "if-match": JSON.stringify(item.updatedAt ?? item.createdAt),
-            ...headers,
-          },
+          headers: { "content-type": type, "if-match": JSON.stringify(item.createdAt) },
           body,
         });
-
-      const sent = await json<FileItem>(`/${ns}/notes`, { method: "PUT", body: bundle("# one") });
-      const edited = await parse<FileItem>(
-        edit(sent, bundle("# two"), { "x-filename": "renamed" }),
-      );
-      expect(edited).toMatchObject({
-        id: sent.id,
-        createdAt: sent.createdAt,
-        mime: BUNDLE_MIME,
-        filename: "renamed.tar",
-      });
-      const back = readBundle(
-        new Uint8Array(await (await call(`/${ns}/${sent.id}`)).arrayBuffer()),
-      );
-      expect(new TextDecoder().decode(back.entries[0].bytes)).toBe("# two");
-      // Without a name, it keeps its own.
-      const again = await parse<FileItem>(edit(edited, bundle("# three")));
-      expect(again.filename).toBe("renamed.tar");
+      expect((await edit(sent, "application/octet-stream", png)).status).toBe(400);
+      expect((await edit(sent, "text/plain", "a text")).status).toBe(400);
+      expect((await edit(text, "application/octet-stream", png)).status).toBe(400);
+      const kept = await call(`/${ns}/${sent.id}`);
+      expect(new Uint8Array(await kept.arrayBuffer())).toEqual(bytes);
+      expect(await (await call(`/${ns}/${text.id}`)).text()).toBe("a text");
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(1);
-
-      // A stale version, a bundle into anything else, or a file into a bundle: refused.
-      expect((await edit(sent, bundle("# lost"))).status).toBe(412);
-      expect((await edit(again, png)).status).toBe(400);
-      const text = await parse<Item>(sendText(ns, "a text"));
-      expect((await edit(text, bundle("# no"))).status).toBe(400);
-      const image = await parse<Item>(call(`/${ns}/new`, { method: "POST", body: png }));
-      expect((await edit(image, bundle("# no"))).status).toBe(400);
     });
 
     test("lists only the newest items with ?limit", async () => {

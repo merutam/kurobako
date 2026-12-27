@@ -42,15 +42,14 @@ export type Listing = {
   /** Said beside its name: "2 connected", "offline". */
   status?: string | null;
 };
-export type Entry = { path: string; type: string; text: boolean; bytes: Uint8Array };
 /** An item's contents: its whole text, or an address the page can show. */
 export type Contents = {
   text?: string;
   image?: string;
   video?: string;
   audio?: string;
-  /** Texts and files sent as one item. */
-  bundle?: Entry[];
+  /** Read once and gone from the server: what cannot be shown is offered to save. */
+  file?: { name: string; blob: Blob };
   /** Said when there is nothing to show. */
   note?: string;
 };

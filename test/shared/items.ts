@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { AccessLogEntry } from "../../src/domain/visits";
-import { writeBundle } from "../../src/protocol/bundle.js";
 import { defined, type FileItem, type Item, type SharedItem } from "../support";
 import type { Harness } from "./index";
 import { parse, png, type Tools } from "./tools";
@@ -119,19 +118,8 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
 
     test("revalidates an unchanged file instead of sending it again", async () => {
       const ns = fresh();
-      const bundle = (text: string) =>
-        writeBundle({
-          main: "notes.md",
-          entries: [
-            {
-              path: "notes.md",
-              type: "text/markdown",
-              text: true,
-              bytes: new TextEncoder().encode(text),
-            },
-          ],
-        });
-      const file = await json<FileItem>(`/${ns}/notes`, { method: "PUT", body: bundle("one") });
+      const long = (letter: string) => letter.repeat(config.inlineTextBytes + 1);
+      const file = await parse<Item>(sendText(ns, long("a")));
       const first = await call(`/${ns}/${file.id}`);
       expect(first.headers.get("cache-control")).toBe("private, no-cache");
       const etag = defined(first.headers.get("etag"), "an ETag");
@@ -141,22 +129,20 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(again.status).toBe(304);
       expect(again.headers.get("etag")).toBe(etag);
 
-      // Once: a bundle carries the time it was made at.
-      const two = bundle("two");
-      const edited = await parse<FileItem>(
+      const edited = await parse<Item>(
         call(`/${ns}/${file.id}/e`, {
           method: "POST",
           headers: {
-            "content-type": "application/octet-stream",
+            "content-type": "text/plain",
             "if-match": JSON.stringify(file.createdAt),
           },
-          body: two,
+          body: long("b"),
         }),
       );
       const changed = await call(`/${ns}/${edited.id}`, { headers: { "if-none-match": etag } });
       expect(changed.status).toBe(200);
       expect(changed.headers.get("etag")).not.toBe(etag);
-      expect(new Uint8Array(await changed.arrayBuffer())).toEqual(two);
+      expect(await changed.text()).toBe(long("b"));
 
       const limited = await json<FileItem>(`/${ns}/new`, {
         method: "POST",

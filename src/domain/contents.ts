@@ -4,7 +4,6 @@
 // What arriving bytes are, before anything keeps them. The type always comes
 // from the bytes, never from what the client claims.
 import { createHash } from "node:crypto";
-import { BUNDLE_MIME, isBundle } from "../protocol/bundle.js";
 import { detectMedia, safeFileName, safeMediaName } from "./media";
 import { type NamespaceRef, TEXT_PREVIEW_CHARS } from "./model";
 import type { SaveInput } from "./namespace";
@@ -140,16 +139,6 @@ export const describePlainFile = (upload: Upload, filename: string | null): Obje
       kind: detected.kind === "image" ? "image" : "file",
       mime: detected.mime,
       filename: safeMediaName(filename ?? "file", detected.extension, detected.kind),
-      named,
-    };
-  }
-  // Bundles keep their type so pages can show what they hold.
-  if (isBundle(upload.head)) {
-    const name = safeFileName(filename ?? "bundle");
-    return {
-      kind: "file",
-      mime: BUNDLE_MIME,
-      filename: name.toLowerCase().endsWith(".tar") ? name : `${name}.tar`,
       named,
     };
   }

@@ -15,7 +15,7 @@ JSX. Bun and Cloudflare share everything but their adapters.
 | --- | --- |
 | `src/domain` | Namespace rules (`namespace/`), the hub, contents, archives, push requests |
 | `src/application` | Sends, edits, shares, views and backups over the domain |
-| `src/protocol` | Bundle format and the live queue reducer |
+| `src/protocol` | The live queue reducer |
 | `src/http` | Routes and HTTP validation; domain errors become status codes |
 | `src/infrastructure` | Bun and Cloudflare entrypoints, SQLite, S3/R2, timers, push sending |
 | `src/web/server` | Pages |
@@ -79,7 +79,7 @@ JSX. Bun and Cloudflare share everything but their adapters.
   panels are the same on every page. Sizes come from the `--t-*` of `tokens.css`.
 - The app's look follows mado and yami (their `ui/`), in `tokens.css`. A phone has
   the actions at its foot, a desktop in a left column. Each file sent is an item
-  of its own: the app opens bundles, and makes none.
+  of its own.
 - Links are made and read in `domain/tokens.ts`; only there is it known that
   former ones look different.
 - A photo is fetched when its tile nears the screen (`components/photo.tsx`), an

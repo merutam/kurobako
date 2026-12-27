@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { BUNDLE_MIME } from "../../../protocol/bundle.js";
 import { textDownloadName } from "../../../sdk/k.mjs";
 import { h } from "../shared/dom.js";
 import { describePlain, limitedItem } from "../shared/item.js";
@@ -17,7 +16,6 @@ export const describeOpened = (metadata) => ({
   isImage: isShownImage(metadata.mime),
   isVideo: metadata.mime?.startsWith("video/") ?? false,
   isAudio: metadata.mime?.startsWith("audio/") ?? false,
-  isBundle: metadata.mime === BUNDLE_MIME,
 });
 
 export const canCopyImages = () =>

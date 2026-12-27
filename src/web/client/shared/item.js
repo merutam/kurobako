@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // What an item is, for the server's pages and the browser's.
-import { BUNDLE_MIME } from "../../../protocol/bundle.js";
 import { compactText, HIDDEN_TITLE } from "./format.js";
 
 export const limitedItem = (item) => Boolean(item.burn || item.readsLeft !== undefined);
@@ -29,7 +28,6 @@ export const describePlain = (item) =>
         isImage: item.kind === "image",
         isVideo: item.mime?.startsWith("video/") ?? false,
         isAudio: item.mime?.startsWith("audio/") ?? false,
-        isBundle: item.mime === BUNDLE_MIME,
       };
 
 /** What an item shows as, from describePlain's (or a sealed item's decrypted) info. */
@@ -44,6 +42,4 @@ export const kindOf = (info) =>
           ? "video"
           : info.isAudio
             ? "audio"
-            : info.isBundle
-              ? "bundle"
-              : "file";
+            : "file";

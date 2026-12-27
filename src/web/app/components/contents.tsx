@@ -4,11 +4,11 @@
 import type { Shown } from "../lib/item";
 import { isMarkdown } from "../lib/markdown";
 import type { Item, Contents as Loaded } from "../sources/source";
-import { Bundle } from "./bundle";
 import { Code } from "./code";
 import css from "./contents.module.css";
 import { Linked } from "./linked";
 import { Markdown } from "./markdown";
+import { OnceFile } from "./once-file";
 import { InPlace, Sound } from "./player";
 
 /** A longer one is shown as it was written. */
@@ -25,7 +25,7 @@ export const Contents = ({
   /** Given when its sound may play on once this closes. */
   item?: Item;
 }) => {
-  const { text = label, image, video, audio, bundle, note } = value;
+  const { text = label, image, video, audio, file, note } = value;
   return (
     <div class={`${css.contents} ${css[kind]} ${image || video ? css.whole : ""}`}>
       {image ? (
@@ -34,8 +34,8 @@ export const Contents = ({
         <Sound item={item} label={label} audio={audio} />
       ) : video || audio ? (
         <InPlace label={label} video={video} audio={audio} />
-      ) : bundle ? (
-        <Bundle entries={bundle} />
+      ) : file ? (
+        <OnceFile {...file} />
       ) : kind === "text" && isMarkdown(extension) && text.length <= MAX_FORMATTED ? (
         <Markdown text={text} links />
       ) : extension && kind === "text" ? (

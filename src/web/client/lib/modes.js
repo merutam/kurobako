@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { BUNDLE_MIME } from "../../../protocol/bundle.js";
 import {
   contentSize,
   defaultTextName,
@@ -48,7 +47,6 @@ const versionOf = (item) => item.updatedAt ?? item.createdAt;
  * @property {Function} [sendText]  Writing; absent from read-only modes.
  * @property {Function} [sendFile]
  * @property {Function} [editText]
- * @property {Function} [editFile]
  * @property {Function} [rename]
  * @property {Function} [shareKey]
  * @property {Function} [createView]
@@ -131,19 +129,6 @@ export const plainMode = (namespace, writeHeaders) => {
       const edited = await response.json();
       return title === null ? edited : (await rename(edited, title)).json();
     },
-    editFile: async (item, file) =>
-      (
-        await siteRequest(`${basePath}/${encodeURIComponent(item.id)}/e`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/octet-stream",
-            "X-Filename": encodeURIComponent(file.name),
-            "If-Match": JSON.stringify(versionOf(item)),
-            ...writeHeaders(),
-          },
-          body: file,
-        })
-      ).json(),
     rename,
   };
 };
@@ -295,14 +280,6 @@ export const sealedMode = async (
           ? defaultTextName(text)
           : opened.metadata.title);
       return replace(item, await opened.withContents(bytes, { title: changedTitle }));
-    },
-    editFile: async (item, file) => {
-      const opened = await openItem(item);
-      if (!opened) throw new Error("This item could not be decrypted.");
-      if (opened.metadata.mime !== BUNDLE_MIME) throw new Error("Only bundles take new files.");
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const { filename } = fileMetadata(bytes, file.name);
-      return replace(item, await opened.withContents(bytes, { title: filename, filename }));
     },
     /** Sealed again with the item's own key. */
     rename: async (item, name) => {

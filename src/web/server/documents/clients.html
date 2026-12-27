@@ -228,41 +228,6 @@
     </tbody>
   </table>
 </div>
-<h3 id="bundles">Bundles</h3>
-<p>
-  A bundle sends texts and files together as one item, so that a Markdown
-  text shows with its images. It is a tar whose first entry is the
-  manifest, <code>kurobako.json</code>
-  (see <a href="/k/protocol#bundle-format">its format</a>).
-</p>
-<div class="table-scroll">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Command</th>
-        <th>Does</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>tar -cf notes.tar kurobako.json notes.md assets/photo.png</code></td>
-        <td>makes one, the manifest first</td>
-      </tr>
-      <tr>
-        <td><code>curl -T notes.tar $BOX/ns/</code></td>
-        <td>sends it</td>
-      </tr>
-      <tr>
-        <td><code>curl -X POST -T notes.tar -H 'If-Match: "&lt;updatedAt&gt;"' $BOX/ns/1/e</code></td>
-        <td>replaces it with another (<code>X-Filename</code> renames it)</td>
-      </tr>
-      <tr>
-        <td><code>curl -OJ $BOX/ns/1/d &amp;&amp; tar -xf notes.tar</code></td>
-        <td>gets it back</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
 <h3>Share links</h3>
 <p>
   <code>/i/&lt;token&gt;</code>, from <code>$BOX/ns/1/s</code>, opens one

@@ -1145,27 +1145,8 @@ export const detectMedia = (bytes, name = "") => {
 };
 
 /** By the server's rules for plain files. */
-export const BUNDLE_MIME = "application/vnd.kurobako.bundle+tar";
-const isBundle = (bytes) => {
-  const signature = new TextEncoder().encode("kurobako.json\0");
-  return (
-    bytes.length >= signature.length && signature.every((byte, index) => bytes[index] === byte)
-  );
-};
-
 export const fileMetadata = (bytes, name) => {
   const media = detectMedia(bytes, String(name || ""));
-  if (!media && isBundle(bytes)) {
-    const named = safeName(name, "bundle");
-    const filename = named.toLowerCase().endsWith(".tar") ? named : `${named}.tar`;
-    return {
-      kind: "file",
-      title: filename,
-      filename,
-      mime: BUNDLE_MIME,
-      size: bytes.byteLength,
-    };
-  }
   // As on the server.
   const filename = media
     ? `${safeName(

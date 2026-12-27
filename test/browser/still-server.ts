@@ -40,7 +40,6 @@ crypto.getRandomValues = ((array: Uint8Array | BigUint64Array) => {
 const { loadConfig } = await import("../../src/config");
 const { startServer } = await import("../../src/infrastructure/bun/server");
 const { openSealedSpace } = await import("../../src/sdk/k.mjs");
-const { writeBundle } = await import("../../src/protocol/bundle.js");
 const { AccessLog } = await import("../../src/domain/namespace/access-log");
 
 /** The pictures' browser sends no address: it leaves no trace, whatever the order it looks in. */
@@ -190,19 +189,8 @@ await file(
     Buffer.concat([Buffer.from([0, 0, 0, 0x14]), Buffer.from("ftypisom\0\0\0\0isom")]),
   ),
 );
-await file(
-  "casa",
-  "junto.tar",
-  new Uint8Array(
-    writeBundle({
-      main: "leia.txt",
-      entries: [
-        { path: "leia.txt", type: "text/plain", text: true, bytes: bytesOf("primeiro") },
-        { path: "lista.txt", type: "text/plain", text: true, bytes: bytesOf("pão, leite, café") },
-      ],
-    }),
-  ),
-);
+// As empty as a tar can be.
+await file("casa", "junto.tar", new Uint8Array(1024));
 ago(5 * HOUR);
 await file("casa", "praia.png", photo(1200, 900, [...SEA[0]], [...SEA[1]]));
 await file("casa", "varanda.png", photo(600, 1000, [...SUN[0]], [...SUN[1]]));

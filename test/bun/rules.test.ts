@@ -8,7 +8,6 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   bodyKey,
-  BUNDLE_MIME as CLI_BUNDLE_MIME,
   TEXT_PREVIEW_CHARS as CLI_TEXT_PREVIEW_CHARS,
   detectMedia as cliDetectMedia,
   defaultTextName as clientDefaultName,
@@ -29,7 +28,6 @@ import { loadConfig } from "../../src/config";
 import { detectMedia, safeFileName, safeMediaName } from "../../src/domain/media";
 import { defaultTextName, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
 import { PROTOCOL_VERSION } from "../../src/domain/routing";
-import { BUNDLE_MIME, isBundle, readBundle, writeBundle } from "../../src/protocol/bundle.js";
 import { bundle } from "../../src/web/client/build";
 import { formatBytes as pageFormatBytes } from "../../src/web/client/lib/common.js";
 import { defined } from "../support";
@@ -449,29 +447,6 @@ describe("rules kept in two places", () => {
       expect(detectMedia(bytes, "Voice 1.M4A")?.mime).toBe("audio/mp4");
     }
     expect(CLI_TEXT_PREVIEW_CHARS).toBe(TEXT_PREVIEW_CHARS);
-  });
-
-  test("bundles: a tar any tool reads, told the same way by the server and k.mjs", () => {
-    const encoder = new TextEncoder();
-    const entries = [
-      { path: "notes.md", type: "text/markdown", text: true, bytes: encoder.encode("# hi") },
-      { path: "olá.txt", type: "text/plain", text: true, bytes: encoder.encode("x".repeat(600)) },
-      { path: "photo.png", type: "image/png", bytes: new Uint8Array([1, 2, 3]) },
-    ];
-    const bytes = writeBundle({ main: "olá.txt", entries, mtime: 0 });
-    expect(bytes.length % 512).toBe(0);
-    expect(isBundle(bytes)).toBe(true);
-    const back = readBundle(bytes);
-    expect(back.main).toBe("olá.txt");
-    expect(back.entries).toEqual(entries.map((entry) => ({ text: false, ...entry })));
-    // k.mjs, which seals an encrypted namespace's files, types it the same.
-    expect(CLI_BUNDLE_MIME).toBe(BUNDLE_MIME);
-    expect(fileMetadata(bytes, "notes")).toMatchObject({
-      mime: BUNDLE_MIME,
-      filename: "notes.tar",
-    });
-    expect(fileMetadata(bytes.slice(512), "notes").mime).toBe("application/octet-stream");
-    expect(() => readBundle(new Uint8Array(1024))).toThrow("not a bundle");
   });
 
   test("the protocol's version: k.mjs speaks the server's", () => {

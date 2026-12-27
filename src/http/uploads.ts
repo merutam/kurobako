@@ -353,22 +353,7 @@ export const createUploads = (api: Api) => {
 
     const contentType = (c.req.header("content-type") || "").split(";", 1)[0]?.trim().toLowerCase();
     if (!TEXT_TYPES.has(contentType ?? "")) {
-      // Only a bundle becomes another bundle (see replacedItem).
-      const upload = await streamedBody(c, config.maxFileBytes);
-      if (upload instanceof Response) return upload;
-      const input = describePlainFile(upload, decodeFilename(c.req.header("x-filename")));
-      return editResponse(
-        c,
-        await items.replaceObject(
-          ref,
-          item,
-          expected,
-          upload,
-          input,
-          await editOptions(c),
-          defer(c),
-        ),
-      );
+      return jsonError(c, 400, "Only texts can be edited, sent as text/plain.");
     }
     const body = await readTextBody(c, config);
     if (body instanceof Response) return body;

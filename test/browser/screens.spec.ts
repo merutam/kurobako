@@ -219,7 +219,6 @@ const SCREENS: Screen[] = [
   },
   { name: "item sound", at: CASA, act: press("Open recado") },
   { name: "item pdf", at: CASA, act: press("Open conta") },
-  { name: "item bundle", at: CASA, act: press("Open junto") },
   { name: "item file", at: CASA, act: press("Open dados") },
   { name: "item shared", at: CASA, looks: TWO, act: press("More about wifi", "Share only this") },
   { name: "item to rename", at: CASA, act: press("Open dados", "Rename") },

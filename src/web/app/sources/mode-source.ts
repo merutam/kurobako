@@ -4,7 +4,6 @@
 import { deviceOf, locationOf } from "../../../domain/visits";
 // A box over one of the site's own modes (lib/modes.js): how its items are stored,
 // encrypted or not, is the mode's; how requests travel is the transport's.
-import { BUNDLE_MIME, readBundle } from "../../../protocol/bundle.js";
 import { imageAddress, objectAddress, SVG_TYPE } from "../../client/lib/addresses.js";
 import { limitedItem } from "../../client/shared/item.js";
 import { looksOf } from "../lib/thumbhash";
@@ -202,10 +201,6 @@ export const modeSource = async ({
     if (info.kind === "unreadable") return { note: "This item could not be decrypted." };
     if (info.kind === "text") return { text: await mode.loadText(raw) };
     const { mime = "" } = info;
-    if (mime === BUNDLE_MIME) {
-      const bytes = new Uint8Array(await (await mode.loadBlob(raw)).arrayBuffer());
-      return { bundle: readBundle(bytes).entries };
-    }
     const shown = info.isImage ? "image" : /^(video|audio)\//.exec(mime)?.[1];
     const limited = limitedItem(raw);
     if (!shown && !limited) return {};
@@ -218,7 +213,7 @@ export const modeSource = async ({
     const blob = await mode.loadBlob(raw);
     if (shown === "image") return { image: await imageAddress(blob) };
     if (shown) return { [shown]: objectAddress(blob) };
-    return { bundle: [await entryOf(blob, info)] };
+    return { file: { name: info.filename || info.title || "file", blob } };
   };
 
   /** Every refusal, as something the person can be told. */
@@ -301,11 +296,3 @@ export const modeSource = async ({
     abilities: () => ({ ...abilities(rawOf) }),
   };
 };
-
-/** Read once and gone from the server: what cannot be shown is offered to save. */
-const entryOf = async (blob: Blob, { title, filename }: Info) => ({
-  path: filename || title || "file",
-  type: blob.type,
-  text: false,
-  bytes: new Uint8Array(await blob.arrayBuffer()),
-});

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { useState } from "preact/hooks";
-import { BUNDLE_MIME } from "../../../protocol/bundle.js";
 import { formatBytes, formatExpiry } from "../../client/shared/format.js";
 import type { Actions } from "../hooks/use-box";
 import { useLoaded } from "../hooks/use-loaded";
@@ -16,7 +15,7 @@ import { ItemActions } from "./item-actions";
 import css from "./item-sheet.module.css";
 import { Panel } from "./panel";
 
-const plays = ({ mime = "" }: Item) => /^(video|audio)\//.test(mime) || mime === BUNDLE_MIME;
+const plays = ({ mime = "" }: Item) => /^(video|audio)\//.test(mime);
 
 /**
  * An item, and what can be done with it. A picture or a video opens on the whole screen
