@@ -55,6 +55,14 @@ export type Contents = {
 };
 /** Either or both. */
 export type Change = { text?: string; name?: string };
+/** A link to a box for reading only. New items join the active one; the others are frozen. */
+export type SharedView = {
+  url: string;
+  createdAt: string;
+  active: boolean;
+  /** How many it still shows. */
+  items: number;
+};
 export type Visitor = {
   ip: string;
   place: string;
@@ -81,7 +89,7 @@ export class Problem extends Error {
 }
 
 /**
- * Where the items are. The app knows only this: Claude's connector is one, the
+ * Where the items are. The app knows only this: an MCP connector is one, the
  * site's own API can be another. Everything here rejects with a Problem.
  */
 export interface Source {
@@ -100,6 +108,8 @@ export interface Source {
   /** A link to one item, or to the whole box for reading only. */
   shareItem(box: string, id: string): Promise<string>;
   shareBox(box: string): Promise<string>;
+  /** The links shareBox made, the newest first. */
+  views(box: string): Promise<SharedView[]>;
   visitors(box: string): Promise<Visitor[]>;
   abilities(box: string): Abilities;
 }

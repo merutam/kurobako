@@ -41,7 +41,7 @@ export const LoginPage = ({
   next?: string;
   error?: string;
 }) => (
-  <TextPage site={site} heading="Log in" locked>
+  <TextPage site={site} heading="Log in" locked low>
     <p class="intro">This Kurobako is private.</p>
     <LoginForm action={`${site.basePath}${LOGIN_PATH}`} label="Key" next={next} error={error} />
   </TextPage>

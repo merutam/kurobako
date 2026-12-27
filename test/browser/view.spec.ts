@@ -177,3 +177,59 @@ test("an item changed while it is copied is skipped, not copied half old", async
   const listed = await (await page.request.get(`${SITE}/${destination}.json`)).json();
   expect(listed.map((item: { filename?: string }) => item.filename)).toEqual(["data.bin"]);
 });
+
+const shareTab = async (page: Page, box: string) => {
+  await page.goto(`${SITE}${box}`);
+  await page.getByRole("button", { name: "Share this box" }).click();
+  await page.getByRole("button", { name: "View only" }).or(page.getByText("View only")).click();
+  return page.getByRole("dialog");
+};
+
+for (const kind of ["plain", "encrypted"] as const) {
+  test(`a view-only link is there again the next time, and another freezes it (${kind})`, async ({
+    page,
+  }) => {
+    const box =
+      kind === "plain" ? `/again${Date.now()}` : `/.e#${encodeURIComponent(`again ${Date.now()}`)}`;
+    const write = async (text: string) => {
+      await page.goto(`${SITE}${box}`);
+      await page.getByRole("button", { name: "Write" }).click();
+      await page.getByLabel("Text to send").fill(text);
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+      await expect(page.getByRole("button", { name: `Copy ${text}` })).toBeVisible();
+    };
+    const linkOf = async (panel: ReturnType<Page["getByRole"]>) =>
+      (await panel.getByText(/\/\.v\//).innerText()).trim();
+    await write("um");
+    let panel = await shareTab(page, box);
+    await panel.getByRole("button", { name: "Make a view-only link" }).click();
+    const first = await linkOf(panel);
+    await expect(panel).toContainText("1 item, and what comes next.");
+
+    await page.reload();
+    panel = await shareTab(page, box);
+    expect(await linkOf(panel)).toBe(first);
+    await panel.getByRole("button", { name: "Make another link" }).click();
+    await expect(panel.getByRole("heading", { name: "Other links" })).toBeVisible();
+    const second = await linkOf(panel);
+    expect(second).not.toBe(first);
+    await shot(page, `share-views-${kind}`);
+
+    await page.reload();
+    await write("dois");
+    await page.reload();
+    panel = await shareTab(page, box);
+    expect(await linkOf(panel)).toBe(second);
+    await expect(panel).toContainText("2 items, and what comes next.");
+    await panel.getByRole("button", { name: "1 item, frozen" }).click();
+    expect(await linkOf(panel)).toBe(first);
+    await expect(panel).toContainText("frozen: what came later is not there.");
+    await expect(panel.getByRole("button", { name: "Make another link" })).toHaveCount(0);
+    // Its items are as they were frozen.
+    const frozen = await page.context().newPage();
+    await frozen.goto(first);
+    await expect(frozen.getByRole("button", { name: "Copy um" })).toBeVisible();
+    await expect(frozen.getByRole("button", { name: "Copy dois" })).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("/.v/");
+  });
+}

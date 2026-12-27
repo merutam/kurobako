@@ -74,6 +74,7 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
         "delete_item",
         "share_item",
         "share_box",
+        "list_views",
         "access_log",
         "encrypted_box",
       ]);
@@ -190,6 +191,11 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
       expect(view).not.toBe(first);
       expect(view).not.toContain(box);
       await tool("send_text", { box, text: "depois" });
+      const views = (await tool("list_views", { box }))?.structuredContent?.views;
+      expect(views).toMatchObject([
+        { url: view, active: true, items: 2 },
+        { url: first, active: false, items: 1 },
+      ]);
       const shown = (await json(`${new URL(view).pathname}.json`)) as { text: string }[];
       expect(shown.map((item) => item.text)).toEqual(["depois", "para todos"]);
     });

@@ -19,7 +19,7 @@ export const ErrorPage = ({
 }) => {
   const heading = status === 404 ? "Not found" : "This did not open";
   return (
-    <TextPage site={site} heading={heading}>
+    <TextPage site={site} heading={heading} low>
       <p class="intro">
         {message === `${heading}.` ? "Nothing is at this address. Check how it is typed." : message}
       </p>

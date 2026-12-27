@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// The app inside Claude (dist-claude), over the test server's own connector (/.mcp).
+// The MCP app (dist-mcp), over the test server's own connector (/.mcp).
 import { expect, type Page, test } from "@playwright/test";
-import { connector, type Fake, open, SHOWN } from "./claude";
 import { paste } from "./hands";
+import { connector, type Fake, open, SHOWN } from "./mcp";
 import { SITE } from "./shared";
 
 const PHONE = { width: 390, height: 780 };
@@ -123,7 +123,7 @@ test.describe("on a phone", () => {
     }
     await button(page, "Box").click();
     expect(await top("Close")).toBeGreaterThan(reach);
-    // What only Claude has is together, above Theme: the rest is in the site's order.
+    // What only this app has is together, above Theme: the rest is in the site's order.
     const menu = page.getByRole("dialog").locator("button, a");
     expect((await menu.allInnerTexts()).slice(0, 8)).toEqual([
       expect.stringContaining("Share this box"),
@@ -135,7 +135,7 @@ test.describe("on a phone", () => {
       "Open on the site",
       "Theme",
     ]);
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/claude-menu.png` });
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/mcp-menu.png` });
     for (const [name, back] of [
       ["Share this box", "Back"],
       ["Access log", "Back"],
@@ -388,13 +388,13 @@ test("says how to connect, and tries again", async ({ page }) => {
   const box = fresh();
   await put("send_text", { box, text: "aqui" });
   await open(page, { box, fail: "server_not_connected" });
-  await expect(page.getByRole("alert")).toContainText("Connect Kurobako in Claude");
+  await expect(page.getByRole("alert")).toContainText("Connect Kurobako in the settings");
   await setFail(page);
   await button(page, "Try again").click();
   await expect(button(page, "Copy aqui")).toBeVisible();
 });
 
-test("a reload brings a draft back, but Claude is given nothing of an encrypted box", async ({
+test("a reload brings a draft back, but the assistant is given nothing of an encrypted box", async ({
   page,
 }) => {
   const box = fresh();
@@ -451,7 +451,7 @@ test("an encrypted box's view-only link is made here, and shows what comes next"
   expect(await page.content()).not.toContain(secret);
 });
 
-test("a photo that Claude does not bring keeps its name over its blur", async ({ page }) => {
+test("a photo that the connector does not bring keeps its name over its blur", async ({ page }) => {
   const box = fresh();
   const data =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";

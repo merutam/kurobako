@@ -3,14 +3,16 @@
 
 // Android's Share menu leads here; what was shared waits on the device (public/sw.js).
 import type { SiteView } from "./components/layout";
-import { Page } from "./components/page";
+import { Page, Titled } from "./components/page";
 
 /** Drawn by the app (app/entries/share.tsx). */
 export const SharePage = ({ site }: { site: SiteView }) => (
   <Page site={site} title="Share · Kurobako" entry="share" config noIndex>
     <header class="top">
-      <h1>Share</h1>
+      <Titled>
+        <h1>Share</h1>
+      </Titled>
     </header>
-    <main class="main" id="share" />
+    <main class="main low" id="share" />
   </Page>
 );

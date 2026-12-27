@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later
    Copyright (C) 2026 Kurobako contributors */
 
-/* For the site, which loads nothing from elsewhere; Claude's page has them from Google Fonts. */
+/* For the site, which loads nothing from elsewhere; the MCP app has them from Google Fonts. */
 @font-face {
   font-family: "Zen Maru Gothic";
   font-weight: 500;

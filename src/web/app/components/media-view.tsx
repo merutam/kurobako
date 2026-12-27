@@ -104,7 +104,7 @@ export const MediaView = ({
     if (to) onGo(to);
   };
   useEffect(() => {
-    // Through Claude each one takes its turn: only what is asked for.
+    // Through a connector each one takes its turn: only what is asked for.
     if (!current || !abilities.near) return;
     for (const next of [beside(1), beside(-1)]) {
       if (!next?.mime?.startsWith("image/") || next.size > MAX_AHEAD_BYTES) continue;

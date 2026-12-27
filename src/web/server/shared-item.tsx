@@ -5,7 +5,7 @@ import { readLimitedItem, type StoredItem, sharedItem } from "../../domain/model
 import { describePlain, kindOf } from "../client/shared/item.js";
 import { h } from "./components/html";
 import type { SiteView } from "./components/layout";
-import { Page, TextPage } from "./components/page";
+import { Page, TextPage, Titled } from "./components/page";
 
 /** What shows before any script, or without one: the text, or the medium itself. */
 const contentOf = (item: StoredItem, text: string | null, url: string) => {
@@ -56,7 +56,9 @@ export const SharedItemPage = ({
       noIndex
     >
       <header class="top">
-        <h1>Shared item</h1>
+        <Titled>
+          <h1>Shared item</h1>
+        </Titled>
         <p class="intro">
           <a href={`${url}.json`}>as JSON</a>
         </p>
@@ -66,7 +68,7 @@ export const SharedItemPage = ({
       </main>
     </Page>
   ) : (
-    <TextPage site={site} heading="Shared item">
+    <TextPage site={site} heading="Shared item" low>
       <p class="intro">This shared item is gone: deleted, expired or already read.</p>
     </TextPage>
   );

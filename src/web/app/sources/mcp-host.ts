@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-/** The part of an artifact's `mcp` capability this app uses. */
+// What the assistant that shows this page gives it: the part this app uses.
+
 export type ToolResult = {
   /** The tool's JSON. */
   payload?: unknown;
@@ -35,8 +36,6 @@ type Hot = {
   snapshot(take: () => unknown): void;
   ready?(start: (data: unknown) => void): void;
 };
-declare global {
-  interface Window {
-    claude?: { use(name: "mcp"): Promise<Mcp | null>; hot?: Hot };
-  }
-}
+type Host = { use(name: "mcp"): Promise<Mcp | null>; hot?: Hot };
+/** The name is the host's, not ours. */
+export const hostOf = (page: Window) => (page as { claude?: Host }).claude;

@@ -6,6 +6,16 @@
   color: var(--mute);
   font-size: var(--t-sm);
 }
+.others {
+  margin-top: 16px;
+
+  & h3 {
+    margin: 0 0 4px;
+    color: var(--mute);
+    font-size: var(--t-sm);
+    font-weight: 700;
+  }
+}
 .error {
   color: var(--danger);
 }

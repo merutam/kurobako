@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// The app inside Claude (dist-claude), over a server's own connector (/.mcp).
+// The MCP app (dist-mcp), over a server's own connector (/.mcp).
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { SITE } from "./shared";
 
 const PAGE = "https://artifact.test/";
-const DIST = join(process.cwd(), "dist-claude");
+const DIST = join(process.cwd(), "dist-mcp");
 const TYPES: Record<string, string> = { html: "text/html", js: "text/javascript", css: "text/css" };
 /** Pages open only https links. */
 export const SHOWN = "https://kurobako.test";
@@ -64,7 +64,7 @@ export const open = async (page: Page, { box, known, onCall, server, ...setup }:
         value: {
           writeText: async (text: string) => void state.copied.push(text),
           readText: async () => {
-            // As inside Claude, unless the test says otherwise.
+            // As inside an assistant, unless the test says otherwise.
             if (!clipboard) throw new DOMException("Blocked", "NotAllowedError");
             return "from the clipboard";
           },
@@ -84,6 +84,7 @@ export const open = async (page: Page, { box, known, onCall, server, ...setup }:
       };
       Object.assign(window, {
         fake: state,
+        // The host's own name for it (src/web/app/sources/mcp-host.ts).
         claude: {
           hot: {
             snapshot: (take: () => unknown) => {

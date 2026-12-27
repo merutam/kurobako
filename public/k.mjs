@@ -7,7 +7,7 @@
 // or Bun, no dependencies), taking curl's own options and paths:
 //
 //   curl -O https://<site>/k.mjs
-//   node k.mjs https://<site>/.e#<name>/.json
+//   node k.mjs https://<site>/.e#<name>.json
 //   node k.mjs -d 'hello' https://<site>/.e#<name>
 //
 // PBKDF2 turns the secret name into K; HKDF derives the namespace key and the
@@ -314,12 +314,12 @@ const openWith = async (key, label, sealed) => {
 /** The same name must give the same key on every device and keyboard. */
 export const normalizeSecretName = (name) => name.normalize("NFC").trim();
 
-/** "/" ends the secret name in a link (/.e#name/1), so a name can never contain one. */
-export const NAME_PATH_SEPARATOR = "/";
+/** What ends the secret name in a link (/.e#name/1, /.e#name.json), so no name contains one. */
+const NAME_END = /[./]/;
 
 export const secretNameProblem = (name, maxLength) => {
   if (!name) return "Enter a name.";
-  if (name.includes(NAME_PATH_SEPARATOR)) return 'A name cannot contain "/".';
+  if (NAME_END.test(name)) return 'A name cannot contain "/" or ".".';
   if (maxLength && name.length > maxLength) return `Name too long. Max ${maxLength} characters.`;
   return null;
 };
@@ -341,17 +341,17 @@ export const defaultTextName = (text) => {
   return (space > 0 ? cut.slice(0, space) : cut).replace(/[\s,.;:!?–—-]+$/u, "");
 };
 
-/** "name/path". */
+/** "name", then what follows it with its first character: "/<item>" or ".<suffix>". */
 export const splitFragment = (fragment) => {
-  if (fragment.startsWith(NAME_PATH_SEPARATOR)) {
+  if (fragment.startsWith("/")) {
     // Once a link with the namespace's own key, which nothing could take back.
     throw new Error("This kind of view-only link no longer opens. Ask for a new one.");
   }
-  const cut = fragment.indexOf(NAME_PATH_SEPARATOR);
+  const cut = fragment.search(NAME_END);
   const name = cut === -1 ? fragment : fragment.slice(0, cut);
   return {
     name: normalizeSecretName(decodeURIComponent(name)),
-    path: cut === -1 ? "" : fragment.slice(cut + 1),
+    path: cut === -1 ? "" : fragment.slice(cut),
   };
 };
 
@@ -582,7 +582,7 @@ export const PROTOCOL = 9;
 const HELP_INTRO = `Usage: node k.mjs [options] <link>     (or bun k.mjs, or k from Nix)
 
 curl's requests and options, for Kurobako: .e#<name> takes the place of the
-namespace, what is about it goes after a /, and k.mjs encrypts and decrypts on the way. Plain links
+namespace, and k.mjs encrypts and decrypts on the way. Plain links
 (<site>/<namespace>/...) are sent as they are.`;
 
 /** Data, not text, so the columns are always aligned. */
@@ -591,12 +591,12 @@ const HELP_SECTIONS = [
     "Reading",
     [
       ["<site>/.e#<name>", "the items, one per line"],
-      ["<site>/.e#<name>/.json", "the items as JSON"],
+      ["<site>/.e#<name>.json", "the items as JSON"],
       ["<site>/.e#<name>/1", "an item's contents (1 is the newest, 0 the oldest)"],
       ["<site>/.e#<name>/1.json", "its details and a share link"],
       ["-OJ <site>/.e#<name>/1/d", "saved under its own name"],
       ["-O <site>/.e#<name>", "every item into this folder (overwrites)"],
-      ["<site>/.e#<name>/.live", "a line per change (new, moved, changed, gone)"],
+      ["<site>/.e#<name>.live", "a line per change (new, moved, changed, gone)"],
     ],
   ],
   [
@@ -615,8 +615,8 @@ const HELP_SECTIONS = [
     "Sharing",
     [
       ["<site>/.e#<name>/1/s", "a link to it alone, with its key"],
-      ["-X POST <site>/.e#<name>/.views", "a read-only shared view"],
-      ["<site>/.e#<name>/.views", "its shared views"],
+      ["-X POST <site>/.e#<name>.views", "a read-only shared view"],
+      ["<site>/.e#<name>.views", "its shared views"],
       ["<site>/.i/<token>#<key>", "a shared item; <token>.json# for its details"],
       ["<site>/.v/<token>#<view-key>", "a shared view, one line per item; <token>.json# for JSON"],
       ["<site>/.v/<token>#<view-key>/2", "one of its items, as in a namespace (/c, /d, .json, /s)"],
@@ -633,9 +633,9 @@ const HELP_SECTIONS = [
   [
     "Offline backups",
     [
-      ["./backup/.json", "an extracted plain backup"],
+      ["./backup.json", "an extracted plain backup"],
       ["./backup/plain/<ns>/1", "one namespace of a full backup"],
-      ["'./backup#<name>/.json'", "an extracted encrypted backup, decrypted"],
+      ["'./backup#<name>.json'", "an extracted encrypted backup, decrypted"],
       ["-O './backup#<name>'", "exports it"],
       ["'./backup/.../<id>.sealed#<name>'", "decrypts one item"],
     ],
@@ -699,17 +699,6 @@ const TEXT_MIME = "text/plain; charset=utf-8";
 export const TEXT_PREVIEW_CHARS = 280;
 const ITEM_PATTERN = /^(?:0|[1-9][0-9]{0,3}|[a-z]{6})$/;
 const BURN_VALUES = new Set(["1", "true", "yes"]);
-const FIXED_PATHS = new Set([
-  "",
-  ".json",
-  ".live",
-  ".log",
-  ".log.json",
-  ".views",
-  ".zip",
-  ".tar",
-  ".import",
-]);
 
 const runningAsScript = async () => {
   if (typeof document !== "undefined" || !globalThis.process?.argv?.[1]) return false;
@@ -832,13 +821,13 @@ const parseArgs = (args) => {
   return link === null ? null : { link, options };
 };
 
-/** What is about the link itself may also come after its key, as after a namespace's name: #key/.json. */
+/** What follows a link's address may also follow its key, as a namespace's name: #key.json, #key/2. */
 const splitSharedFragment = (fragment) => {
   const decoded = decodeURIComponent(fragment);
-  const slash = decoded.indexOf("/");
-  return slash === -1
+  const cut = decoded.search(NAME_END);
+  return cut === -1
     ? { keyText: decoded, suffix: "" }
-    : { keyText: decoded.slice(0, slash), suffix: decoded.slice(slash).replace(/^\/(?=\.)/, "") };
+    : { keyText: decoded.slice(0, cut), suffix: decoded.slice(cut) };
 };
 
 const parseLink = (text) => {
@@ -884,12 +873,18 @@ const parseLink = (text) => {
   return { kind: "plain", url: `${url.origin}${url.pathname}${url.search}` };
 };
 
-/** The same split online and offline, so both answer alike. */
+/**
+ * What follows a namespace: a suffix (".json"), which is about it, or "/" and an item. The same split
+ * online and offline, so both answer alike.
+ */
 const parseNamespacePath = (fullPath) => {
   const [rawPath = "", query = ""] = fullPath.split("?", 2);
-  const path = rawPath.replace(/\/+$/, "");
+  if (rawPath.startsWith(".")) {
+    return { suffix: rawPath, path: "", query, first: "", second: undefined, extra: [] };
+  }
+  const path = rawPath.replace(/^\/|\/+$/g, "");
   const [rawFirst = "", second, ...extra] = path.split("/");
-  return { path, query, first: decodeURIComponent(rawFirst), second, extra };
+  return { suffix: "", path, query, first: decodeURIComponent(rawFirst), second, extra };
 };
 
 // ============================================================================
@@ -1502,8 +1497,11 @@ const saveAll = async (entries, options) => {
 };
 
 const localNamespaceRequest = async (entries, fullPath, options) => {
-  const { path, query, first, second, extra } = parseNamespacePath(fullPath);
-  if (path === "") {
+  const { suffix, path, query, first, second, extra } = parseNamespacePath(fullPath);
+  if (suffix && suffix !== ".json") {
+    throw new Error(`Unknown local backup path "${suffix}". See: node k.mjs`);
+  }
+  if (path === "" && !suffix) {
     if (options.output !== null) {
       throw new Error("Use -O to export a local backup directory, not -o.");
     }
@@ -1511,7 +1509,7 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
     else console.log(itemsTable(entries.map(tableJson)));
     return;
   }
-  if (path === ".json") {
+  if (suffix) {
     const listingOptions = {
       summary: new URLSearchParams(query).has("summary"),
       // A backup does not record the server's inline limit; ?summary still asks for a preview.
@@ -1543,9 +1541,16 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
 const localRequest = async (text, options) => {
   const hash = text.indexOf("#");
   const beforeFragment = hash < 0 ? text : text.slice(0, hash);
-  const [rawPath, pathQuery = ""] = hash < 0 ? beforeFragment.split("?", 2) : [beforeFragment, ""];
+  const [given, pathQuery = ""] = hash < 0 ? beforeFragment.split("?", 2) : [beforeFragment, ""];
   const { access, readFile, stat } = await import("node:fs/promises");
   const { dirname, isAbsolute, join, relative, resolve, sep } = await import("node:path");
+  // <folder>.json lists it, as on a server, unless there is such a file.
+  const folder = given.replace(/\.json$/, "");
+  const lists =
+    folder !== given &&
+    !(await stat(resolve(given)).catch(() => null)) &&
+    Boolean((await stat(resolve(folder)).catch(() => null))?.isDirectory());
+  const rawPath = lists ? folder : given;
   const requested = resolve(rawPath);
   const markedLocal = /^\.\.?[\\/]/.test(rawPath);
   const canClimbToRoot = isAbsolute(rawPath) || markedLocal;
@@ -1663,9 +1668,10 @@ const localRequest = async (text, options) => {
         loadBody: async () => new Uint8Array(await readFile(localFile(item))),
       })),
     );
-    const fullPath = fragment?.path ?? `${filePath}${pathQuery ? `?${pathQuery}` : ""}`;
+    const fullPath =
+      fragment?.path ?? `${lists ? ".json" : `/${filePath}`}${pathQuery ? `?${pathQuery}` : ""}`;
     if (oneFile) {
-      if (fullPath) throw new Error("A local .sealed file does not take a namespace path.");
+      if (fragment?.path) throw new Error("A local .sealed file does not take a namespace path.");
       await deliverEntry(entries[0], options);
       return true;
     }
@@ -1695,7 +1701,7 @@ const localRequest = async (text, options) => {
   if (matching.length > 1) throw new Error("Ambiguous namespace path in backup manifest.");
   if (!matching.length && choices.length > 1) {
     throw new Error(
-      "This backup has several plain namespaces; choose one as '<backup>/plain/<namespace>/.json'.",
+      "This backup has several plain namespaces; choose one as '<backup>/plain/<namespace>.json'.",
     );
   }
   const choice = matching[0] ?? choices[0];
@@ -1722,7 +1728,8 @@ const localRequest = async (text, options) => {
   const path = matching.length
     ? relative(choice.directory, requested).split(sep).join("/")
     : filePath;
-  await localNamespaceRequest(entries, `${path}${pathQuery ? `?${pathQuery}` : ""}`, options);
+  const asked = lists ? ".json" : `/${path}`;
+  await localNamespaceRequest(entries, `${asked}${pathQuery ? `?${pathQuery}` : ""}`, options);
   return true;
 };
 
@@ -1863,14 +1870,14 @@ const edit = async (space, site, selector, options) => {
 /** As the plain API answers, so the same commands work on both. */
 const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   await requireProtocol(`${site}/.e`);
-  const { path, query, first, second, extra } = parseNamespacePath(fullPath);
+  const { suffix, path, query, first, second, extra } = parseNamespacePath(fullPath);
   const space = await openSealedSpace(name);
   namespaceWriteKey = space.writeKey;
   const base = `${site}/.e/${space.id}`;
   const { method } = options;
   const sending = options.data !== null || options.upload !== null;
 
-  if (path === ".live" && method === "GET") {
+  if (suffix === ".live" && method === "GET") {
     return watchLive(base, async (item) => {
       try {
         const { metadata } = await space.openItem(item.metadata, item.size);
@@ -1881,7 +1888,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     });
   }
 
-  if (path === ".views" && method === "GET") {
+  if (suffix === ".views" && method === "GET") {
     const status = await (await call(`${base}.views`)).json();
     return printJson({
       ...status,
@@ -1894,7 +1901,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     });
   }
 
-  if (path === ".views" && method === "POST" && !sending) {
+  if (suffix === ".views" && method === "POST" && !sending) {
     const status = await (await call(`${base}.views`)).json();
     const viewId = newViewId();
     const entries = await Promise.all(
@@ -1924,51 +1931,51 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   }
 
   // Items stay encrypted in backups, so they pass through as they are.
-  if (path === ".import" && sending && (method === "POST" || method === "PUT")) {
+  if (suffix === ".import" && sending && (method === "POST" || method === "PUT")) {
     const body = options.data !== null ? await dataBytes(options) : await readInput(options.upload);
     const response = await call(`${base}.import`, { method: "POST", body });
     return printJson(await response.json());
   }
-  if ((path === ".zip" || path === ".tar") && method === "GET") {
-    const url = `${base}${path}${query ? `?${query}` : ""}`;
+  if ((suffix === ".zip" || suffix === ".tar") && method === "GET") {
+    const url = `${base}${suffix}${query ? `?${query}` : ""}`;
     const response = await call(url);
     const disposition = response.headers.get("content-disposition") ?? "";
     return deliver({
       options,
       isText: false,
-      ownName: safeName(contentDispositionName(disposition), `backup${path}`),
-      urlName: `backup${path}`,
+      ownName: safeName(contentDispositionName(disposition), `backup${suffix}`),
+      urlName: `backup${suffix}`,
       load: async () => new Uint8Array(await response.arrayBuffer()),
     });
+  }
+
+  const reads = method === "GET" && [".json", ".log", ".log.json"].includes(suffix);
+  if (suffix && (sending || !reads)) {
+    throw new Error(`${method} is not used on "${suffix}". See: node k.mjs`);
   }
 
   if (sending) {
     if (options.data !== null && path === "" && method === "POST")
       return send(space, site, options);
-    if (options.data !== null && second === "e" && !FIXED_PATHS.has(first) && !extra.length) {
+    if (options.data !== null && second === "e" && !extra.length) {
       return edit(space, site, first, options);
     }
-    if (options.data !== null && second === "n" && !FIXED_PATHS.has(first) && !extra.length) {
+    if (options.data !== null && second === "n" && !extra.length) {
       return rename(space, site, first, decoder.decode(await dataBytes(options)));
     }
-    if (
-      options.upload !== null &&
-      second === undefined &&
-      !ITEM_PATTERN.test(first) &&
-      (first === "" || !FIXED_PATHS.has(first))
-    ) {
+    if (options.upload !== null && second === undefined && !ITEM_PATTERN.test(first)) {
       return send(space, site, options, first);
     }
     throw new Error("Send texts with -d to <link>, files with -T to <link>/.");
   }
 
-  if (path === "" && method === "GET") {
+  if (path === "" && !suffix && method === "GET") {
     const entries = await openList(space, site);
     return options.remoteName
       ? saveAll(entries, options)
       : console.log(itemsTable(entries.map(tableJson)));
   }
-  if (path === ".json" && method === "GET") {
+  if (suffix === ".json") {
     const entries = await openList(space, site);
     const options = {
       summary: new URLSearchParams(query).has("summary"),
@@ -1976,9 +1983,11 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     };
     return printJson(await entriesJson(entries, options));
   }
-  if (path === ".log" || path === ".log.json") {
+  if (suffix) {
     return writeStdout(
-      new Uint8Array(await (await call(`${base}${path}`, undefined, { page: true })).arrayBuffer()),
+      new Uint8Array(
+        await (await call(`${base}${suffix}`, undefined, { page: true })).arrayBuffer(),
+      ),
     );
   }
   if (first.endsWith(".json") && second === undefined && method === "GET") {
@@ -1989,11 +1998,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       return printJson(await describeEntry(entry, base));
     }
   }
-  if (
-    FIXED_PATHS.has(first) ||
-    extra.length ||
-    (second !== undefined && !["c", "d", "s"].includes(second))
-  ) {
+  if (!first || extra.length || (second !== undefined && !["c", "d", "s"].includes(second))) {
     throw new Error(`Unknown path "${path}". See: node k.mjs`);
   }
 
@@ -2423,12 +2428,7 @@ const playable = async (link) => {
   } else {
     await requireProtocol(`${target.site}/.e`);
     const { first, second, extra } = parseNamespacePath(target.path);
-    if (
-      !first ||
-      FIXED_PATHS.has(first) ||
-      extra.length ||
-      !["c", "d", undefined].includes(second)
-    ) {
+    if (!first || extra.length || !["c", "d", undefined].includes(second)) {
       throw new Error("serve and play take one item's link: <site>/.e#<name>/<item>.");
     }
     const space = await openSealedSpace(target.name);

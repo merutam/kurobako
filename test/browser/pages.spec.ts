@@ -146,6 +146,30 @@ test("what was shared can be thrown away, and a text sent from its page asks for
   expect(errors).toEqual([]);
 });
 
+test("on a phone, what one presses on a short page is by the thumb", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  const box = `low-${Date.now().toString(36)}`;
+  await page.request.post(`${SITE}/${box}`, {
+    headers: { "Content-Type": "text/plain", Reads: "3" },
+    data: "x",
+  });
+  for (const [address, name] of [
+    [`${SITE}/${box}/1`, "Open"],
+    [`${SITE}/${box}/1`, "Download"],
+    [`${SITE}/${box}/99`, "Open a box"],
+    [`${PRIVATE}/`, "Log in"],
+    [`${SITE}/.admin`, "Log in"],
+  ] as const) {
+    await page.goto(address);
+    const action = page.locator("main").getByText(name, { exact: true }).last();
+    expect((await action.boundingBox())?.y, address).toBeGreaterThan(500);
+    expect((await page.locator("h1").boundingBox())?.y).toBeLessThan(60);
+    if (process.env.SHOTS) {
+      await page.screenshot({ path: `${process.env.SHOTS}/low-${name.replaceAll(" ", "-")}.png` });
+    }
+  }
+});
+
 test("the address of an item that opens once is a page, and only its button spends it", async ({
   page,
 }) => {

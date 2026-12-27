@@ -29,9 +29,9 @@ const scripts = (folder: string) =>
     .filter((name) => name.endsWith(".js"))
     .map((name) => join(CLIENT_DIR, folder, name));
 const APP_DIR = join(CLIENT_DIR, "..", "app");
-/** Claude's page is built apart (ops/build-claude.ts). */
+/** The MCP app is built apart (ops/build-mcp-app.ts). */
 const APPS = readdirSync(join(APP_DIR, "entries"))
-  .filter((name) => name.endsWith(".tsx") && name !== "claude.tsx")
+  .filter((name) => name.endsWith(".tsx") && name !== "mcp.tsx")
   .map((name) => basename(name, ".tsx"));
 const appEntries = APPS.map((name) => join(APP_DIR, "entries", `${name}.tsx`));
 const nameOf = (path: string) => basename(path).replace(/\.(js|tsx)$/, "");

@@ -51,6 +51,7 @@ const versionOf = (item) => item.updatedAt ?? item.createdAt;
  * @property {Function} [rename]
  * @property {Function} [shareKey]
  * @property {Function} [createView]
+ * @property {Function} [listViews]  The links createView made, with their keys.
  * @property {string} [writeKey]
  */
 /** @returns {Mode} */
@@ -83,6 +84,10 @@ export const plainMode = (namespace, writeHeaders) => {
         })
       ).json();
       return `${window.location.origin}${created.url}`;
+    },
+    listViews: async () => {
+      const { views } = await (await siteRequest(`${basePath}.views`)).json();
+      return views.map((view) => ({ ...view, url: `${window.location.origin}${view.url}` }));
     },
     describe: async (item) => describePlain(item),
     loadText: async (item) =>
@@ -138,7 +143,7 @@ export const plainMode = (namespace, writeHeaders) => {
 export const sealedMode = async (
   { secretName },
   writeHeaders,
-  // Claude's page reaches the site through its connector instead (src/web/app/sources/claude.ts).
+  // The MCP app reaches the site through its connector instead (src/web/app/sources/mcp-encrypted.ts).
   { request, origin, site } = { request: siteRequest, origin: window.location.origin, site: SITE },
 ) => {
   const space = await openSealedSpace(secretName);
@@ -231,6 +236,17 @@ export const sealedMode = async (
         })
       ).json();
       return `${origin}${created.url}#${await space.viewKey(viewId)}`;
+    },
+    listViews: async () => {
+      const { views } = await (
+        await request(`${basePath}.views`, { headers: writeHeaders() })
+      ).json();
+      return Promise.all(
+        views.map(async (view) => ({
+          ...view,
+          url: `${origin}${view.url}#${await space.viewKey(view.viewId)}`,
+        })),
+      );
     },
     describe: async (item) => {
       const opened = await openItem(item);

@@ -137,7 +137,7 @@ describe("backups", () => {
       writeFileSync(output, body);
     }
     expect(await k(local)).toContain("first note");
-    const offlineList = JSON.parse(await k(`${local}/.json`)) as Item[];
+    const offlineList = JSON.parse(await k(`${local}.json`)) as Item[];
     expect(offlineList.map((item) => item.name ?? item.filename)).toEqual([
       "the long one",
       "photo.png",
@@ -155,8 +155,8 @@ describe("backups", () => {
 
     offline.manifest.namespaces.push({ space: "plain", name: fresh(), items: [] });
     writeFileSync(join(extracted, "manifest.json"), JSON.stringify(offline.manifest));
-    await expect(k(`${local}/.json`)).rejects.toThrow(/several plain namespaces/);
-    expect(JSON.parse(await k(`${local}/plain/${ns}/.json`))).toHaveLength(3);
+    await expect(k(`${local}.json`)).rejects.toThrow(/several plain namespaces/);
+    expect(JSON.parse(await k(`${local}/plain/${ns}.json`))).toHaveLength(3);
 
     // Into another namespace on another server: the same items, IDs and order.
     const backup = (await unpack(await from(`/${ns}.zip`))).bytes;
@@ -295,7 +295,7 @@ describe("backups", () => {
     await k("-d", "sealed note", `${link}`);
     const space = await openSealedSpace(name);
 
-    await k("-o", "sealed.zip", `${link}/.zip`);
+    await k("-o", "sealed.zip", `${link}.zip`);
     const { manifest, files } = await unpack(new Response(Bun.file(join(workDir, "sealed.zip"))));
     const [item] = defined(manifest.namespaces[0], "the namespace").items;
     expect(item?.kind).toBe("sealed");
@@ -314,7 +314,7 @@ describe("backups", () => {
     const sealedFile = join(extracted, defined(item?.path, "the sealed item path"));
     const secret = encodeURIComponent(name);
     expect(await k(`${sealedFile}#${secret}`)).toBe("sealed note");
-    expect(JSON.parse(await k(`${extracted}#${secret}/.json`))).toMatchObject([
+    expect(JSON.parse(await k(`${extracted}#${secret}.json`))).toMatchObject([
       { id: item?.id, kind: "text", name: "sealed note", text: "sealed note" },
     ]);
     expect(await k(`${extracted}#${secret}/1`)).toBe("sealed note");
@@ -331,12 +331,12 @@ describe("backups", () => {
 
     // Put back with k.mjs into the same namespace on the other server; readable again there.
     const elsewhere = `${servers[1]?.server.url.origin}/.e#${encodeURIComponent(name)}`;
-    expect(JSON.parse(await k("-T", "sealed.zip", `${elsewhere}/.import`))).toMatchObject({
+    expect(JSON.parse(await k("-T", "sealed.zip", `${elsewhere}.import`))).toMatchObject({
       restored: 1,
     });
     expect(await k(`${elsewhere}/1`)).toBe("sealed note");
     const other = `${servers[1]?.server.url.origin}/.e#${encodeURIComponent(`${name} other`)}`;
-    await expect(k("-T", "sealed.zip", `${other}/.import`)).rejects.toThrow(/own namespace/);
+    await expect(k("-T", "sealed.zip", `${other}.import`)).rejects.toThrow(/own namespace/);
   });
 
   test("restores past an item it refuses, and backups larger than any one send", async () => {

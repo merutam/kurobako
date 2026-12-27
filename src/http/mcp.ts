@@ -40,7 +40,7 @@ const SEAL_ROOM = 1_024;
 /** What an answer can show of an image. */
 const MAX_IMAGE_BYTES = 3_000_000;
 
-/** Browsers say where a page is from; only this site's and Claude's may call. */
+/** Browsers say where a page is from; only this site's and these assistants' may call. */
 const TRUSTED_ORIGINS = new Set(["https://claude.ai", "https://claude.com"]);
 
 const PARSE_ERROR = -32700;
@@ -248,6 +248,20 @@ const TOOLS = [
       additionalProperties: false,
     },
     annotations: { ...SHARES, idempotentHint: false },
+  },
+  {
+    name: "list_views",
+    title: "List the shared views of a box",
+    description:
+      "The links share_box made, the newest first: when each was made, how many items it shows and " +
+      "whether it is the active one, which gets new items. Give one of these before making another.",
+    inputSchema: {
+      type: "object",
+      properties: { box: BOX },
+      required: ["box"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
   },
   {
     name: "access_log",
@@ -501,6 +515,22 @@ export const mcpRoutes = (
         null,
       );
       return { url: `${site(c)}${VIEW_PATH}/${view.token}` };
+    },
+    async list_views(c, args) {
+      const ref = boxOf(args);
+      const { views } = await guarded(
+        c,
+        () => namespace(ref).viewsStatus(ref, null),
+        (status) => !status.items.length,
+      );
+      return {
+        views: views.map(({ token, createdAt, active, items }) => ({
+          url: `${site(c)}${VIEW_PATH}/${token}`,
+          createdAt,
+          active,
+          items,
+        })),
+      };
     },
     async access_log(c, args) {
       const ref = boxOf(args);

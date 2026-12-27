@@ -29,7 +29,7 @@ const NOTHING: Abilities = { near: false, opens: false };
 
 /**
  * Asked once for each item, so that two taps spend one read. Far ones one at a time: a wall of
- * photos would ask Claude for all at once.
+ * photos would ask an MCP connector for all at once.
  */
 const createReader = (source: Source, box: string, near: boolean) => {
   const known = new Map<string, Promise<Contents>>();
@@ -113,6 +113,7 @@ export const useBox = (source: Source | null | undefined, box: string | null) =>
       },
       shareItem: (item: Item) => source.shareItem(box, item.id),
       shareBox: () => source.shareBox(box),
+      views: () => source.views(box),
       visitors: () => source.visitors(box),
     };
   }, [source, box, fileBytes, near]);

@@ -88,6 +88,7 @@ const sharedMode = ({ path, one, sealed }: { path: string; one: boolean; sealed:
     editText: cannot,
     rename: cannot,
     createView: cannot,
+    listViews: cannot,
   };
   return mode;
 };

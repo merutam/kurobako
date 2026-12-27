@@ -23,7 +23,7 @@ const browsers = (name: string, ...projects: string[]) =>
 const quick = process.argv.includes("--quick");
 const STAGES: Step[][] = [
   // The other checks read what these write.
-  [script("build"), script("build:claude")],
+  [script("build"), script("build:mcp")],
   [
     script("typecheck"),
     script("lint"),

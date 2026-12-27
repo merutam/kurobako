@@ -27,6 +27,16 @@ html {
   white-space: pre-wrap;
 }
 
+/* A page's title, with Koma beside it on a phone. */
+.titled {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.text > .titled {
+  margin-bottom: 12px;
+}
+
 /* The name of a page whose .main the app draws. */
 .top h1 {
   font-size: var(--t-name);
@@ -105,12 +115,43 @@ html {
       margin-top: auto;
     }
   }
+  /* A few words and what to press: the title stays at the top. */
+  .low {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+
+    & > * {
+      flex: none;
+    }
+    & > .titled {
+      margin-bottom: auto;
+    }
+    & > :only-child {
+      margin-top: auto;
+    }
+    & .form {
+      max-width: none;
+    }
+    /* The main one is the last, as in a panel's foot. */
+    & .toolbar {
+      flex-direction: row-reverse;
+
+      & > * {
+        flex: 1;
+      }
+    }
+  }
   /* Nothing to do there yet. */
   .side[data-locked] {
     display: none;
   }
 }
 @media (min-width: 700px) {
+  /* The side has it. */
+  .titled > .mark {
+    display: none;
+  }
   /* The name is in the side already. */
   .home .top {
     display: block;

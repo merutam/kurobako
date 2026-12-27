@@ -20,7 +20,8 @@ the first thing sent to it. There are no accounts.
 | What the server sees | the items | sealed items and an ID, never the name |
 | Opens in | everything on this page | the browser, `k.mjs`, `ksync` |
 
-Use a long random name for an encrypted box. Nobody can recover a lost one.
+Use a long random name for an encrypted box. It takes any character but `/` and
+`.`. Nobody can recover a lost one.
 
 A private server asks for its key: log in on the browser, set `KUROBAKO_KEY` for
 `k.mjs`, or send `Authorization: Bearer <key>` with `curl` and MCP.
@@ -114,11 +115,11 @@ nix run github:merutam/kurobako#k -- "$BOX/.e#<secret name>"
 ```
 
 It takes `curl`'s options. On a plain namespace, every command above works with
-`node k.mjs` in place of `curl`. On an encrypted one, what `curl` puts right
-after the namespace comes after a `/`:
+`node k.mjs` in place of `curl`. On an encrypted one, `.e#<secret name>` takes the
+place of the name:
 
 ```
-node k.mjs "$BOX/.e#<secret name>/.json"
+node k.mjs "$BOX/.e#<secret name>.json"
 node k.mjs -d 'hello' "$BOX/.e#<secret name>"
 node k.mjs -T photo.jpg "$BOX/.e#<secret name>/"
 node k.mjs "$BOX/.e#<secret name>/1"
@@ -130,10 +131,10 @@ It also does what `curl` does not:
 | Command | Does |
 | --- | --- |
 | `node k.mjs -O "$BOX/.e#<secret name>"` | saves every item to this folder |
-| `node k.mjs "$BOX/.e#<secret name>/.live"` | prints a line for each change |
+| `node k.mjs "$BOX/.e#<secret name>.live"` | prints a line for each change |
 | `node k.mjs play "$BOX/.e#<secret name>/1"` | plays an item in mpv. `serve` gives an address for another player |
 | `node k.mjs "$BOX/.v/<token>.json#<key>"` | opens an encrypted view |
-| `node k.mjs './backup#<secret name>/.json'` | reads an extracted backup, without a server |
+| `node k.mjs './backup#<secret name>.json'` | reads an extracted backup, without a server |
 
 `node k.mjs --help` lists everything.
 
@@ -189,6 +190,7 @@ be able to reach the site, and to send a header if the server is private.
 | `delete_item` | deletes an item |
 | `share_item` | makes a link to an item |
 | `share_box` | makes a view of a box |
+| `list_views` | lists the views made of a box |
 | `access_log` | lists who opened a box |
 | `encrypted_box` | is for Kurobako's own app inside an assistant |
 

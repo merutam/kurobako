@@ -147,7 +147,7 @@ pub fn derive_namespace_keys(
 ) -> Result<NamespaceKeys, CryptoError> {
     let name = normalize_secret_name(name);
 
-    if name.is_empty() || name.contains('/') {
+    if name.is_empty() || name.contains(['/', '.']) {
         return Err(
             CryptoError::InvalidNamespaceName
         );

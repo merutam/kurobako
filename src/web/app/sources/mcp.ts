@@ -5,30 +5,34 @@
 import { base64Of } from "../lib/files";
 import { isEncrypted } from "../lib/places";
 import { looksOf } from "../lib/thumbhash";
-import { encryptedBoxes } from "./claude-encrypted";
-import type { CallOptions, Mcp, McpError, ToolResult } from "./claude-mcp";
+import { encryptedBoxes } from "./mcp-encrypted";
+import type { CallOptions, Mcp, McpError, ToolResult } from "./mcp-host";
 import {
   type Item,
   type Listing,
   Problem,
   type SendOptions,
+  type SharedView,
   type Source,
   type Visitor,
 } from "./source";
 
 /** The connector's name in the viewer's settings; the page's declaration says the same. */
 export const SERVER = "Kurobako";
-/** The least Claude allows. */
+/** The least the host allows. */
 export const POLL_MS = 30_000;
 
-const CONNECT = "Connect Kurobako in Claude, under Settings, Connectors. Then come back here.";
+const CONNECT = "Connect Kurobako in the settings of your assistant. Then come back here.";
 const PROBLEMS: Record<string, [message: string, passing: boolean]> = {
   needs_reauth: [CONNECT, false],
   server_not_connected: [CONNECT, false],
   server_not_found: [CONNECT, false],
-  selection_required: ["You have two connectors named Kurobako. Choose one in Claude.", false],
-  approval_required: ["Claude needs your approval to open this box.", false],
-  consent_required: ["Claude needs your approval to open this box.", false],
+  selection_required: [
+    "You have two connectors named Kurobako. Choose one in your assistant.",
+    false,
+  ],
+  approval_required: ["Your assistant needs your approval to open this box.", false],
+  consent_required: ["Your assistant needs your approval to open this box.", false],
   not_in_manifest: ["This page is not allowed to use Kurobako.", false],
   blocked_by_policy: ["This action is turned off for the Kurobako connector.", false],
   tool_not_found: ["Kurobako does not do this yet. Its server needs the newest version.", true],
@@ -42,7 +46,7 @@ const problemOf = (error: unknown) => {
   // The server's own words: an invalid name, a text too long.
   if (code === "tool_error" && message) return new Problem(message, true);
   const [text, passing] = PROBLEMS[code] ?? [
-    "Something went wrong between Claude and Kurobako.",
+    "Something went wrong between your assistant and Kurobako.",
     true,
   ];
   return new Problem(text, passing);
@@ -85,7 +89,7 @@ const callOf =
   };
 
 /** Every kind of box: an encrypted one is opened here, in the page. */
-export const claudeSource = (mcp: Mcp): Source => {
+export const connectorSource = (mcp: Mcp): Source => {
   const plain = plainSource(mcp);
   const encrypted = encryptedBoxes(callOf(mcp));
   const of = async (box: string) => (isEncrypted(box) ? encrypted(box) : plain);
@@ -112,6 +116,7 @@ export const claudeSource = (mcp: Mcp): Source => {
     remove: async (box, id) => (await of(box)).remove(box, id),
     shareItem: async (box, id) => (await of(box)).shareItem(box, id),
     shareBox: async (box) => (await of(box)).shareBox(box),
+    views: async (box) => (await of(box)).views(box),
     visitors: async (box) => (await of(box)).visitors(box),
     abilities: (box) => ({ near: false, opens: isEncrypted(box) }),
   };
@@ -180,6 +185,10 @@ const plainSource = (mcp: Mcp): Source => {
     },
     shareItem: async (box, id) => linkOf(await call("share_item", { box, id })),
     shareBox: async (box) => linkOf(await call("share_box", { box })),
+    async views(box) {
+      const { payload } = await call("list_views", { box }, { cache: { refresh: true } });
+      return (payload as { views?: SharedView[] })?.views ?? [];
+    },
     async visitors(box) {
       const { payload } = await call("access_log", { box }, { cache: { refresh: true } });
       return (payload as { entries?: Visitor[] })?.entries ?? [];

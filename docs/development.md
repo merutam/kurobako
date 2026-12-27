@@ -17,7 +17,7 @@ JSX. Bun and Cloudflare share everything but their adapters.
 | `src/http` | Routes and HTTP validation; domain errors become status codes |
 | `src/infrastructure` | Bun and Cloudflare entrypoints, SQLite, S3/R2, timers, push sending |
 | `src/web/server` | Pages |
-| `src/web/app` | The app: a box's page, on the site and inside Claude |
+| `src/web/app` | The app: a box's page, on the site and inside an AI assistant |
 | `src/web/client` | Browser code: `pages/` (one bundle each), `head/`, `lib/`, `shared/` (also run on the server) |
 | `src/sdk/k.mjs` | The standalone client; `bun run build` copies it to `public/k.mjs` |
 
@@ -46,8 +46,8 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - The app knows only a `Source` (`sources/source.ts`). `sources/mode-source.ts`
   makes one of a mode (`client/lib/modes.js`: how items are stored,
   plain or encrypted) and a way for requests to travel: `sources/site.ts` over
-  the site's own API and `sources/live.ts`; `sources/claude-encrypted.ts` through
-  the connector. `sources/claude.ts` does plain boxes with the connector's tools.
+  the site's own API and `sources/live.ts`; `sources/mcp-encrypted.ts` through
+  the connector. `sources/mcp.ts` does plain boxes with the connector's tools.
   What only one place can do is in `Abilities`.
 - What opens over the page is a `<dialog>` made with `hooks/use-dialog.ts`, which
   gives it its way out for free: the exit's animation (`lib/windows.ts`), Back on
@@ -61,8 +61,8 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - An encrypted box's name is its key: the app never writes it to storage, nor
   gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
   carries only what the page's own requests to `/.e/<id>` would.
-- Inside Claude the app is an artifact, since a page there cannot fetch another
-  site. `bun run build:claude` writes it to `dist-claude/`; the artifact declares
+- The MCP app is the same app as a page inside an AI assistant, where it cannot
+  fetch another site. `bun run build:mcp` writes it to `dist-mcp/`; it declares
   `ui` (`claims: "all"`) and the `mcp` capability: server `Kurobako`, every tool of
   `src/http/mcp.ts`. The server says what it can do in `limits` of `list_items`:
   without it, the app only lists and sends texts. Files go as base64 in JSON, so
@@ -101,7 +101,7 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - A key that does what a button does is written on the button (`components/keys.tsx`),
   where there is a mouse. `hooks/use-keys.ts` has those that are one letter: they rest
   while something is over the page or one writes.
-- What only one place has (the site or Claude) is together in the menu, after the
+- What only one place has (the site or the MCP app) is together in the menu, after the
   box's own rows and above Theme (`components/box-tools.tsx`).
 - Texts are written in one field (`components/text-field.tsx`): of a format, its
   letters are transparent over a colored copy, so nothing in the copy may change

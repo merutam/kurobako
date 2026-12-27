@@ -32,7 +32,7 @@ const drawn = (image: ImageBitmap, side: number) =>
   });
 
 /**
- * The file as it is when it fits. `through` Claude little does: a larger photo is made smaller.
+ * The file as it is when it fits. `through` a connector little does: a larger photo is made smaller.
  * Rejects with a Problem.
  */
 export const fitting = async (file: File, limit: number, through: boolean): Promise<File> => {
@@ -51,7 +51,7 @@ export const fitting = async (file: File, limit: number, through: boolean): Prom
   const larger = `${file.name} is larger than ${formatBytes(limit)}`;
   throw new Problem(
     through
-      ? `${larger}, the most that goes through Claude. Send it on the site.`
+      ? `${larger}, the most that goes through the connector. Send it on the site.`
       : `${larger}, the most this box takes.`,
     true,
   );

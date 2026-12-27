@@ -196,7 +196,9 @@ A view shows a namespace's items without its name. Each new send joins the
 active view. Making another view freezes the list of the previous one; its items
 still change, expire and disappear. A namespace keeps up to 100 views.
 
-`GET <ns>.views` gives the items, the views and the active token.
+`GET <ns>.views` gives the `items` and the `views`, newest first, each with its
+`url`, `viewId`, `createdAt`, whether it is `active` and how many `items` it
+still shows.
 
 `POST <ns>.views` makes one:
 
@@ -258,7 +260,7 @@ versions, or existing items could not be opened.
    `String.prototype.trim()` does: U+0009–U+000D, U+0020, U+00A0, U+1680,
    U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF. Other
    languages also trim U+0085: keep it.
-2. Refuse a name with `/`, or longer than `sealed.maxNameLength` UTF-16 code
+2. Refuse a name with `/` or `.`, which end it in a link, or longer than `sealed.maxNameLength` UTF-16 code
    units. An emoji outside the BMP counts as two.
 3. K = PBKDF2-SHA-256(name in UTF-8, salt `kurobako/v4`, 600,000 iterations).
 4. Derive the write key and the namespace key from K with HKDF-SHA-256 and an

@@ -64,7 +64,7 @@ export const BoxTools = ({
           Backup, JSON
         </Row>
       )}
-      {/* What only the site or only Claude has: together, so that the rest keeps its order. */}
+      {/* What only the site or only the MCP app has: together, so that the rest keeps its order. */}
       {abilities.follow && <NotifyRow follow={abilities.follow} />}
       {!abilities.near && (
         <Row icon="refresh" onClick={onRefresh}>

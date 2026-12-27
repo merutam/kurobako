@@ -20,6 +20,7 @@ export const AdminPage = ({
   <TextPage
     site={site}
     heading="Admin"
+    low={!data}
     scripts={data ? ["admin"] : []}
     data={data ? { id: "admin-data", value: data } : undefined}
   >

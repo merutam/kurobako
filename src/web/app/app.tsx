@@ -275,7 +275,13 @@ export const App = ({
         />
       )}
       {over === "share" && listing && actions && (
-        <ShareBox name={name} listing={listing} shareBox={actions.shareBox} onBack={back} />
+        <ShareBox
+          name={name}
+          listing={listing}
+          shareBox={actions.shareBox}
+          views={actions.views}
+          onBack={back}
+        />
       )}
       {opened && actions && !asSheet && fills(opened) && (
         <MediaView

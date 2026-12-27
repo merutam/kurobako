@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// Encrypted boxes inside Claude. The secret name stays in this page, which encrypts and decrypts;
+// Encrypted boxes through the connector. The secret name stays in this page, which encrypts and decrypts;
 // through the connector go the box's public ID, its write key and what is already encrypted.
 import { fromBase64 } from "../../../domain/encoding";
 import { sealedMode } from "../../client/lib/modes.js";
 import { base64Of } from "../lib/files";
 import { secretOf } from "../lib/places";
-import { type Call, POLL_MS } from "./claude";
+import { type Call, POLL_MS } from "./mcp";
 import { type Mode, modeSource } from "./mode-source";
 import { watchPolling } from "./polling";
 import { type Limits, Problem, type Source } from "./source";

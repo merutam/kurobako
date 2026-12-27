@@ -9,7 +9,7 @@ coverage/
 /result*
 # Built by ops/build.ts
 /dist/
-/dist-claude/
+/dist-mcp/
 
 
 /test-results/

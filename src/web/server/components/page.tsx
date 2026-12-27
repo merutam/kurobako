@@ -79,11 +79,17 @@ export const Titled = ({ children }: { children: Child }) => (
 /** A page of words and forms. */
 export const TextPage = ({
   heading,
+  low = false,
   children,
   ...page
-}: Omit<Parameters<typeof Page>[0], "title"> & { heading: string; title?: string }) => (
+}: Omit<Parameters<typeof Page>[0], "title"> & {
+  heading: string;
+  title?: string;
+  /** A few words and what to press: at a phone's foot, by the thumb. */
+  low?: boolean;
+}) => (
   <Page title={`${heading} · Kurobako`} noIndex text {...page}>
-    <main class="main text">
+    <main class={low ? "main text low" : "main text"}>
       <Titled>
         <h1>{heading}</h1>
       </Titled>

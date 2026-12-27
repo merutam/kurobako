@@ -11,7 +11,7 @@
 // The boxes are still-server.ts's, the same every time. Nothing is written here but where said.
 import { expect, type Page, test } from "@playwright/test";
 import manifest from "../../package.json" with { type: "json" };
-import { open } from "./claude";
+import { open } from "./mcp";
 import {
   ADMIN_KEY,
   type Links,
@@ -36,7 +36,7 @@ const ALL = Object.keys(DEVICES) as Device[];
 
 type Screen = {
   name: string;
-  /** An address, how to find it, or what the app opens inside Claude. */
+  /** An address, how to find it, or what the MCP app opens. */
   at: string | ((links: Links, device: Device) => string) | NonNullable<Parameters<typeof open>[1]>;
   devices?: Device[];
   /** "sakura-dark"; light paper when there is none. */
@@ -252,13 +252,13 @@ const SCREENS: Screen[] = [
     },
   },
 
-  // The same app inside Claude, with what only it has.
-  { name: "claude", at: { box: "casa" }, looks: TWO, act: seen("Copy wifi") },
-  { name: "claude menu", at: { box: "casa" }, devices: ["phone"], act: press("Box") },
-  { name: "claude item", at: { box: "casa" }, act: press("More about wifi") },
-  { name: "claude first time", at: {} },
-  { name: "claude not connected", at: { box: "casa", fail: "server_not_connected" } },
-  { name: "claude older server", at: { box: "casa", old: true }, act: seen("Copy wifi") },
+  // The MCP app, with what only it has.
+  { name: "mcp", at: { box: "casa" }, looks: TWO, act: seen("Copy wifi") },
+  { name: "mcp menu", at: { box: "casa" }, devices: ["phone"], act: press("Box") },
+  { name: "mcp item", at: { box: "casa" }, act: press("More about wifi") },
+  { name: "mcp first time", at: {} },
+  { name: "mcp not connected", at: { box: "casa", fail: "server_not_connected" } },
+  { name: "mcp older server", at: { box: "casa", old: true }, act: seen("Copy wifi") },
 ];
 
 /** What changes by itself: how many look at a box now, and which version this is. */

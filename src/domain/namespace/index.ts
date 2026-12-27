@@ -42,7 +42,7 @@ import {
 } from "./queue";
 import { mergeRestored } from "./restore";
 import { PushSubscriptions, pushMessageOf } from "./subscriptions";
-import { VIEW_SCHEMA, type ViewEntry, Views } from "./views";
+import { VIEW_SCHEMA, type ViewEntry, type ViewRecord, Views } from "./views";
 
 export type { ItemRef, Rename, SaveInput };
 
@@ -480,9 +480,17 @@ export class NamespaceCore {
 
   async viewsStatus(ref: NamespaceRef, verifier: string | null) {
     await this.assertWrite(ref, verifier);
-    if (!this.exists()) return { items: [] as StoredItem[], views: [] as ReturnType<Views["all"]> };
+    if (!this.exists())
+      return { items: [] as StoredItem[], views: [] as (ViewRecord & { items: number })[] };
     await this.enter(undefined);
-    return { items: this.queue.all(), views: this.views.all() };
+    const items = this.queue.all();
+    const here = new Set(items.map(({ id }) => id));
+    const members = this.views.members();
+    const views = this.views.all().map((view) => ({
+      ...view,
+      items: (members.get(view.token) ?? []).filter((id) => here.has(id)).length,
+    }));
+    return { items, views };
   }
 
   /** A stale item list never rotates. */

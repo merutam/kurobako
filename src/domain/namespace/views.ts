@@ -64,6 +64,19 @@ export class Views {
       .map((row) => record(row, activeToken));
   }
 
+  /** The items each one lists, some of which may be gone. */
+  members(): Map<string, string[]> {
+    const found = new Map<string, string[]>();
+    for (const { token, item_id } of this.sql().exec<{ token: string; item_id: string }>(
+      "SELECT token, item_id FROM view_entries",
+    )) {
+      const ids = found.get(token);
+      if (ids) ids.push(item_id);
+      else found.set(token, [item_id]);
+    }
+    return found;
+  }
+
   get(token: string): ViewRecord | null {
     const row = this.sql().exec<ViewRow>(
       "SELECT token, view_id, created_at FROM views WHERE token = ?",

@@ -170,7 +170,7 @@ describe("bun server", () => {
     await run(["-H", "burn:1", "-d", "@-", `${link}`], "second text");
 
     // .json is the plain API's JSON, decrypted; the bare link is a table.
-    const listed = JSON.parse(await k(`${link}/.json`));
+    const listed = JSON.parse(await k(`${link}.json`));
     expect(listed).toMatchObject([
       { kind: "text", burn: true },
       { kind: "text", name: "first text", text: "first text" },
@@ -184,7 +184,7 @@ describe("bun server", () => {
     expect(await k(`${link}/0`)).toBe("first text");
     expect(await k(`${link}/2/c`)).toBe("first text");
     expect(await k(`${link}/1`)).toBe("second text");
-    expect(JSON.parse(await k(`${link}/.json`))).toHaveLength(1);
+    expect(JSON.parse(await k(`${link}.json`))).toHaveLength(1);
 
     // /e edits a text under the same item, using the version k.mjs just read.
     const encryptedEdit = JSON.parse(await k("-d", "first text, edited", `${link}/1/e`));
@@ -224,7 +224,7 @@ describe("bun server", () => {
     expect((await k("-X", "POST", `${link}/1/s`)).trim()).toBe(url);
     expect(url).toMatch(/\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#/);
     expect((await run([url])).out).toEqual(png);
-    expect(JSON.parse(await k(`${url}/.json`))).toMatchObject({ kind: "image" });
+    expect(JSON.parse(await k(`${url}.json`))).toMatchObject({ kind: "image" });
 
     const viewSpace = await openSealedSpace(`cli view ${crypto.randomUUID()}`);
     const sealedViewItem = await viewSpace.sealItem(new TextEncoder().encode("view text"), {
@@ -259,7 +259,7 @@ describe("bun server", () => {
     expect(JSON.parse(await k(viewLink.replace("#", ".json#")))).toMatchObject([
       { kind: "text", name: "view text", text: "view text" },
     ]);
-    expect(JSON.parse(await k(`${viewLink}/.json?summary`))).toHaveLength(1);
+    expect(JSON.parse(await k(`${viewLink}.json?summary`))).toHaveLength(1);
     expect(await k(viewLink)).toContain("view text");
 
     // -O on the bare link saves every item; DELETE removes one.
@@ -306,11 +306,11 @@ describe("bun server", () => {
     expect(printed.out.slice(0, 4)).toEqual(png.slice(0, 4));
     expect(existsSync(join(workDir, "-"))).toBe(false);
     expect(JSON.parse(await k("-X", "DELETE", `${link}/1`))).toEqual({ ok: true });
-    expect(JSON.parse(await k(`${link}/.json`))).toHaveLength(1);
+    expect(JSON.parse(await k(`${link}.json`))).toHaveLength(1);
 
     // Plain links pass through as curl would send them; errors go to standard error.
     const ns = fresh();
-    expect(await k(`${link}/.json`)).toContain('\n  {\n    "id"');
+    expect(await k(`${link}.json`)).toContain('\n  {\n    "id"');
     expect(await k("-d", "plain text", `${base}/${ns}`)).toContain('\n  "id": ');
     expect(await k(`${base}/${ns}.json`)).toContain('\n  {\n    "id"');
     const missing = await run([`${base}/${ns}/9`]);
@@ -441,10 +441,14 @@ describe("bun server", () => {
       await newer.stop(true);
     }
 
-    // "/" ends the secret name, so a name cannot contain one.
-    expect((await run([`${base}/.e#${encodeURIComponent("a/b")}`])).error).toContain(
-      'cannot contain "/"',
-    );
+    // "/" and "." end the secret name, so a name cannot contain them.
+    for (const name of ["a%2Fb", "a%2Eb"]) {
+      expect((await run([`${base}/.e#${name}`])).error).toContain('cannot contain "/" or "."');
+    }
+    // An item may be named as a suffix.
+    writeFileSync(join(workDir, "x.json"), "{}");
+    await k("-T", "x.json", `${link}/`);
+    expect(await k(`${link}/x.json`)).toBe("{}");
     rmSync(workDir, { recursive: true });
     rmSync(all, { recursive: true });
   }, 30_000);
@@ -479,7 +483,7 @@ describe("bun server", () => {
       return JSON.parse(out);
     };
     await k("-d", "one", `${link}`);
-    const first = await k("-X", "POST", `${link}/.views`);
+    const first = await k("-X", "POST", `${link}.views`);
     expect(first.url).toMatch(
       /\/\.v\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#[A-Za-z0-9_-]{22}$/,
     );
@@ -489,11 +493,11 @@ describe("bun server", () => {
     await k("-d", "two", `${link}`);
     const firstPath = new URL(first.url).pathname;
     expect(await json<unknown[]>(`${firstPath}.json`)).toHaveLength(2);
-    const second = await k("-X", "POST", `${link}/.views`);
+    const second = await k("-X", "POST", `${link}.views`);
     await k("-d", "three", `${link}`);
     expect(await json<unknown[]>(`${firstPath}.json`)).toHaveLength(2);
     expect(await json<unknown[]>(`${new URL(second.url).pathname}.json`)).toHaveLength(3);
-    expect((await k(`${link}/.views`)).views).toHaveLength(2);
+    expect((await k(`${link}.views`)).views).toHaveLength(2);
 
     // Its items are found as a namespace's, decrypted with the view's key.
     const raw = async (...args: string[]) => {
@@ -588,10 +592,7 @@ describe("bun server", () => {
     const k = (...args: string[]) =>
       Bun.spawn(["bun", script, ...args], { stdout: "pipe", stderr: "pipe" }).exited;
     const follow = (link: string) => {
-      const child = Bun.spawn(
-        ["bun", script, link.includes("#") ? `${link}/.live` : `${link}.live`],
-        { stdout: "pipe", stderr: "pipe" },
-      );
+      const child = Bun.spawn(["bun", script, `${link}.live`], { stdout: "pipe", stderr: "pipe" });
       const lines: string[] = [];
       let wake = () => {};
       void (async () => {
@@ -741,7 +742,7 @@ describe("bun server", () => {
     expect(new Uint8Array(readFileSync(join(workDir, "played.bin")))).toEqual(media);
 
     // An item of an encrypted view plays the same, by its position in the view.
-    const created = await run("-X", "POST", `${link}/.views`);
+    const created = await run("-X", "POST", `${link}.views`);
     const view = JSON.parse(new TextDecoder().decode(created.out)) as { url: string };
     const fromView = await run(
       "play",

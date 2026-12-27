@@ -15,6 +15,7 @@ import {
   type Listing,
   Problem,
   type SendOptions,
+  type SharedView,
   type Source,
   type Visitor,
 } from "./source";
@@ -69,6 +70,7 @@ export type Mode = {
   rename(item: Raw, name: string): Promise<Response>;
   shareKey(item: Raw): Promise<string | null>;
   createView(): Promise<string>;
+  listViews(): Promise<SharedView[]>;
 };
 export type Watch = (
   onItems: (items: Raw[], status: string | null) => void,
@@ -281,6 +283,7 @@ export const modeSource = async ({
       return `${new URL(base).origin}${pathname}${key ? `#${key}` : ""}`;
     }),
     shareBox: told(() => mode.createView()),
+    views: told(() => mode.listViews()),
     visitors: told(async () => {
       const entries = await (await request(`${mode.basePath}.log.json`)).json();
       return entries.map(
