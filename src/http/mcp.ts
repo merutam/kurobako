@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// An MCP server at /k/mcp, so an assistant can use plain namespaces as a connector. Stateless:
+// An MCP server at /.mcp, so an assistant can use plain namespaces as a connector. Stateless:
 // one JSON answer per POST. It speaks revision 2026-07-28, where each request says its version,
 // and the earlier ones, which start with `initialize`.
 // https://modelcontextprotocol.io/specification/2026-07-28
@@ -19,7 +19,7 @@ import {
   summaryItem,
   THUMBHASH_PATTERN,
 } from "../domain/model";
-import { MCP_PATH } from "../domain/routing";
+import { MCP_PATH, SHARED_PATH, VIEW_PATH } from "../domain/routing";
 import { deviceOf, locationOf } from "../domain/visits";
 import { type Api, type AppContext, type AppEnv, jsonError, readLimited } from "./context";
 import { ENCRYPTED_TOOL, encryptedRequest } from "./mcp-encrypted";
@@ -482,7 +482,7 @@ export const mcpRoutes = (
       const ref = boxOf(args);
       const item = await itemOf(c, ref, args);
       const token = await hub().createShare(ref, item.id, item.expiresAt);
-      return { url: `${site(c)}/i/${token}` };
+      return { url: `${site(c)}${SHARED_PATH}/${token}` };
     },
     async share_box(c, args) {
       const ref = boxOf(args);
@@ -500,7 +500,7 @@ export const mcpRoutes = (
         views.find(({ active }) => active)?.token ?? null,
         null,
       );
-      return { url: `${site(c)}/v/${view.token}` };
+      return { url: `${site(c)}${VIEW_PATH}/${view.token}` };
     },
     async access_log(c, args) {
       const ref = boxOf(args);
@@ -511,7 +511,7 @@ export const mcpRoutes = (
       );
       return {
         box: ref.name,
-        url: `${namespacePath(site(c), ref)}/log`,
+        url: `${namespacePath(site(c), ref)}.log`,
         entries: entries.map((entry) => ({
           ip: entry.ip,
           place: locationOf(entry),

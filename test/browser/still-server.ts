@@ -102,9 +102,9 @@ const ago = (ms: number) => {
   now = STILL_NOW - ms;
 };
 const text = (box: string, contents: string, headers: Record<string, string> = {}, at = STILL) =>
-  send(`${at}/${box}/new`, contents, { "Content-Type": "text/plain", ...headers });
+  send(`${at}/${box}`, contents, { "Content-Type": "text/plain", ...headers });
 const file = (box: string, name: string, bytes: Uint8Array<ArrayBuffer>, at = STILL) =>
-  send(`${at}/${box}/new`, bytes, {
+  send(`${at}/${box}`, bytes, {
     "Content-Type": "application/octet-stream",
     "X-Filename": encodeURIComponent(name),
   });
@@ -217,7 +217,7 @@ for (const box of ["uma-vez-phone", "uma-vez-desktop"]) {
 
 type Listed = { id: string; kind: string; filename?: string; name?: string; preview?: string };
 const listed = async (box: string, at = STILL) =>
-  (await (await fetch(`${at}/${box}/ls`)).json()) as Listed[];
+  (await (await fetch(`${at}/${box}.json`)).json()) as Listed[];
 const items: Links["items"] = {};
 for (const item of await listed("casa")) {
   const url = (await (await send(`${STILL}/casa/${item.id}/s`)).text()).trim();
@@ -227,7 +227,7 @@ const viewId = "abcdefghijklmnopqrstuA";
 const json = { "Content-Type": "application/json" };
 const view = (await (
   await send(
-    `${STILL}/casa/views`,
+    `${STILL}/casa.views`,
     JSON.stringify({
       viewId,
       previousToken: null,
@@ -239,14 +239,14 @@ const view = (await (
 
 const space = await openSealedSpace(SECRET);
 const keys = { "Write-Key": space.writeKey };
-const sealed = `${STILL}/e/${space.id}`;
+const sealed = `${STILL}/.e/${space.id}`;
 let secretItem = "";
 const entries: { id: string; envelope: string }[] = [];
 for (const words of ["o cofre abre com 31-7-12", "comprar flores sem ninguém saber"]) {
   const bytes = bytesOf(words);
   const metadata = { kind: "text", title: words, size: bytes.byteLength };
   const { header, body, keyText } = await space.sealItem(bytes, metadata);
-  const sent = await send(`${sealed}/new`, new Uint8Array(await new Response(body).arrayBuffer()), {
+  const sent = await send(`${sealed}`, new Uint8Array(await new Response(body).arrayBuffer()), {
     ...keys,
     "X-Sealed-Metadata": header,
   });
@@ -257,7 +257,7 @@ for (const words of ["o cofre abre com 31-7-12", "comprar flores sem ninguém sa
   entries.unshift({ id, envelope: await space.sealViewEntry(viewId, keyText) });
 }
 const secretView = (await (
-  await send(`${sealed}/views`, JSON.stringify({ viewId, previousToken: null, entries }), {
+  await send(`${sealed}.views`, JSON.stringify({ viewId, previousToken: null, entries }), {
     ...json,
     ...keys,
   })

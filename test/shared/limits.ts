@@ -79,10 +79,10 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
         for (let index = 0; index <= config.missesPerMinute; index += 1) {
           const path =
             index % 3 === 0
-              ? `/${fresh("absent")}/ls`
+              ? `/${fresh("absent")}.json`
               : index % 3 === 1
                 ? `/${ns}/zzzzzz`
-                : "/i/AAAAAAAAAAAAAA";
+                : "/.i/AAAAAAAAAAAAAA";
           expect((await call(path, { headers: scanner })).status).not.toBe(429);
         }
         // Even what exists answers 429, or a script would learn which names exist.
@@ -102,7 +102,7 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
     test("logs each namespace separately, with location", async () => {
       const [alpha, beta] = [fresh(), fresh()];
       await sendText(alpha, "first");
-      await call(`/${alpha}/ls`, {
+      await call(`/${alpha}.json`, {
         headers: {
           "cf-connecting-ip": "203.0.113.42",
           "cf-ipcountry": "BR",
@@ -113,22 +113,22 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
       });
       await sendText(beta, "beta", { "cf-connecting-ip": "198.51.100.20" });
 
-      const alphaLog = await (await call(`/${alpha}/log`)).text();
+      const alphaLog = await (await call(`/${alpha}.log`)).text();
       expect(alphaLog).toContain("203.0.113.42");
       expect(alphaLog).toContain("Itabirito, Minas Gerais, BR");
       expect(alphaLog).toContain("Alpha Browser");
       expect(alphaLog).not.toContain("198.51.100.20");
       expect(alphaLog).toContain(`<a id="log-box" href="/${alpha}">/${alpha}</a>`);
-      expect(alphaLog).toContain(`href="/${alpha}/log.json">as JSON</a>`);
+      expect(alphaLog).toContain(`href="/${alpha}.log.json">as JSON</a>`);
       expect(alphaLog).not.toContain("<main data-loading>");
       expect(alphaLog).not.toContain('id="log-back-row" hidden');
-      expect((await call("/log.json")).status).toBe(404);
+      expect((await call("/.log.json")).status).toBe(404);
     });
 
     test("does not create namespaces for probes", async () => {
       const ns = fresh();
-      await call(`/${ns}/ls`, { headers: { "cf-connecting-ip": "192.0.2.9" } });
-      expect(await json<AccessLogEntry[]>(`/${ns}/log.json`)).toEqual([]);
+      await call(`/${ns}.json`, { headers: { "cf-connecting-ip": "192.0.2.9" } });
+      expect(await json<AccessLogEntry[]>(`/${ns}.log.json`)).toEqual([]);
     });
   });
 };

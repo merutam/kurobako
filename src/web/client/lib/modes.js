@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { SEALED_PATH } from "../../../domain/routing";
 import {
   contentSize,
   defaultTextName,
@@ -69,9 +70,9 @@ export const plainMode = (namespace, writeHeaders) => {
     fileLimit: (maxFileBytes) => maxFileBytes,
     shareUrl: `${window.location.origin}${basePath}`,
     createView: async () => {
-      const { items, views } = await (await siteRequest(`${basePath}/views`)).json();
+      const { items, views } = await (await siteRequest(`${basePath}.views`)).json();
       const created = await (
-        await siteRequest(`${basePath}/views`, {
+        await siteRequest(`${basePath}.views`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -85,13 +86,13 @@ export const plainMode = (namespace, writeHeaders) => {
     },
     describe: async (item) => describePlain(item),
     loadText: async (item) =>
-      item.text ?? (await siteRequest(`${basePath}/${item.id}`, { cache: "no-cache" })).text(),
+      item.text ?? (await siteRequest(`${basePath}/${item.id}/c`, { cache: "no-cache" })).text(),
     loadBlob: async (item) =>
-      (await siteRequest(`${basePath}/${item.id}`, { cache: "no-cache" })).blob(),
+      (await siteRequest(`${basePath}/${item.id}/c`, { cache: "no-cache" })).blob(),
     downloadUrl: (item) => `${basePath}/${item.id}/d`,
     shareKey: async () => null,
     sendText: (text, settings) =>
-      siteRequest(`${basePath}/new`, {
+      siteRequest(basePath, {
         method: "POST",
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -104,7 +105,7 @@ export const plainMode = (namespace, writeHeaders) => {
         body: text,
       }),
     sendFile: (file, settings) =>
-      siteRequest(`${basePath}/new`, {
+      siteRequest(basePath, {
         method: "POST",
         // So a picked .txt file never turns into a text item.
         headers: {
@@ -141,7 +142,7 @@ export const sealedMode = async (
   { request, origin, site } = { request: siteRequest, origin: window.location.origin, site: SITE },
 ) => {
   const space = await openSealedSpace(secretName);
-  const basePath = `${site}/e/${space.id}`;
+  const basePath = `${site}${SEALED_PATH}/${space.id}`;
   /** Keyed on the header, which a rename changes. */
   const openedItems = new Map();
   const openItem = (item) => {
@@ -156,16 +157,16 @@ export const sealedMode = async (
   const loadBytes = async (item) => {
     const opened = await openItem(item);
     if (!opened) throw new Error("This item could not be decrypted.");
-    const response = await request(`${basePath}/${item.id}`, { cache: "no-cache" });
+    const response = await request(`${basePath}/${item.id}/c`, { cache: "no-cache" });
     return opened.open(await response.arrayBuffer());
   };
   const send = async (bytes, metadata, settings) => {
     const viewStatus = await (
-      await request(`${basePath}/views`, { headers: writeHeaders() })
+      await request(`${basePath}.views`, { headers: writeHeaders() })
     ).json();
     const active = viewStatus.views.find((view) => view.active);
     const { header, body, keyText } = await space.sealItem(bytes, metadata);
-    return request(`${basePath}/new`, {
+    return request(basePath, {
       method: "POST",
       headers: {
         "Content-Type": "application/octet-stream",
@@ -200,15 +201,15 @@ export const sealedMode = async (
   return {
     basePath,
     pushKey: `sealed:${space.id}`,
-    title: `/e#${secretName}`,
+    title: `${SEALED_PATH}#${secretName}`,
     encrypted: true,
     // The limit counts the sealed body: a tag for every 64 KiB.
     fileLimit: (maxFileBytes) => contentSize(maxFileBytes),
-    shareUrl: `${origin}${site}/e#${encodeURIComponent(secretName)}`,
+    shareUrl: `${origin}${site}${SEALED_PATH}#${encodeURIComponent(secretName)}`,
     writeKey: space.writeKey,
     createView: async () => {
       const { items, views } = await (
-        await request(`${basePath}/views`, { headers: writeHeaders() })
+        await request(`${basePath}.views`, { headers: writeHeaders() })
       ).json();
       const viewId = newViewId();
       const entries = await Promise.all(
@@ -219,7 +220,7 @@ export const sealedMode = async (
         }),
       );
       const created = await (
-        await request(`${basePath}/views`, {
+        await request(`${basePath}.views`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...writeHeaders() },
           body: JSON.stringify({
@@ -248,7 +249,7 @@ export const sealedMode = async (
       const opened = await openItem(item);
       if (!opened) throw new Error("This item could not be decrypted.");
       return sealedStream({
-        url: `${origin}${basePath}/${encodeURIComponent(item.id)}`,
+        url: `${origin}${basePath}/${encodeURIComponent(item.id)}/c`,
         key: await opened.bodyKey(),
         item,
         details: opened.metadata,

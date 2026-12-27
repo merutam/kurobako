@@ -43,14 +43,14 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       });
       expect(file.status).toBe(201);
       const item = (await file.json()) as Item & { readsLeft?: number };
-      const first = await call(`/${ns}/${item.id}`, { headers: { Range: "bytes=0-1" } });
+      const first = await call(`/${ns}/${item.id}/c`, { headers: { Range: "bytes=0-1" } });
       expect(first.status).toBe(200);
       expect(first.headers.get("accept-ranges")).toBeNull();
       expect(new Uint8Array(await first.arrayBuffer())).toEqual(png);
       expect((await json<Item & { readsLeft?: number }>(`/${ns}/${item.id}.json`)).readsLeft).toBe(
         1,
       );
-      expect((await call(`/${ns}/${item.id}`, { headers: { Range: "bytes=0-1" } })).status).toBe(
+      expect((await call(`/${ns}/${item.id}/c`, { headers: { Range: "bytes=0-1" } })).status).toBe(
         200,
       );
       expect((await call(`/${ns}/${item.id}`)).status).toBe(404);
@@ -64,49 +64,67 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       const ns = fresh();
       const item = await await parse<Item>(sendText(ns, "secret", { burn: "1" }));
       expect(item).toMatchObject({ kind: "text", burn: true });
-      expect(JSON.stringify(await json<Item[]>(`/${ns}/ls`))).not.toContain("secret");
+      expect(JSON.stringify(await json<Item[]>(`/${ns}.json`))).not.toContain("secret");
 
-      expect(await (await call(`/${ns}/${item.id}`)).text()).toBe("secret");
+      // What a link's preview, a script or a browser asks for first: a page, and nothing is spent.
+      for (const init of [{}, { method: "HEAD" }, { headers: { accept: "text/html" } }]) {
+        const page = await call(`/${ns}/${item.id}`, init);
+        expect(page.status).toBe(200);
+        expect(page.headers.get("content-type")).toContain("text/html");
+        expect(await page.text()).not.toContain("secret");
+      }
+      const page = await (await call(`/${ns}/1`)).text();
+      expect(page).toContain("It opens once, and is then deleted.");
+      expect(page).toContain(`action="/${ns}/${item.id}/c"`);
+      for (const suffix of ["/c", "/d"]) {
+        const head = await call(`/${ns}/${item.id}${suffix}`, { method: "HEAD" });
+        expect(head.status).toBe(200);
+      }
+      expect(await (await call(`/${ns}/${item.id}/c`)).text()).toBe("secret");
       expect((await call(`/${ns}/${item.id}`)).status).toBe(404);
-      expect(await json<Item[]>(`/${ns}/ls`)).toEqual([]);
+      expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
     });
 
     test("applies to files, the latest-item route and encrypted items", async () => {
       const ns = fresh();
-      const file = await json<FileItem>(`/${ns}/new`, {
+      const file = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { "x-filename": "a.txt", burn: "true" },
         body: "contents",
       });
-      expect((await call(`/${ns}/${file.id}`)).status).toBe(200);
+      expect((await call(`/${ns}/${file.id}/c`)).status).toBe(200);
       expect((await call(`/${ns}/${file.id}`)).status).toBe(404);
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(0);
 
       await sendText(ns, "latest", { burn: "1" });
-      expect(await (await call(`/${ns}/1`)).text()).toBe("latest");
+      expect(await (await call(`/${ns}/1/c`)).text()).toBe("latest");
       expect((await call(`/${ns}/1`)).status).toBe(404);
 
       const space = await freshSealedSpace();
       const id = space.id;
-      const sealed = await json<Item>(`/e/${id}/new`, {
+      const sealed = await json<Item>(`/.e/${id}`, {
         method: "POST",
         headers: { "x-sealed-metadata": "a2V5.bWV0YQ", burn: "1", "write-key": space.writeKey },
         body: new Uint8Array([9, 9]),
       });
-      expect((await call(`/e/${id}/${sealed.id}`)).status).toBe(200);
-      expect((await call(`/e/${id}/${sealed.id}`)).status).toBe(404);
+      expect(await (await call(`/.e/${id}/${sealed.id}`)).text()).toContain("it is encrypted");
+      expect((await call(`/.e/${id}/${sealed.id}/c`)).status).toBe(200);
+      expect((await call(`/.e/${id}/${sealed.id}`)).status).toBe(404);
     });
   });
 
   describe("files in R2", () => {
     test("only one of two simultaneous reads gets a burn-after-reading file", async () => {
       const ns = fresh();
-      const file = await json<FileItem>(`/${ns}/new`, {
+      const file = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { burn: "1" },
         body: png,
       });
-      const responses = await Promise.all([call(`/${ns}/${file.id}`), call(`/${ns}/${file.id}`)]);
+      const responses = await Promise.all([
+        call(`/${ns}/${file.id}/c`),
+        call(`/${ns}/${file.id}/c`),
+      ]);
       expect(responses.map((response) => response.status).sort()).toEqual([200, 404]);
       const winner = defined(
         responses.find((response) => response.status === 200),
@@ -144,12 +162,12 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(changed.headers.get("etag")).not.toBe(etag);
       expect(await changed.text()).toBe(long("b"));
 
-      const limited = await json<FileItem>(`/${ns}/new`, {
+      const limited = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { Reads: "2" },
         body: png,
       });
-      const read = await call(`/${ns}/${limited.id}`, { headers: { "if-none-match": "*" } });
+      const read = await call(`/${ns}/${limited.id}/c`, { headers: { "if-none-match": "*" } });
       expect(read.status).toBe(200);
       expect(read.headers.get("etag")).toBeNull();
       expect(read.headers.get("cache-control")).toBe("no-store");
@@ -164,7 +182,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       }
       big.set(png);
       const stream = new Blob([big]).stream();
-      const item = await json<FileItem>(`/${ns}/new`, {
+      const item = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { "content-length": String(big.byteLength), "x-filename": "big.png" },
         body: stream,
@@ -180,7 +198,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
     const ns = fresh("blur");
     const thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
     const send = (headers: Record<string, string>, body: Uint8Array<ArrayBuffer> = png) =>
-      call(`/${ns}/new`, { method: "POST", headers: { "X-Filename": "a.png", ...headers }, body });
+      call(`/${ns}`, { method: "POST", headers: { "X-Filename": "a.png", ...headers }, body });
     const once = await parse<Item>(send({ "X-Thumbhash": thumbhash, Burn: "1" }));
     expect(once).not.toHaveProperty("thumbhash");
     const file = await parse<Item>(send({ "X-Thumbhash": thumbhash }, new Uint8Array([1, 2, 3])));
@@ -188,7 +206,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
     const image = await parse<Item>(send({ "X-Thumbhash": thumbhash }));
     expect(image).toMatchObject({ kind: "image", thumbhash });
     await call(`/${ns}/${image.id}/n`, { method: "POST", body: "b.png" });
-    expect((await json<Item[]>(`/${ns}/ls`))[0]).toMatchObject({ filename: "b.png", thumbhash });
+    expect((await json<Item[]>(`/${ns}.json`))[0]).toMatchObject({ filename: "b.png", thumbhash });
     expect(await json(`${await shareLink(`/${ns}/${image.id}/s`)}.json`)).toMatchObject({
       thumbhash,
     });
@@ -196,10 +214,10 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect((await send({ "X-Thumbhash": wrong })).status).toBe(400);
     }
     // Backed up and restored with it.
-    const archive = await (await call(`/${ns}/zip`)).arrayBuffer();
+    const archive = await (await call(`/${ns}.zip`)).arrayBuffer();
     const other = fresh("blurred");
-    expect((await call(`/${other}/import`, { method: "POST", body: archive })).status).toBe(200);
-    const restored = await json<Item[]>(`/${other}/ls`);
+    expect((await call(`/${other}.import`, { method: "POST", body: archive })).status).toBe(200);
+    const restored = await json<Item[]>(`/${other}.json`);
     expect(restored.find(({ kind }) => kind === "image")).toMatchObject({ thumbhash });
   });
 
@@ -212,34 +230,32 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       await sendText(ns, "not this one");
 
       const url = await share(`/${ns}`, text.id);
-      expect(url).toMatch(/^\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/);
+      expect(url).toMatch(/^\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/);
       expect(await share(`/${ns}`, text.id)).toBe(url);
 
       const page = await (await call(url)).text();
-      const item = await json<SharedItem>(`${url}.json`, {
+      const { id, ...item } = await json<SharedItem & { id: string }>(`${url}.json`, {
         headers: { "cf-connecting-ip": "198.51.100.33" },
       });
       // The page carries the item itself, so it needs no request of its own.
       expect(embeddedItem(page)).toEqual(item);
-      expect(page).toContain(`href="${url}/ls">as JSON</a>`);
-      expect(await json<Item[]>(`${url}/ls`)).toEqual([{ id: url.split("/").pop(), ...item }]);
-      expect((await call(`${url}/ls?limit=0`)).status).toBe(400);
+      expect(page).toContain(`href="${url}.json">as JSON</a>`);
+      expect(id).toBe(defined(url.split("/").pop(), "the token"));
       expect(item).toMatchObject({ kind: "text", text: "just this one" });
-      expect(item).not.toHaveProperty("id");
       for (const body of [page, JSON.stringify(item)]) {
         expect(body).not.toContain(ns);
         expect(body).not.toContain(text.id);
       }
       expect(await (await call(`${url}/c`)).text()).toBe("just this one");
       // As someone may type it.
-      const typed = url.slice("/i/".length).toUpperCase().replaceAll("-", "").replaceAll("0", "O");
-      expect(await (await call(`/i/${typed}/c`)).text()).toBe("just this one");
+      const typed = url.slice("/.i/".length).toUpperCase().replaceAll("-", "").replaceAll("0", "O");
+      expect(await (await call(`/.i/${typed}/c`)).text()).toBe("just this one");
       const disposition = (await call(`${url}/d`)).headers.get("content-disposition");
       expect(disposition).toContain('filename="just this one.txt"');
       expect(disposition).not.toContain(text.id);
 
       // The owner sees the visit.
-      expect(JSON.stringify(await json<AccessLogEntry[]>(`/${ns}/log.json`))).toContain(
+      expect(JSON.stringify(await json<AccessLogEntry[]>(`/${ns}.log.json`))).toContain(
         "198.51.100.33",
       );
     });
@@ -264,7 +280,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
 
     test("serve images and files, and die with their item", async () => {
       const ns = fresh("share");
-      const image = await json<FileItem>(`/${ns}/new`, { method: "POST", body: png });
+      const image = await json<FileItem>(`/${ns}`, { method: "POST", body: png });
       const url = await share(`/${ns}`, image.id);
       const shared = await json<SharedItem>(`${url}.json`);
       expect(shared).toMatchObject({
@@ -277,9 +293,9 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(gone.status).toBe(404);
       expect(await gone.text()).toContain("This shared item is gone");
       expect((await call(`${url}.json`)).status).toBe(404);
-      expect((await call(`${url}/ls`)).status).toBe(404);
+      expect((await call(`${url}.json`)).status).toBe(404);
       expect((await call(`${url}/c`)).status).toBe(404);
-      expect((await call("/i/not-a-token")).status).toBe(404);
+      expect((await call("/.i/not-a-token")).status).toBe(404);
     });
 
     test("consume burn-after-reading items through the link", async () => {
@@ -294,18 +310,18 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(shared.text).toBeUndefined();
       expect(await (await call(`${url}/c`)).text()).toBe("once");
       expect((await call(`${url}/c`)).status).toBe(404);
-      expect(await json<Item[]>(`/${ns}/ls`)).toEqual([]);
+      expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
     });
 
     test("work for encrypted items, which only carry ciphertext", async () => {
       const space = await freshSealedSpace();
       const id = space.id;
-      const item = await json<Item>(`/e/${id}/new`, {
+      const item = await json<Item>(`/.e/${id}`, {
         method: "POST",
         headers: { "x-sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
         body: new Uint8Array([7, 7, 7]),
       });
-      const url = await shareLink(`/e/${id}/${item.id}/s`, {
+      const url = await shareLink(`/.e/${id}/${item.id}/s`, {
         method: "POST",
         headers: { "write-key": space.writeKey },
       });
@@ -334,17 +350,17 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       const long = "word ".repeat(400);
       const item = await await parse<Item>(sendText(ns, long));
 
-      const summary = defined((await json<Item[]>(`/${ns}/ls?summary`))[0], "the text");
+      const summary = defined((await json<Item[]>(`/${ns}.json?summary`))[0], "the text");
       const preview = defined(summary.preview, "a preview");
       expect(summary.text).toBeUndefined();
       expect(preview.length).toBeLessThan(long.length);
       expect(long.startsWith(preview)).toBe(true);
       expect(await (await call(`/${ns}/${summary.id}`)).text()).toBe(long);
       // Not burn-after-reading: reading the whole text consumes nothing.
-      expect(await json<Item[]>(`/${ns}/ls`)).toMatchObject([{ id: item.id, text: long }]);
+      expect(await json<Item[]>(`/${ns}.json`)).toMatchObject([{ id: item.id, text: long }]);
 
       await sendText(ns, "short");
-      const [shortSummary] = await json<Item[]>(`/${ns}/ls?summary`);
+      const [shortSummary] = await json<Item[]>(`/${ns}.json?summary`);
       expect(shortSummary?.text).toBe("short");
     });
 
@@ -359,7 +375,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(text.startsWith(defined(item.preview, "an external text preview"))).toBe(true);
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(1);
 
-      const listed = defined((await json<Item[]>(`/${ns}/ls`))[0], "the external text");
+      const listed = defined((await json<Item[]>(`/${ns}.json`))[0], "the external text");
       expect(listed.text).toBeUndefined();
       expect(await (await call(`/${ns}/${listed.id}`)).text()).toBe(text);
       expect((await call(`/${ns}/${listed.id}/d`)).headers.get("content-disposition")).toContain(
@@ -377,7 +393,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       expect(burning).toMatchObject({ kind: "text", burn: true });
       expect(burning.preview).toBeUndefined();
       expect(await storedFiles(`plain/${burnNamespace}/`)).toHaveLength(1);
-      expect(await (await call(`/${burnNamespace}/${burning.id}`)).text()).toBe(`${text}!`);
+      expect(await (await call(`/${burnNamespace}/${burning.id}/c`)).text()).toBe(`${text}!`);
       expect((await call(`/${burnNamespace}/${burning.id}`)).status).toBe(404);
       expect(await storedFiles(`plain/${burnNamespace}/`)).toHaveLength(0);
     });
@@ -386,14 +402,14 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       const ns = fresh("utf8");
       const bytes = new Uint8Array(config.inlineTextBytes + 1).fill(0x61);
       bytes[bytes.length - 1] = 0xff;
-      const response = await call(`/${ns}/new`, {
+      const response = await call(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "text/plain", "content-length": String(bytes.length) },
         body: bytes,
       });
       expect(response.status).toBe(415);
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(0);
-      expect(await json<Item[]>(`/${ns}/ls`)).toEqual([]);
+      expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
     });
   });
 };

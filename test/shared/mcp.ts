@@ -25,7 +25,7 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
   const { fresh, freshSealedSpace, sendText, json } = tools;
 
   const post = (message: unknown, headers: Record<string, string> = {}) =>
-    call("/k/mcp", {
+    call("/.mcp", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -174,7 +174,7 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
       const once = await tool("send_text", { box, text: "only once", burn: true });
       const id = once?.structuredContent?.item.id;
       expect((await tool("read_item", { box, id }))?.isError).toBe(true);
-      expect(await (await call(`/${box}/1`)).text()).toBe("only once");
+      expect(await (await call(`/${box}/1/c`)).text()).toBe("only once");
     });
 
     test("shares one item or the box, without telling the box's name", async () => {
@@ -190,7 +190,7 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
       expect(view).not.toBe(first);
       expect(view).not.toContain(box);
       await tool("send_text", { box, text: "depois" });
-      const shown = (await json(`${new URL(view).pathname}/ls`)) as { text: string }[];
+      const shown = (await json(`${new URL(view).pathname}.json`)) as { text: string }[];
       expect(shown.map((item) => item.text)).toEqual(["depois", "para todos"]);
     });
 
@@ -224,24 +224,24 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
         body: Buffer.from(body).toString("base64"),
         headers: { "X-Sealed-Metadata": header },
       };
-      expect((await ask("POST", "/new", sealed))?.isError).toBe(true);
+      expect((await ask("POST", "", sealed))?.isError).toBe(true);
       const headers = { ...sealed.headers, "Write-Key": space.writeKey };
-      const sent = (await ask("POST", "/new", { ...sealed, headers }))?.structuredContent;
+      const sent = (await ask("POST", "", { ...sealed, headers }))?.structuredContent;
       expect(sent?.status).toBe(201);
-      const listed = (await ask("GET", "/ls"))?.structuredContent;
+      const listed = (await ask("GET", ".json"))?.structuredContent;
       const [item] = JSON.parse(Buffer.from(String(listed?.body), "base64").toString());
-      const got = (await ask("GET", `/${item.id}`))?.structuredContent;
+      const got = (await ask("GET", `/${item.id}/c`))?.structuredContent;
       const opened = await space.openItem(item.metadata, item.size);
       const contents = await opened.open(new Uint8Array(Buffer.from(String(got?.body), "base64")));
       expect(new TextDecoder().decode(contents)).toBe("segredo");
       for (const [method, path] of [
-        ["GET", "/../../k/internal/stats"],
-        ["GET", "/zip"],
+        ["GET", "/../../.stats.json"],
+        ["GET", ".zip"],
         ["PUT", "/x"],
       ] as const) {
         expect((await ask(method, path))?.isError, path).toBe(true);
       }
-      expect((await ask("GET", "/ls", { id: "casa" }))?.isError).toBe(true);
+      expect((await ask("GET", ".json", { id: "casa" }))?.isError).toBe(true);
     });
 
     test("deletes by ID alone, and says who opened the box", async () => {
@@ -251,7 +251,7 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
       const id = sent?.structuredContent?.item.id;
       expect((await tool("delete_item", { box, id }))?.structuredContent?.deleted).toBe(id);
       expect((await tool("delete_item", { box, id }))?.isError).toBe(true);
-      expect(await json(`/${box}/ls`)).toEqual([]);
+      expect(await json(`/${box}.json`)).toEqual([]);
       const log = (await tool("access_log", { box }))?.structuredContent;
       expect(log?.entries).toContainEqual(expect.objectContaining({ lastMethod: "POST", hits: 1 }));
     });
@@ -261,21 +261,21 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
       await sendText(box, "only once", { burn: "1" });
       const listed = await tool("list_items", { box });
       expect(JSON.stringify(listed)).not.toContain("only once");
-      expect(await (await call(`/${box}/1`)).text()).toBe("only once");
+      expect(await (await call(`/${box}/1/c`)).text()).toBe("only once");
     });
 
     test("explains what it refuses", async () => {
       for (const [name, args] of [
-        ["list_items", { box: "e" }],
+        ["list_items", { box: "a b" }],
         ["list_items", {}],
-        ["send_text", { box: "e#secret", text: "x" }],
+        ["send_text", { box: ".e#secret", text: "x" }],
         ["send_text", { box: fresh(), text: "" }],
         ["send_text", { box: fresh(), text: "x".repeat(config.maxTextBytes + 1) }],
       ] as const) {
         expect((await tool(name, args))?.isError, JSON.stringify(args).slice(0, 60)).toBe(true);
       }
       expect((await legacy("tools/call", { name: "toString" })).error?.code).toBe(-32602);
-      expect((await call("/k/mcp")).status).toBe(405);
+      expect((await call("/.mcp")).status).toBe(405);
       expect((await post([])).status).toBe(400);
     });
 
@@ -288,7 +288,7 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
         params: { name: "send_text", arguments: { box, text: "x" } },
       };
       expect((await post(message, { origin: "https://evil.example" })).status).toBe(403);
-      expect(await json(`/${box}/ls`)).toEqual([]);
+      expect(await json(`/${box}.json`)).toEqual([]);
       expect((await post(message, { origin: "https://claude.ai" })).status).toBe(200);
       expect((await post(message, { origin })).status).toBe(200);
     });

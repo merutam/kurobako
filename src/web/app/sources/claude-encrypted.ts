@@ -18,7 +18,7 @@ type Answer = { site: string; limits: Limits; status: number; type: string; body
 const createRequest = (call: Call) => {
   const known: Partial<Answer> = {};
   const request = async (url: string, { method = "GET", headers, body }: RequestInit = {}) => {
-    const [, id, path] = /\/e\/([^/]+)(\/[^?]*)/.exec(url) ?? [];
+    const [, id, path] = /\/\.e\/([A-Za-z0-9_-]+)([^?]*)/.exec(url) ?? [];
     const sent = body ? await new Response(body).blob() : null;
     const input = {
       id,
@@ -55,7 +55,7 @@ const openBox = async (call: Call, box: string): Promise<Source> => {
   };
   // The first answer tells where the site is: only then can links be made.
   const first = (await modeAt("https://kurobako.invalid")) as Mode;
-  await request(`${first.basePath}/ls`);
+  await request(`${first.basePath}.json`);
   const { site, limits } = known as Answer;
   const mode = (await modeAt(site)) as Mode;
   key = mode.writeKey;

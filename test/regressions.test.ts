@@ -69,7 +69,7 @@ test("login return paths reject browser-normalized external destinations", () =>
 test("atomic storage reservations include concurrent uploads and bodies without Content-Length", async () => {
   await withServer({ MAX_STORAGE_BYTES: "10" }, async (base) => {
     const send = (name: string) =>
-      fetch(`${base}/${name}/new`, {
+      fetch(`${base}/${name}`, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
         body: new ReadableStream({
@@ -99,10 +99,10 @@ test("storage failure before a claim preserves the last read", async () => {
     store.get = async () => {
       throw new Error("Temporary storage failure");
     };
-    expect((await fetch(`${base}/limited/1`)).status).toBe(500);
+    expect((await fetch(`${base}/limited/1/c`)).status).toBe(500);
     store.get = get;
-    expect(await (await fetch(`${base}/limited/1`)).text()).toBe("contents");
-    expect((await fetch(`${base}/limited/1`)).status).toBe(404);
+    expect(await (await fetch(`${base}/limited/1/c`)).text()).toBe("contents");
+    expect((await fetch(`${base}/limited/1/c`)).status).toBe(404);
   });
 });
 
@@ -119,19 +119,16 @@ test("private statistics respect base paths and visitor authentication", async (
         hostname: "127.0.0.1",
       });
       try {
-        const url = `${router.url.origin}/box/stats.json`;
+        const url = `${router.url.origin}/box/.stats.json`;
         expect((await fetch(url)).status).toBe(401);
         expect((await fetch(url, { headers: { Authorization: `Bearer ${key}` } })).status).toBe(
           200,
         );
-        expect((await fetch(`${base}/box/k/internal/stats`)).status).toBe(401);
-        expect(
-          (
-            await fetch(`${base}/box/k/internal/stats`, {
-              headers: { Authorization: `Bearer ${key}` },
-            })
-          ).status,
-        ).toBe(401);
+        expect((await fetch(`${base}/box/.stats.json`)).status).toBe(401);
+        // The router's own key opens the figures, and nothing else.
+        const internal = { headers: { Authorization: "Bearer internal-only" } };
+        expect((await fetch(`${base}/box/.stats.json`, internal)).status).toBe(200);
+        expect((await fetch(`${base}/box/notes.json`, internal)).status).toBe(401);
       } finally {
         await router.stop(true);
       }
@@ -564,7 +561,7 @@ test("a manifest with a non-numeric size is refused", async () => {
       },
     ]);
     const body = new Uint8Array(await new Response(archive).arrayBuffer());
-    expect((await fetch(`${base}/one/import`, { method: "POST", body })).status).toBe(400);
+    expect((await fetch(`${base}/one.import`, { method: "POST", body })).status).toBe(400);
   });
 });
 
@@ -692,13 +689,13 @@ test("restoring merges by change date: names, texts, and never older changes", a
 test("a long text streamed to storage keeps its preview, sent or edited", async () => {
   await withServer({}, async (base) => {
     const long = `first words ${"x".repeat(70_000)}`;
-    const sent = await fetch(`${base}/longtext/new`, {
+    const sent = await fetch(`${base}/longtext`, {
       method: "POST",
       headers: { "Content-Type": "text/plain", "Content-Length": String(long.length) },
       body: long,
     });
     expect(sent.status).toBe(201);
-    const [item] = (await (await fetch(`${base}/longtext/ls`)).json()) as {
+    const [item] = (await (await fetch(`${base}/longtext.json`)).json()) as {
       id: string;
       preview: string;
       createdAt: string;
@@ -715,7 +712,7 @@ test("a long text streamed to storage keeps its preview, sent or edited", async 
       body: edited,
     });
     expect(reply.status).toBe(200);
-    const [after] = (await (await fetch(`${base}/longtext/ls`)).json()) as { preview: string }[];
+    const [after] = (await (await fetch(`${base}/longtext.json`)).json()) as { preview: string }[];
     expect(after?.preview.startsWith("edited words")).toBe(true);
   });
 });

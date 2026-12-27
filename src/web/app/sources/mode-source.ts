@@ -138,7 +138,7 @@ export const modeSource = async ({
   };
   const addressOf =
     mode.addressOf ?? ((id: string) => `${mode.basePath}/${encodeURIComponent(id)}`);
-  const mediaOf = mode.contentsOf ?? addressOf;
+  const mediaOf = mode.contentsOf ?? ((id: string) => `${addressOf(id)}/c`);
 
   const listedText = (raw: Raw) => {
     const key = versionOf(raw);
@@ -180,7 +180,7 @@ export const modeSource = async ({
     items: await Promise.all(items.map(itemOf)),
     url: mode.shareUrl,
     limits: { ...limits, fileBytes: mode.fileLimit(limits.fileBytes) },
-    links: { log: `${base}/log${logHash}`, json: `${base}/ls`, backup: `${base}/zip` },
+    links: { log: `${base}.log${logHash}`, json: `${base}.json`, backup: `${base}.zip` },
     viewUrl: mode.readOnlyUrl,
     readOnly,
     shared: mode.shared,
@@ -230,7 +230,7 @@ export const modeSource = async ({
   return {
     ...(embedded ? { first: await listingOf(embedded, null) } : {}),
     list: told(async () => {
-      const response = await request(`${mode.basePath}/ls`, { cache: "no-store" });
+      const response = await request(`${mode.basePath}.json`, { cache: "no-store" });
       return listingOf(await response.json(), null);
     }),
     watch(_box, onList, onProblem) {
@@ -282,7 +282,7 @@ export const modeSource = async ({
     }),
     shareBox: told(() => mode.createView()),
     visitors: told(async () => {
-      const entries = await (await request(`${mode.basePath}/log.json`)).json();
+      const entries = await (await request(`${mode.basePath}.log.json`)).json();
       return entries.map(
         (entry: Parameters<typeof locationOf>[0] & Visitor & { userAgent: string }) => ({
           ip: entry.ip,

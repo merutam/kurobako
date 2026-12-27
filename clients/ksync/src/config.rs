@@ -73,19 +73,19 @@ impl Default for SyncConfig {
     }
 }
 
-/// The home page's alphabet for random names (src/web/client/pages/home.js): no
-/// capitals, and none of l, o, 0 and 1 to mistake for one another. 32 letters
-/// divide 256, so a byte picks one without bias.
-const RANDOM_ALPHABET: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
+/// Crockford's base32, as the site writes share links and random names
+/// (src/domain/tokens.ts). 32 symbols divide 256, so a byte picks one without
+/// bias.
+const RANDOM_ALPHABET: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 
-/// An encrypted namespace as the home page's Random name makes one: four
-/// groups of four letters, 80 bits, which its strength check knows as random.
+/// An encrypted namespace as the site's Random name makes one: three groups of
+/// five symbols, 75 bits.
 fn random_namespace() -> String {
-    let mut bytes = [0u8; 16];
+    let mut bytes = [0u8; 15];
     rand::fill(&mut bytes);
 
     let groups: Vec<String> = bytes
-        .chunks(4)
+        .chunks(5)
         .map(|group| {
             group
                 .iter()
@@ -94,7 +94,7 @@ fn random_namespace() -> String {
         })
         .collect();
 
-    format!("e#{}", groups.join("-"))
+    format!(".e#{}", groups.join("-"))
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -198,13 +198,13 @@ mod tests {
     use super::{RANDOM_ALPHABET, keep_private, random_namespace, write_private};
 
     #[test]
-    fn random_namespaces_look_like_the_home_pages() {
+    fn random_namespaces_look_like_the_sites() {
         let namespace = random_namespace();
-        let name = namespace.strip_prefix("e#").expect("encrypted");
+        let name = namespace.strip_prefix(".e#").expect("encrypted");
         let groups: Vec<&str> = name.split('-').collect();
-        assert_eq!(groups.len(), 4, "{namespace}");
+        assert_eq!(groups.len(), 3, "{namespace}");
         for group in groups {
-            assert_eq!(group.len(), 4, "{namespace}");
+            assert_eq!(group.len(), 5, "{namespace}");
             assert!(group.bytes().all(|byte| RANDOM_ALPHABET.contains(&byte)), "{namespace}");
         }
         assert_ne!(random_namespace(), namespace);
@@ -217,12 +217,12 @@ mod tests {
         let mode = |path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
 
         let new = dir.join("new.toml");
-        write_private(&new, b"namespace = \"e#secret\"").unwrap();
+        write_private(&new, b"namespace = \".e#secret\"").unwrap();
         assert_eq!(mode(&new), 0o600);
 
         // One others could read is taken back.
         let old = dir.join("old.toml");
-        fs::write(&old, b"namespace = \"e#secret\"").unwrap();
+        fs::write(&old, b"namespace = \".e#secret\"").unwrap();
         fs::set_permissions(&old, fs::Permissions::from_mode(0o644)).unwrap();
         keep_private(&old).unwrap();
         assert_eq!(mode(&old), 0o600);

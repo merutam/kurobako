@@ -66,7 +66,7 @@ describe("shared", () => {
 
   test("points the admin to its logs, which have no page of their own here", async () => {
     const overview = (await (
-      await fetch(`${sharedBase}/k/a/overview`, {
+      await fetch(`${sharedBase}/.admin/overview`, {
         headers: { authorization: `Bearer ${TEST_ADMIN_KEY}` },
       })
     ).json()) as { logsUrl: string | null; logsHint: string | null };

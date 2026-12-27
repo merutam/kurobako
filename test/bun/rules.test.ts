@@ -122,7 +122,7 @@ describe("rules kept in two places", () => {
 
   test("pages Cloudflare serves without the Worker get the Worker's security headers", async () => {
     const headers = await Bun.file(join(import.meta.dir, "..", "..", "public", "_headers")).text();
-    const block = /^\/k\/\*\n((?: {2}.+\n?)+)/m.exec(headers)?.[1] ?? "";
+    const block = /^\/\.\*\n((?: {2}.+\n?)+)/m.exec(headers)?.[1] ?? "";
     const parsed = Object.fromEntries(
       block
         .trim()
@@ -178,29 +178,30 @@ describe("rules kept in two places", () => {
 
   test("the protocol page's test vectors: computed here, and opened by k.mjs", async () => {
     const page = await Bun.file(
-      join(import.meta.dir, "..", "..", "src", "web", "server", "documents", "protocol.html"),
+      join(import.meta.dir, "..", "..", "src", "web", "server", "documents", "protocol.md"),
     ).text();
-    const vector = (name: string) => {
-      const value = new RegExp(`data-vector="${name}">([^<]*)<`).exec(page)?.[1];
-      return defined(value, `the ${name} vector`).replaceAll("&quot;", '"');
-    };
+    const vector = (name: string) =>
+      defined(
+        new RegExp(`^\\| ${name} \\| \`([^\`]*)\` \\|`, "m").exec(page)?.[1],
+        `the ${name} vector`,
+      );
     // Whitespace JavaScript trims (U+3000, U+FEFF) and keeps (U+0085), a
     // decomposed ば, half-width ﾑｹﾞﾝ and ZWJ emoji must all give the same key.
     const typed = "\u3000\uFEFF Koma never leaves くろは\u3099こ 🐈\u200D⬛📦 ﾑｹﾞﾝ♾\uFE0F\u0085 \t";
-    const name = Buffer.from(vector("name"), "hex");
+    const name = Buffer.from(vector("Name"), "hex");
     expect(name.toString("utf8")).toBe(typed.normalize("NFC").trim());
     expect(typed.normalize("NFC").trim().length).toBe(37);
 
     const secret = pbkdf2Sync(name, "kurobako/v4", 600_000, 32, "sha256");
-    expect(secret.toString("hex")).toBe(vector("pbkdf2"));
+    expect(secret.toString("hex")).toBe(vector("K"));
     const derive = (info: string) =>
       Buffer.from(hkdfSync("sha256", secret, Buffer.alloc(0), info, 16));
     const writeKey = derive("kurobako/v4/write");
     const id = createHash("sha256").update(writeKey.toString("base64url")).digest().subarray(0, 16);
     const namespaceKey = derive("kurobako/v4/namespace");
-    expect(id.toString("base64url")).toBe(vector("id"));
-    expect(namespaceKey.toString("hex")).toBe(vector("namespace-key"));
-    expect(writeKey.toString("base64url")).toBe(vector("write-key"));
+    expect(id.toString("base64url")).toBe(vector("Namespace ID"));
+    expect(namespaceKey.toString("hex")).toBe(vector("Namespace key"));
+    expect(writeKey.toString("base64url")).toBe(vector("Write key"));
 
     const seal = (key: Uint8Array, ivStart: number, label: string, plain: Uint8Array) => {
       const iv = Uint8Array.from({ length: 12 }, (_, index) => ivStart + index);
@@ -213,15 +214,15 @@ describe("rules kept in two places", () => {
         cipher.getAuthTag(),
       ]).toString("base64url");
     };
-    const itemKey = Buffer.from(vector("item-key"), "hex");
-    expect(itemKey.toString("base64url")).toBe(vector("item-key-text"));
+    const itemKey = Buffer.from(vector("Item key"), "hex");
+    expect(itemKey.toString("base64url")).toBe(vector("Item key in a link"));
     // AES-KW (RFC 3394), through Web Crypto: Bun's node:crypto has no key wrap.
     const kek = await crypto.subtle.importKey("raw", namespaceKey, "AES-KW", false, ["wrapKey"]);
     const plainKey = await crypto.subtle.importKey("raw", itemKey, "AES-GCM", true, ["encrypt"]);
     const wrapped = await crypto.subtle.wrapKey("raw", plainKey, kek, "AES-KW");
-    expect(Buffer.from(wrapped).toString("base64url")).toBe(vector("wrapped"));
-    expect(seal(itemKey, 0x20, "kurobako/v4/metadata", Buffer.from(vector("metadata")))).toBe(
-      vector("sealed-metadata"),
+    expect(Buffer.from(wrapped).toString("base64url")).toBe(vector("Wrapped item key"));
+    expect(seal(itemKey, 0x20, "kurobako/v4/metadata", Buffer.from(vector("Metadata")))).toBe(
+      vector("Sealed metadata"),
     );
     const sealBody = (key: Buffer, contents: Uint8Array) => {
       const count = Math.ceil(contents.length / 65_536);
@@ -239,37 +240,37 @@ describe("rules kept in two places", () => {
     const bodyKeyBytes = Buffer.from(
       hkdfSync("sha256", itemKey, Buffer.alloc(0), "kurobako/v4/body/0", 16),
     );
-    expect(bodyKeyBytes.toString("hex")).toBe(vector("body-key"));
-    expect(sealBody(bodyKeyBytes, Buffer.from("hello")).toString("base64url")).toBe(vector("body"));
-    const replacementId = vector("replacement-body-id");
+    expect(bodyKeyBytes.toString("hex")).toBe(vector("Body key"));
+    expect(sealBody(bodyKeyBytes, Buffer.from("hello")).toString("base64url")).toBe(vector("Body"));
+    const replacementId = vector("Replacement body ID");
     expect(Buffer.from(replacementId, "base64url")).toEqual(Buffer.alloc(16, 1));
     expect(
-      seal(itemKey, 0x20, "kurobako/v4/metadata", Buffer.from(vector("replacement-metadata"))),
-    ).toBe(vector("sealed-replacement-metadata"));
+      seal(itemKey, 0x20, "kurobako/v4/metadata", Buffer.from(vector("Replacement metadata"))),
+    ).toBe(vector("Sealed replacement metadata"));
     const replacementKey = Buffer.from(
       hkdfSync("sha256", itemKey, Buffer.alloc(0), `kurobako/v4/body/1/${replacementId}`, 16),
     );
-    expect(replacementKey.toString("hex")).toBe(vector("replacement-body-key"));
+    expect(replacementKey.toString("hex")).toBe(vector("Replacement body key"));
     expect(sealBody(replacementKey, Buffer.from("edited")).toString("base64url")).toBe(
-      vector("replacement-body"),
+      vector("Replacement body"),
     );
     const long = Uint8Array.from({ length: 70_000 }, (_, index) => index % 251);
     const longBody = sealBody(bodyKeyBytes, long);
     expect(longBody.byteLength).toBe(70_032);
-    expect(createHash("sha256").update(longBody).digest("hex")).toBe(vector("long-body-sha256"));
+    expect(createHash("sha256").update(longBody).digest("hex")).toBe(vector("Long body's SHA-256"));
 
     // k.mjs agrees: the same ID, and it opens what the page shows.
     const space = await openSealedSpace(typed);
-    expect(space.id).toBe(vector("id"));
-    expect(space.writeKey).toBe(vector("write-key"));
-    const header = `${vector("wrapped")}.${vector("sealed-metadata")}`;
-    const sealedSize = Buffer.from(vector("body"), "base64url").byteLength;
+    expect(space.id).toBe(vector("Namespace ID"));
+    expect(space.writeKey).toBe(vector("Write key"));
+    const header = `${vector("Wrapped item key")}.${vector("Sealed metadata")}`;
+    const sealedSize = Buffer.from(vector("Body"), "base64url").byteLength;
     expect(sealedSize).toBe(21);
     const item = await space.openItem(header, sealedSize);
-    expect(item.keyText).toBe(vector("item-key-text"));
+    expect(item.keyText).toBe(vector("Item key in a link"));
     expect(item.metadata).toEqual({ kind: "text", title: "hello", size: 5, rev: 0 });
-    const opened = await openSharedItem(vector("item-key-text"), header, sealedSize);
-    const body = await opened.open(Buffer.from(vector("body"), "base64url"));
+    const opened = await openSharedItem(vector("Item key in a link"), header, sealedSize);
+    const body = await opened.open(Buffer.from(vector("Body"), "base64url"));
     expect(new TextDecoder().decode(body)).toBe("hello");
     expect(contentSize(70_032)).toBe(70_000);
     expect(new Uint8Array(await opened.open(longBody))).toEqual(long);
@@ -286,12 +287,12 @@ describe("rules kept in two places", () => {
     const replacementKeyJs = await bodyKey(itemKey, 1, replacementId);
     expect(
       new TextDecoder().decode(
-        await openSegments(replacementKeyJs, Buffer.from(vector("replacement-body"), "base64url")),
+        await openSegments(replacementKeyJs, Buffer.from(vector("Replacement body"), "base64url")),
       ),
     ).toBe("edited");
     const replaced = await space.openItem(
-      `${vector("wrapped")}.${vector("sealed-replacement-metadata")}`,
-      Buffer.from(vector("replacement-body"), "base64url").byteLength,
+      `${vector("Wrapped item key")}.${vector("Sealed replacement metadata")}`,
+      Buffer.from(vector("Replacement body"), "base64url").byteLength,
     );
     expect(replaced.metadata).toEqual({
       kind: "text",
@@ -302,27 +303,29 @@ describe("rules kept in two places", () => {
     });
     expect(
       new TextDecoder().decode(
-        await replaced.open(Buffer.from(vector("replacement-body"), "base64url")),
+        await replaced.open(Buffer.from(vector("Replacement body"), "base64url")),
       ),
     ).toBe("edited");
     await expect(bodyKey(itemKey, 1)).rejects.toThrow();
     await expect(bodyKey(itemKey, 0, replacementId)).rejects.toThrow();
     const missingBodyId = seal(itemKey, 0x20, "kurobako/v4/metadata", Buffer.from('{"rev":1}'));
-    await expect(space.openItem(`${vector("wrapped")}.${missingBodyId}`, 22)).rejects.toThrow();
+    await expect(
+      space.openItem(`${vector("Wrapped item key")}.${missingBodyId}`, 22),
+    ).rejects.toThrow();
 
     // Not even contents that read as metadata, which would otherwise pass.
     const lookalike = Buffer.from(JSON.stringify({ filename: "x.exe" }));
     const asMetadata = seal(itemKey, 0x40, "kurobako/v4/metadata", lookalike);
-    expect((await space.openItem(`${vector("wrapped")}.${asMetadata}`, 48)).metadata).toMatchObject(
-      {
-        kind: "file",
-        filename: "x.exe",
-      },
-    );
+    expect(
+      (await space.openItem(`${vector("Wrapped item key")}.${asMetadata}`, 48)).metadata,
+    ).toMatchObject({
+      kind: "file",
+      filename: "x.exe",
+    });
     const asBody = sealBody(bodyKeyBytes, lookalike).toString("base64url");
-    await expect(space.openItem(`${vector("wrapped")}.${asBody}`, 48)).rejects.toThrow();
+    await expect(space.openItem(`${vector("Wrapped item key")}.${asBody}`, 48)).rejects.toThrow();
     await expect(
-      opened.open(Buffer.from(vector("sealed-metadata"), "base64url")),
+      opened.open(Buffer.from(vector("Sealed metadata"), "base64url")),
     ).rejects.toThrow();
   });
 

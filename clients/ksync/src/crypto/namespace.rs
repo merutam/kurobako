@@ -24,7 +24,7 @@ pub fn derive_from_namespace(
     namespace: &str,
 ) -> Result<NamespaceKeys, CryptoError> {
     let secret = namespace
-        .strip_prefix("e#")
+        .strip_prefix(".e#")
         .ok_or(
             CryptoError::InvalidNamespaceName
         )?;

@@ -58,7 +58,7 @@ export const SharedItemPage = ({
       <header class="top">
         <h1>Shared item</h1>
         <p class="intro">
-          <a href={`${url}/ls`}>as JSON</a>
+          <a href={`${url}.json`}>as JSON</a>
         </p>
       </header>
       <main class="main shared" id="item">

@@ -6,14 +6,14 @@ const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const LIMIT_TEST_MS = 60_000;
 const parse = async <T = unknown>(response: Response | Promise<Response>) =>
   (await response).json() as Promise<T>;
-type PublicConfig = { namespace: { pattern: string; reserved: string[] } };
+type PublicConfig = { namespace: { pattern: string } };
 
 export const toolsOf = (harness: Harness) => {
   const { call } = harness;
   const json = async <T = unknown>(path: string, init?: RequestInit) =>
     parse<T>(await call(path, init));
   const sendText = (namespace: string, text: string, headers: Record<string, string> = {}) =>
-    call(`/${namespace}/new`, {
+    call(`/${namespace}`, {
       method: "POST",
       headers: { "content-type": "text/plain; charset=utf-8", ...headers },
       body: text,

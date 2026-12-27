@@ -101,9 +101,8 @@ export type SpaceKind = "plain" | "sealed";
 export type NamespaceRef = { space: SpaceKind; name: string };
 
 export const NAMESPACE_MAX_LENGTH = 64;
-/** Static files and JSON have a dot, which names never do, so they need no entry. */
-export const RESERVED_NAMESPACES = new Set(["e", "i", "k", "v"]);
 
+/** Never a dot: what has one is the server's (domain/routing.ts). */
 export const NAMESPACE_PATTERN = new RegExp(
   `^[a-z0-9](?:[a-z0-9_-]{0,${NAMESPACE_MAX_LENGTH - 2}}[a-z0-9])?$`,
 );
@@ -113,17 +112,13 @@ export const SEALED_NAME_MAX_LENGTH = 256;
 
 export const plainName = (raw: string): string | null => {
   const normalized = raw.trim().toLowerCase();
-  return normalized === raw &&
-    NAMESPACE_PATTERN.test(normalized) &&
-    !RESERVED_NAMESPACES.has(normalized)
-    ? normalized
-    : null;
+  return normalized === raw && NAMESPACE_PATTERN.test(normalized) ? normalized : null;
 };
 export const sealedName = (raw: string): string | null =>
   SEALED_ID_PATTERN.test(raw) ? raw : null;
 
 export const namespacePath = (site: string, { space, name }: NamespaceRef) =>
-  space === "sealed" ? `${site}/e/${name}` : `${site}/${encodeURIComponent(name)}`;
+  space === "sealed" ? `${site}/.e/${name}` : `${site}/${encodeURIComponent(name)}`;
 
 /** The two spaces never collide. */
 export const objectName = ({ space, name }: NamespaceRef) => `${space}:${name}`;

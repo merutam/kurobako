@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Kurobako contributors
 // Source and license: https://github.com/merutam/kurobako
 
-// End-to-end encryption for /e#name namespaces: the one implementation of
-// /k/protocol. Pages import it, and it is a command-line client too (Node 20+
+// End-to-end encryption for /.e#name namespaces: the one implementation of
+// /.protocol. Pages import it, and it is a command-line client too (Node 20+
 // or Bun, no dependencies), taking curl's own options and paths:
 //
 //   curl -O https://<site>/k.mjs
-//   node k.mjs https://<site>/e#<name>/ls
-//   node k.mjs -d 'hello' https://<site>/e#<name>/new
+//   node k.mjs https://<site>/.e#<name>/.json
+//   node k.mjs -d 'hello' https://<site>/.e#<name>
 //
 // PBKDF2 turns the secret name into K; HKDF derives the namespace key and the
 // write key; the ID is a one-way hash of the write key. Salt, iterations and HKDF labels are protocol: changing them makes
@@ -314,7 +314,7 @@ const openWith = async (key, label, sealed) => {
 /** The same name must give the same key on every device and keyboard. */
 export const normalizeSecretName = (name) => name.normalize("NFC").trim();
 
-/** "/" ends the secret name in a link (/e#name/ls), so a name can never contain one. */
+/** "/" ends the secret name in a link (/.e#name/1), so a name can never contain one. */
 export const NAME_PATH_SEPARATOR = "/";
 
 export const secretNameProblem = (name, maxLength) => {
@@ -576,13 +576,13 @@ const openItemWithKey = async (keyText, sealedMetadata, sealedSize) => {
 
 /** The same as the server it comes from, so mismatches can be reported. */
 export const VERSION = "0.9.11";
-export const PROTOCOL = 8;
-// Only when run directly. It reads like curl, with e#<name> in place of the namespace.
+export const PROTOCOL = 9;
+// Only when run directly. It reads like curl, with .e#<name> in place of the namespace.
 
 const HELP_INTRO = `Usage: node k.mjs [options] <link>     (or bun k.mjs, or k from Nix)
 
-curl's requests and options, for Kurobako: e#<name> takes the place of the
-namespace, and k.mjs encrypts and decrypts on the way. Plain links
+curl's requests and options, for Kurobako: .e#<name> takes the place of the
+namespace, what is about it goes after a /, and k.mjs encrypts and decrypts on the way. Plain links
 (<site>/<namespace>/...) are sent as they are.`;
 
 /** Data, not text, so the columns are always aligned. */
@@ -590,52 +590,52 @@ const HELP_SECTIONS = [
   [
     "Reading",
     [
-      ["<site>/e#<name>", "the items, one per line"],
-      ["<site>/e#<name>/ls", "the items as JSON"],
-      ["<site>/e#<name>/1", "an item's contents (1 is the newest, 0 the oldest)"],
-      ["<site>/e#<name>/1.json", "its details and a share link"],
-      ["-OJ <site>/e#<name>/1/d", "saved under its own name"],
-      ["-O <site>/e#<name>", "every item into this folder (overwrites)"],
-      ["<site>/e#<name>/live", "a line per change (new, moved, changed, gone)"],
+      ["<site>/.e#<name>", "the items, one per line"],
+      ["<site>/.e#<name>/.json", "the items as JSON"],
+      ["<site>/.e#<name>/1", "an item's contents (1 is the newest, 0 the oldest)"],
+      ["<site>/.e#<name>/1.json", "its details and a share link"],
+      ["-OJ <site>/.e#<name>/1/d", "saved under its own name"],
+      ["-O <site>/.e#<name>", "every item into this folder (overwrites)"],
+      ["<site>/.e#<name>/.live", "a line per change (new, moved, changed, gone)"],
     ],
   ],
   [
     "Sending and editing",
     [
-      ["-d 'hello' <site>/e#<name>/new", "a text (-d @file, -d @- for stdin)"],
-      ["-T photo.jpg <site>/e#<name>/", "a file"],
-      ["-H burn:1 -d 'once' <site>/e#<name>/new", "deleted by its first read"],
-      ["-H Reads:3 -H Expires-In:3600 -d 'hi' <site>/e#<name>/new", "three reads, one hour"],
-      ["-d 'changed' <site>/e#<name>/1/e", "edits a text, if unchanged meanwhile"],
-      ["-d 'new name' <site>/e#<name>/1/n", "renames it (empty: a text's default)"],
-      ["-X DELETE <site>/e#<name>/1", "deletes it"],
+      ["-d 'hello' <site>/.e#<name>", "a text (-d @file, -d @- for stdin)"],
+      ["-T photo.jpg <site>/.e#<name>/", "a file"],
+      ["-H burn:1 -d 'once' <site>/.e#<name>", "deleted by its first read"],
+      ["-H Reads:3 -H Expires-In:3600 -d 'hi' <site>/.e#<name>", "three reads, one hour"],
+      ["-d 'changed' <site>/.e#<name>/1/e", "edits a text, if unchanged meanwhile"],
+      ["-d 'new name' <site>/.e#<name>/1/n", "renames it (empty: a text's default)"],
+      ["-X DELETE <site>/.e#<name>/1", "deletes it"],
     ],
   ],
   [
     "Sharing",
     [
-      ["<site>/e#<name>/1/s", "a link to it alone, with its key"],
-      ["-X POST <site>/e#<name>/views", "a read-only shared view"],
-      ["<site>/e#<name>/views", "its shared views"],
-      ["<site>/i/<token>#<key>", "a shared item; /ls for JSON"],
-      ["<site>/v/<token>#<view-key>", "a shared view, one line per item; /ls for JSON"],
-      ["<site>/v/<token>#<view-key>/2", "one of its items, as in a namespace (/c, /d, .json, /s)"],
+      ["<site>/.e#<name>/1/s", "a link to it alone, with its key"],
+      ["-X POST <site>/.e#<name>/.views", "a read-only shared view"],
+      ["<site>/.e#<name>/.views", "its shared views"],
+      ["<site>/.i/<token>#<key>", "a shared item; <token>.json# for its details"],
+      ["<site>/.v/<token>#<view-key>", "a shared view, one line per item; <token>.json# for JSON"],
+      ["<site>/.v/<token>#<view-key>/2", "one of its items, as in a namespace (/c, /d, .json, /s)"],
     ],
   ],
   [
     "Media",
     [
-      ["<site>/e#<name>/1 | mpv -", "streams as it arrives"],
-      ["play <site>/e#<name>/1", "plays it in mpv, seeking included"],
-      ["serve <site>/e#<name>/1", "a local address for any player"],
+      ["<site>/.e#<name>/1 | mpv -", "streams as it arrives"],
+      ["play <site>/.e#<name>/1", "plays it in mpv, seeking included"],
+      ["serve <site>/.e#<name>/1", "a local address for any player"],
     ],
   ],
   [
     "Offline backups",
     [
-      ["./backup/ls", "an extracted plain backup"],
+      ["./backup/.json", "an extracted plain backup"],
       ["./backup/plain/<ns>/1", "one namespace of a full backup"],
-      ["'./backup#<name>/ls'", "an extracted encrypted backup, decrypted"],
+      ["'./backup#<name>/.json'", "an extracted encrypted backup, decrypted"],
       ["-O './backup#<name>'", "exports it"],
       ["'./backup/.../<id>.sealed#<name>'", "decrypts one item"],
     ],
@@ -701,15 +701,14 @@ const ITEM_PATTERN = /^(?:0|[1-9][0-9]{0,3}|[a-z]{6})$/;
 const BURN_VALUES = new Set(["1", "true", "yes"]);
 const FIXED_PATHS = new Set([
   "",
-  "ls",
-  "new",
-  "log",
-  "log.json",
-  "live",
-  "zip",
-  "tar",
-  "import",
-  "views",
+  ".json",
+  ".live",
+  ".log",
+  ".log.json",
+  ".views",
+  ".zip",
+  ".tar",
+  ".import",
 ]);
 
 const runningAsScript = async () => {
@@ -833,16 +832,17 @@ const parseArgs = (args) => {
   return link === null ? null : { link, options };
 };
 
+/** What is about the link itself may also come after its key, as after a namespace's name: #key/.json. */
 const splitSharedFragment = (fragment) => {
   const decoded = decodeURIComponent(fragment);
   const slash = decoded.indexOf("/");
   return slash === -1
     ? { keyText: decoded, suffix: "" }
-    : { keyText: decoded.slice(0, slash), suffix: decoded.slice(slash) };
+    : { keyText: decoded.slice(0, slash), suffix: decoded.slice(slash).replace(/^\/(?=\.)/, "") };
 };
 
 const parseLink = (text) => {
-  // What is left of "$BOX/e#name" when BOX is empty.
+  // What is left of "$BOX/.e#name" when BOX is empty.
   if (text.startsWith("/")) {
     throw new Error(
       `"${text}" has no site in front: the variable before it may be empty. A link looks like https://<site>${text}.`,
@@ -851,7 +851,7 @@ const parseLink = (text) => {
   const url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
   const fragment = url.hash.slice(1);
   // A site may live under a path (https://example.com/k).
-  const sealed = /^((?:\/[^/]+)*)\/e$/.exec(url.pathname);
+  const sealed = /^((?:\/[^/]+)*)\/\.e$/.exec(url.pathname);
   if (sealed && fragment) {
     const { name, path } = splitFragment(fragment);
     const site = `${url.origin}${sealed[1]}`;
@@ -859,24 +859,24 @@ const parseLink = (text) => {
     if (problem) throw new Error(problem);
     return { kind: "sealed", site, name, path };
   }
-  const shared = /^((?:\/[^/]+)*)\/i\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
+  const shared = /^((?:\/[^/]+)*)\/\.i\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
   if (shared && fragment) {
     const key = splitSharedFragment(fragment);
     if (shared[3] && key.suffix) throw new Error("Use one path, before or after #.");
     return {
       kind: "shared",
-      base: `${url.origin}${shared[1]}/i/${shared[2]}`,
+      base: `${url.origin}${shared[1]}/.i/${shared[2]}`,
       suffix: (key.suffix || shared[3] || "") + url.search,
       keyText: key.keyText,
     };
   }
-  const view = /^((?:\/[^/]+)*)\/v\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
+  const view = /^((?:\/[^/]+)*)\/\.v\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
   if (view) {
     const key = splitSharedFragment(fragment);
     if (view[3] && key.suffix) throw new Error("Use one path, before or after #.");
     return {
       kind: "view",
-      base: `${url.origin}${view[1]}/v/${view[2]}`,
+      base: `${url.origin}${view[1]}/.v/${view[2]}`,
       suffix: (key.suffix || view[3] || "") + url.search,
       keyText: key.keyText,
     };
@@ -1244,7 +1244,7 @@ export const textDownloadName = (title, id = "shared") => {
 // ============================================================================
 
 const openList = async (space, site) => {
-  const items = await (await call(`${site}/e/${space.id}/ls`)).json();
+  const items = await (await call(`${site}/.e/${space.id}.json`)).json();
   return Promise.all(
     items.map(async (item, index) => {
       const opened = await space.openItem(item.metadata, item.size).catch(() => null);
@@ -1252,7 +1252,7 @@ const openList = async (space, site) => {
         number: index + 1,
         item,
         opened,
-        contentUrl: `${site}/e/${space.id}/${item.id}`,
+        contentUrl: `${site}/.e/${space.id}/${item.id}/c`,
       };
     }),
   );
@@ -1511,7 +1511,7 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
     else console.log(itemsTable(entries.map(tableJson)));
     return;
   }
-  if (path === "ls") {
+  if (path === ".json") {
     const listingOptions = {
       summary: new URLSearchParams(query).has("summary"),
       // A backup does not record the server's inline limit; ?summary still asks for a preview.
@@ -1695,7 +1695,7 @@ const localRequest = async (text, options) => {
   if (matching.length > 1) throw new Error("Ambiguous namespace path in backup manifest.");
   if (!matching.length && choices.length > 1) {
     throw new Error(
-      "This backup has several plain namespaces; choose one as '<backup>/plain/<namespace>/ls'.",
+      "This backup has several plain namespaces; choose one as '<backup>/plain/<namespace>/.json'.",
     );
   }
   const choice = matching[0] ?? choices[0];
@@ -1731,7 +1731,7 @@ const localRequest = async (text, options) => {
 // ============================================================================
 
 const send = async (space, site, options, filename) => {
-  const base = `${site}/e/${space.id}`;
+  const base = `${site}/.e/${space.id}`;
   let contents;
   let metadata;
   if (options.upload !== null) {
@@ -1742,7 +1742,7 @@ const send = async (space, site, options, filename) => {
     const title = options.limited ? "" : defaultTextName(decoder.decode(contents));
     metadata = { kind: "text", title, size: contents.byteLength };
   }
-  const status = await (await call(`${base}/views`)).json();
+  const status = await (await call(`${base}.views`)).json();
   const active = status.views.find((view) => view.active);
   const { header, body, keyText } = await space.sealItem(contents, metadata);
   const viewHeaders = active
@@ -1752,7 +1752,7 @@ const send = async (space, site, options, filename) => {
       }
     : {};
   const item = await (
-    await call(`${base}/new`, {
+    await call(base, {
       method: "POST",
       headers: {
         ...Object.fromEntries(
@@ -1772,7 +1772,7 @@ const send = async (space, site, options, filename) => {
     metadata.kind === "text"
       ? textJson(decoder.decode(contents), metadata.size, {
           burn: options.limited,
-          inlineLimit: await inlineLimitOf(`${base}/new`),
+          inlineLimit: await inlineLimitOf(base),
         })
       : {};
   printJson({ ...itemJson(item, metadata), ...text });
@@ -1782,7 +1782,7 @@ const describeEntry = async (entry, base) => {
   const described = await (await call(`${base}/${entry.item.id}.json`)).json();
   return {
     ...(await entryJson(entry, {
-      inlineLimit: await inlineLimitOf(`${base}/ls`),
+      inlineLimit: await inlineLimitOf(base),
     })),
     position: described.position,
     shareUrl: `${described.shareUrl}#${entry.opened.keyText}`,
@@ -1803,7 +1803,7 @@ const rename = async (space, site, selector, given) => {
   }
   const header = await entry.opened.withMetadata(changes);
   const item = await (
-    await call(`${site}/e/${space.id}/${entry.item.id}/n`, {
+    await call(`${site}/.e/${space.id}/${entry.item.id}/n`, {
       method: "POST",
       headers: {
         "X-Sealed-Metadata": header,
@@ -1821,7 +1821,7 @@ const rename = async (space, site, selector, given) => {
   };
   printJson(
     await entryJson(renamed, {
-      inlineLimit: await inlineLimitOf(`${site}/e/${space.id}/ls`),
+      inlineLimit: await inlineLimitOf(`${site}/.e/${space.id}`),
     }),
   );
 };
@@ -1838,7 +1838,7 @@ const edit = async (space, site, selector, options) => {
       : entry.opened.metadata.title;
   const replacement = await entry.opened.withContents(contents, { title });
   const item = await (
-    await call(`${site}/e/${space.id}/${entry.item.id}/e`, {
+    await call(`${site}/.e/${space.id}/${entry.item.id}/e`, {
       method: "POST",
       headers: {
         "Content-Type": "application/octet-stream",
@@ -1851,7 +1851,7 @@ const edit = async (space, site, selector, options) => {
   printJson({
     ...itemJson(item, replacement.metadata),
     ...textJson(decoder.decode(contents), contents.byteLength, {
-      inlineLimit: await inlineLimitOf(`${site}/e/${space.id}/ls`),
+      inlineLimit: await inlineLimitOf(`${site}/.e/${space.id}`),
     }),
   });
 };
@@ -1862,15 +1862,15 @@ const edit = async (space, site, selector, options) => {
 
 /** As the plain API answers, so the same commands work on both. */
 const sealedRequest = async ({ site, name, path: fullPath }, options) => {
-  await requireProtocol(`${site}/e`);
+  await requireProtocol(`${site}/.e`);
   const { path, query, first, second, extra } = parseNamespacePath(fullPath);
   const space = await openSealedSpace(name);
   namespaceWriteKey = space.writeKey;
-  const base = `${site}/e/${space.id}`;
+  const base = `${site}/.e/${space.id}`;
   const { method } = options;
   const sending = options.data !== null || options.upload !== null;
 
-  if (path === "live" && method === "GET") {
+  if (path === ".live" && method === "GET") {
     return watchLive(base, async (item) => {
       try {
         const { metadata } = await space.openItem(item.metadata, item.size);
@@ -1881,8 +1881,8 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     });
   }
 
-  if (path === "views" && method === "GET") {
-    const status = await (await call(`${base}/views`)).json();
+  if (path === ".views" && method === "GET") {
+    const status = await (await call(`${base}.views`)).json();
     return printJson({
       ...status,
       views: await Promise.all(
@@ -1894,8 +1894,8 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     });
   }
 
-  if (path === "views" && method === "POST" && !sending) {
-    const status = await (await call(`${base}/views`)).json();
+  if (path === ".views" && method === "POST" && !sending) {
+    const status = await (await call(`${base}.views`)).json();
     const viewId = newViewId();
     const entries = await Promise.all(
       status.items.map(async (item) => {
@@ -1907,7 +1907,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       }),
     );
     const created = await (
-      await call(`${base}/views`, {
+      await call(`${base}.views`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1923,33 +1923,27 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     });
   }
 
-  // Kept, so old commands get a clear error.
-  if (path === "lock" && (method === "POST" || method === "DELETE")) {
-    const response = await call(`${base}/lock`, { method });
-    return printJson(await response.json());
-  }
-
   // Items stay encrypted in backups, so they pass through as they are.
-  if (path === "import" && sending && (method === "POST" || method === "PUT")) {
+  if (path === ".import" && sending && (method === "POST" || method === "PUT")) {
     const body = options.data !== null ? await dataBytes(options) : await readInput(options.upload);
-    const response = await call(`${base}/import`, { method: "POST", body });
+    const response = await call(`${base}.import`, { method: "POST", body });
     return printJson(await response.json());
   }
-  if ((path === "zip" || path === "tar") && method === "GET") {
-    const url = `${base}/${path}${query ? `?${query}` : ""}`;
+  if ((path === ".zip" || path === ".tar") && method === "GET") {
+    const url = `${base}${path}${query ? `?${query}` : ""}`;
     const response = await call(url);
     const disposition = response.headers.get("content-disposition") ?? "";
     return deliver({
       options,
       isText: false,
-      ownName: safeName(contentDispositionName(disposition), `backup.${path}`),
-      urlName: path,
+      ownName: safeName(contentDispositionName(disposition), `backup${path}`),
+      urlName: `backup${path}`,
       load: async () => new Uint8Array(await response.arrayBuffer()),
     });
   }
 
   if (sending) {
-    if (options.data !== null && path === "new" && method === "POST")
+    if (options.data !== null && path === "" && method === "POST")
       return send(space, site, options);
     if (options.data !== null && second === "e" && !FIXED_PATHS.has(first) && !extra.length) {
       return edit(space, site, first, options);
@@ -1959,13 +1953,13 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     }
     if (
       options.upload !== null &&
-      (path === "new" || second === undefined) &&
+      second === undefined &&
       !ITEM_PATTERN.test(first) &&
-      first !== "ls"
+      (first === "" || !FIXED_PATHS.has(first))
     ) {
-      return send(space, site, options, path === "new" ? "" : first);
+      return send(space, site, options, first);
     }
-    throw new Error("Send texts with -d to <link>/new, files with -T to <link>/.");
+    throw new Error("Send texts with -d to <link>, files with -T to <link>/.");
   }
 
   if (path === "" && method === "GET") {
@@ -1974,19 +1968,17 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       ? saveAll(entries, options)
       : console.log(itemsTable(entries.map(tableJson)));
   }
-  if (path === "ls" && method === "GET") {
+  if (path === ".json" && method === "GET") {
     const entries = await openList(space, site);
     const options = {
       summary: new URLSearchParams(query).has("summary"),
-      inlineLimit: await inlineLimitOf(`${base}/ls`),
+      inlineLimit: await inlineLimitOf(base),
     };
     return printJson(await entriesJson(entries, options));
   }
-  if (path === "log" || path === "log.json") {
+  if (path === ".log" || path === ".log.json") {
     return writeStdout(
-      new Uint8Array(
-        await (await call(`${base}/${path}`, undefined, { page: true })).arrayBuffer(),
-      ),
+      new Uint8Array(await (await call(`${base}${path}`, undefined, { page: true })).arrayBuffer()),
     );
   }
   if (first.endsWith(".json") && second === undefined && method === "GET") {
@@ -2032,20 +2024,13 @@ const sharedRequest = async ({ base, suffix, keyText }, options) => {
   await requireProtocol(base);
   const item = await (await call(`${base}.json`)).json();
   const opened = await openSharedItem(keyText, item.metadata, item.size);
-  if (suffix === ".json") return printJson(itemJson(item, opened.metadata));
-  const [path, query = ""] = suffix.split("?", 2);
   const entry = {
     item: { ...item, id: base.split("/").pop() },
     opened,
     contentUrl: `${base}/c`,
   };
-  if (path === "/ls") {
-    return printJson(
-      await entriesJson([entry], {
-        summary: new URLSearchParams(query).has("summary"),
-        inlineLimit: await inlineLimitOf(`${base}/ls`),
-      }),
-    );
+  if (suffix === ".json") {
+    return printJson(await entryJson(entry, { inlineLimit: await inlineLimitOf(base) }));
   }
   if (!["", "/c", "/d"].includes(suffix)) throw new Error(`Unknown path "${suffix}".`);
   return deliverEntry(entry, options, suffix ? suffix.slice(1) : base.split("/").pop());
@@ -2053,14 +2038,14 @@ const sharedRequest = async ({ base, suffix, keyText }, options) => {
 
 /** Every entry of a view, opened: encrypted ones with the key each envelope holds. */
 const openView = async (base, keyText) => {
-  const view = await (await call(`${base}.json`)).json();
-  const entries = await Promise.all(
-    view.entries.map(async ({ url, item, envelope }, index) => {
-      const contentUrl = `${new URL(base).origin}${url}/c`;
-      const id = url.split("/").pop();
+  const items = await (await call(`${base}.json`)).json();
+  return Promise.all(
+    items.map(async ({ viewId, envelope, ...item }, index) => {
+      const { id } = item;
+      const contentUrl = `${base.slice(0, base.lastIndexOf("/.v/"))}/.i/${id}/c`;
       if (item.kind !== "sealed") return plainEntry({ ...item, id }, index, contentUrl);
       if (!keyText) throw new Error("Incomplete shared view link: missing the key after #.");
-      const itemKey = await openViewEntry(view.viewId, keyText, envelope);
+      const itemKey = await openViewEntry(viewId, keyText, envelope);
       return {
         number: index + 1,
         item: { ...item, id },
@@ -2069,7 +2054,6 @@ const openView = async (base, keyText) => {
       };
     }),
   );
-  return { view, entries };
 };
 
 /** As in a namespace: a position (1 is the first, 0 the last) or the entry's own token. */
@@ -2090,22 +2074,15 @@ const viewEntryLink = (entry) => {
 const viewRequest = async ({ base, suffix, keyText }, options) => {
   if (options.method !== "GET") throw new Error("A shared view can only be read.");
   await requireProtocol(base);
-  const { view, entries } = await openView(base, keyText);
+  const entries = await openView(base, keyText);
   const [path, query = ""] = suffix.split("?", 2);
-  if (path === "/ls") {
+  if (path === ".json") {
     return printJson(
       await entriesJson(entries, {
         summary: new URLSearchParams(query).has("summary"),
-        inlineLimit: await inlineLimitOf(`${base}/ls`),
+        inlineLimit: await inlineLimitOf(base),
       }),
     );
-  }
-  if (path === ".json") {
-    return printJson({
-      active: view.active,
-      createdAt: view.createdAt,
-      items: await entriesJson(entries),
-    });
   }
   if (path === "") {
     if (options.remoteName) return saveAll(entries, options);
@@ -2118,7 +2095,7 @@ const viewRequest = async ({ base, suffix, keyText }, options) => {
   if (rest === ".json") {
     return printJson({
       ...(await entryJson(entry, {
-        inlineLimit: await inlineLimitOf(`${base}/ls`),
+        inlineLimit: await inlineLimitOf(base),
       })),
       position: entry.number,
       shareUrl: viewEntryLink(entry),
@@ -2147,7 +2124,7 @@ const isNamespace = async (url) => {
 
 /**
  * For scripts (`while read -r event id name`): new, moved, changed, gone.
- * Connects before fetching /ls, so nothing between the two is missed.
+ * Connects before fetching the list, so nothing between the two is missed.
  */
 const watchLive = async (base, nameOf) => {
   if (typeof WebSocket === "undefined") {
@@ -2158,7 +2135,7 @@ const watchLive = async (base, nameOf) => {
     pong: "pong",
     pingSeconds: 60,
   };
-  const address = `${base.replace(/^http/, "ws")}/live`;
+  const address = `${base.replace(/^http/, "ws")}.live`;
   const accessKey = globalThis.process?.env?.KUROBAKO_KEY;
   const print = (line) => process.stdout.write(`${line}\n`);
   let known = null;
@@ -2194,7 +2171,7 @@ const watchLive = async (base, nameOf) => {
   };
 
   const bootstrap = async () => {
-    const response = await call(`${base}/ls?summary`);
+    const response = await call(`${base}.json?summary`);
     const items = await response.json();
     const nextRevision = Number(response.headers.get("X-Queue-Revision") ?? 0);
     if (nextRevision >= revision) await apply(items, nextRevision);
@@ -2273,21 +2250,21 @@ const watchLive = async (base, nameOf) => {
 // ============================================================================
 
 const plainRequest = async ({ url }, options) => {
-  const watched = url.replace(/\/live\/?$/, "");
+  const watched = url.replace(/\.live\/?$/, "");
   if (options.method === "GET" && watched !== url && (await isNamespace(watched))) {
     return watchLive(watched, (item) => item.name ?? item.filename ?? "");
   }
-  // The bare namespace is a page; here it lists the items, like e#<name>.
+  // The bare namespace is a page; here it lists the items, like .e#<name>.
   if (options.method === "GET" && (await isNamespace(url))) {
     const base = url.replace(/\/$/, "");
     if (options.remoteName) {
-      const items = await (await call(`${base}/ls`)).json();
+      const items = await (await call(`${base}.json`)).json();
       return saveAll(
-        items.map((item, index) => plainEntry(item, index, `${base}/${item.id}`)),
+        items.map((item, index) => plainEntry(item, index, `${base}/${item.id}/c`)),
         options,
       );
     }
-    const items = await (await call(`${base}/ls?summary`)).json();
+    const items = await (await call(`${base}.json?summary`)).json();
     return console.log(itemsTable(items));
   }
   const headers = Object.fromEntries(
@@ -2303,7 +2280,7 @@ const plainRequest = async ({ url }, options) => {
     headers["Content-Type"] ??= "application/x-www-form-urlencoded";
     // Edits need If-Match; fetch it unless given, so the command stays curl-like.
     if (
-      /\/e\/?$/.test(new URL(target).pathname) &&
+      /\/[^/]+\/[^/]+\/e\/?$/.test(new URL(target).pathname) &&
       !Object.keys(headers).some((name) => name.toLowerCase() === "if-match")
     ) {
       const itemUrl = target.replace(/\/e\/?(?:\?.*)?$/, ".json");
@@ -2375,9 +2352,9 @@ const MEDIA_HELP_SECTIONS = [
   [
     "Item links",
     [
-      ["<site>/e#<name>/<item>", "an encrypted namespace's item"],
-      ["<site>/v/<token>#<view-key>/<item>", "an item of a shared view"],
-      ["<site>/i/<token>#<key>", "a shared item"],
+      ["<site>/.e#<name>/<item>", "an encrypted namespace's item"],
+      ["<site>/.v/<token>#<view-key>/<item>", "an item of a shared view"],
+      ["<site>/.i/<token>#<key>", "a shared item"],
       ["<site>/<namespace>/<item>", "a plain namespace's item"],
     ],
   ],
@@ -2424,7 +2401,7 @@ const playable = async (link) => {
     const item = await (await call(`${url}.json`)).json();
     return plainPlayable(
       item,
-      `${url.slice(0, url.lastIndexOf("/"))}/${encodeURIComponent(item.id)}`,
+      `${url.slice(0, url.lastIndexOf("/"))}/${encodeURIComponent(item.id)}/c`,
     );
   }
 
@@ -2438,13 +2415,13 @@ const playable = async (link) => {
     contentUrl = `${target.base}/c`;
   } else if (target.kind === "view") {
     const selector = /^\/([^/]+?)(?:\/[cd])?$/.exec(target.suffix.split("?")[0]);
-    if (!selector) throw new Error("serve and play take one item: <site>/v/<token>#<key>/<item>.");
+    if (!selector) throw new Error("serve and play take one item: <site>/.v/<token>#<key>/<item>.");
     await requireProtocol(target.base);
-    const entry = viewEntry((await openView(target.base, target.keyText)).entries, selector[1]);
+    const entry = viewEntry(await openView(target.base, target.keyText), selector[1]);
     if (!entry.opened.bodyKey) return plainPlayable(entry.item, entry.contentUrl);
     ({ item, opened, contentUrl } = entry);
   } else {
-    await requireProtocol(`${target.site}/e`);
+    await requireProtocol(`${target.site}/.e`);
     const { first, second, extra } = parseNamespacePath(target.path);
     if (
       !first ||
@@ -2452,7 +2429,7 @@ const playable = async (link) => {
       extra.length ||
       !["c", "d", undefined].includes(second)
     ) {
-      throw new Error("serve and play take one item's link: <site>/e#<name>/<item>.");
+      throw new Error("serve and play take one item's link: <site>/.e#<name>/<item>.");
     }
     const space = await openSealedSpace(target.name);
     const entry = await findEntry(space, target.site, first);

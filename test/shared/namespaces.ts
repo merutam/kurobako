@@ -8,7 +8,7 @@ import { parse, png, type Tools } from "./tools";
 
 export const namespacesTests = (harness: Harness, tools: Tools) => {
   const { describe, test, expect, call, storedFiles, config } = harness;
-  const { json, sendText, shareLink, fresh, freshSealedId, freshSealedSpace } = tools;
+  const { json, sendText, shareLink, fresh, freshSealedSpace } = tools;
   test("limited-read texts cannot acquire a public name through rename", async () => {
     const ns = fresh();
     const sent = await sendText(ns, "hidden", { Reads: "2" });
@@ -19,32 +19,9 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       body: "public",
     });
     expect(reply.status).toBe(400);
-    expect(await json(`/${ns}/ls`)).not.toContainEqual(expect.objectContaining({ name: "public" }));
-  });
-
-  describe("retired namespace locks", () => {
-    test("refuses locks in both spaces", async () => {
-      const plain = fresh("lock");
-      const sealed = freshSealedId();
-      const attempts: Record<string, string>[] = [{}, { "write-key": "arbitrary" }];
-      for (const path of [`/${plain}`, `/e/${sealed}`]) {
-        for (const headers of attempts) {
-          const response = await call(`${path}/lock`, { method: "POST", headers });
-          expect(response.status).toBe(503);
-          expect(await response.json()).toEqual({
-            error: "Namespace locks are not part of this protocol.",
-          });
-        }
-        expect((await call(`${path}/ls`)).headers.get("locked")).toBeNull();
-      }
-    });
-
-    test("refusing a lock does not prevent ordinary writes", async () => {
-      const ns = fresh("lock");
-      await sendText(ns, "someone's");
-      expect((await call(`/${ns}/lock`, { method: "POST" })).status).toBe(503);
-      expect((await sendText(ns, "still open")).status).toBe(201);
-    });
+    expect(await json(`/${ns}.json`)).not.toContainEqual(
+      expect.objectContaining({ name: "public" }),
+    );
   });
 
   describe("plain namespaces", () => {
@@ -151,7 +128,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
 
       // A burn-after-reading video is read whole, once, whatever is asked.
       await call(`/${ns}/once.mp4`, { method: "PUT", headers: { burn: "1" }, body: mp4 });
-      const once = await call(`/${ns}/1`, { headers: { range: "bytes=0-1" } });
+      const once = await call(`/${ns}/1/c`, { headers: { range: "bytes=0-1" } });
       expect(once.status).toBe(200);
       expect(once.headers.get("accept-ranges")).toBeNull();
       expect(new Uint8Array(await once.arrayBuffer())).toEqual(mp4);
@@ -191,20 +168,20 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
     test("lists only the newest items with ?limit", async () => {
       const ns = fresh("limit");
       for (const text of ["one", "two", "three"]) await sendText(ns, text);
-      const top = await call(`/${ns}/ls?summary&limit=1`);
+      const top = await call(`/${ns}.json?summary&limit=1`);
       expect(top.headers.get("x-queue-revision")).toBeTruthy();
       expect((await parse<Item[]>(top)).map((item) => item.text)).toEqual(["three"]);
-      expect(await json<Item[]>(`/${ns}/ls?limit=2`)).toHaveLength(2);
-      expect(await json<Item[]>(`/${ns}/ls?limit=50`)).toHaveLength(3);
+      expect(await json<Item[]>(`/${ns}.json?limit=2`)).toHaveLength(2);
+      expect(await json<Item[]>(`/${ns}.json?limit=50`)).toHaveLength(3);
       for (const bad of ["0", "-1", "two", "1.5"]) {
-        expect((await call(`/${ns}/ls?limit=${bad}`)).status).toBe(400);
+        expect((await call(`/${ns}.json?limit=${bad}`)).status).toBe(400);
       }
     });
 
     test("takes what curl sends by hand", async () => {
       const ns = fresh();
-      // curl -d "typed text" <site>/<ns>/new
-      const typed = await json(`/${ns}/new`, {
+      // curl -d "typed text" <site>/<ns>
+      const typed = await json(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: "typed text",
@@ -222,7 +199,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await call(`/${ns}/3`)).status).toBe(404);
       // GET or POST, by position or ID: the same link.
       const shared = await shareLink(`/${ns}/1/s`);
-      expect(shared).toMatch(/^\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/);
+      expect(shared).toMatch(/^\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/);
       expect(await shareLink(`/${ns}/${put.id}/s`, { method: "POST" })).toBe(shared);
       expect(new Uint8Array(await (await call(`/${ns}/1`)).arrayBuffer())).toEqual(png);
       expect((await call(`/${ns}/1/d`)).headers.get("content-disposition")).toContain(
@@ -253,9 +230,9 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       type Described = Item & { position: number; shareUrl: string };
       const byPosition = await json<Described>(`/${ns}/2.json`);
       expect(byPosition).toMatchObject({ id: first.id, position: 2, text: "first" });
-      expect(byPosition.shareUrl.startsWith(`${harness.origin}/i/`)).toBe(true);
+      expect(byPosition.shareUrl.startsWith(`${harness.origin}/.i/`)).toBe(true);
       expect(byPosition.shareUrl).toMatch(
-        /\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/,
+        /\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/,
       );
       // The same link every time, and the same one …/s gives.
       expect((await json<Described>(`/${ns}/${first.id}.json`)).shareUrl).toBe(byPosition.shareUrl);
@@ -265,8 +242,50 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const burning = await json<Described>(`/${ns}/1.json`);
       expect(burning).toMatchObject({ position: 1, burn: true });
       expect(burning.text).toBeUndefined();
-      expect(await (await call(`/${ns}/1`)).text()).toBe("hidden");
+      expect(await (await call(`/${ns}/1/c`)).text()).toBe("hidden");
       expect((await call(`/${ns}/9.json`)).status).toBe(404);
+    });
+
+    test("what is about a namespace never hides an item, whatever its name", async () => {
+      const ns = fresh();
+      const names = ["ls", "new", "log", "live", "views", "zip", "import", "e", "ls.json"];
+      for (const name of names) {
+        await call(`/${ns}/${name}`, { method: "PUT", body: `file ${name}` });
+      }
+      for (const name of names) {
+        expect(await (await call(`/${ns}/${name}`)).text(), name).toBe(`file ${name}`);
+      }
+      // The server's paths of before are names like any other.
+      for (const box of ["e", "i", "k", "v"]) {
+        expect((await sendText(box, "mine")).status).toBe(201);
+        expect(await (await call(`/${box}/1`)).text()).toBe("mine");
+      }
+    });
+
+    test("reads as Markdown: a section for each item, with links to the files", async () => {
+      const ns = fresh();
+      await sendText(ns, "# not a title\n```\ncode\n```", { "X-Text-Name": "notes.md" });
+      await call(`/${ns}/a_b.png`, { method: "PUT", body: png });
+      await call(`/${ns}/data.bin`, { method: "PUT", body: "bytes" });
+      await sendText(ns, "hidden words", { Burn: "1" });
+      const items = await json<Item[]>(`/${ns}.json`);
+      const response = await call(`/${ns}.md`);
+      expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+      const text = await response.text();
+      const url = `${harness.origin}/${ns}`;
+      expect(text.startsWith(`# /${ns}\n\n4 items, newest first.\n`)).toBe(true);
+      expect(text.match(/^## .+$/gm)).toEqual([
+        "## 1. Text",
+        "## 2. data.bin",
+        "## 3. a\\_b.png",
+        "## 4. notes.md",
+      ]);
+      expect(text).not.toContain("hidden words");
+      expect(text).toContain(`[Download](${url}/${items[1]?.id}/d)`);
+      expect(text).toContain(`![a\\_b.png](${url}/${items[2]?.id}/c)`);
+      // Fenced with more than the text's own fences.
+      expect(text).toContain("````md\n# not a title\n```\ncode\n```\n````");
+      expect(await (await call(`/${fresh()}.md`)).text()).toContain("Nothing is here.");
     });
 
     test("a plain namespace's page comes with its queue", async () => {
@@ -274,7 +293,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       await sendText(ns, "visible on first paint");
       const page = await (await call(`/${ns}`)).text();
       // So the page fetches nothing to start.
-      const listed = await call(`/${ns}/ls?summary`);
+      const listed = await call(`/${ns}.json?summary`);
       const embedded = /<script type="application\/json" id="queue-data">(.*?)<\/script>/s.exec(
         page,
       )?.[1];
@@ -300,7 +319,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const ns = fresh();
       await sendText(ns, "slash");
       expect((await call(`/${ns}/`)).status).toBe(200);
-      expect(await json<Item[]>(`/${ns}/ls/`)).toHaveLength(1);
+      expect(await json<Item[]>(`/${ns}.json/`)).toHaveLength(1);
       expect(await (await call(`/${ns}/1/`)).text()).toBe("slash");
       // curl -T photo.png https://site/<ns> sends no name: X-Filename, or "file".
       const unnamed = await json<FileItem>(`/${ns}`, { method: "PUT", body: png });
@@ -328,20 +347,20 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         id: original.id,
         existing: true,
       });
-      const items = await json<Item[]>(`/${ns}/ls`);
+      const items = await json<Item[]>(`/${ns}.json`);
       expect(items.map((item) => item.text)).toEqual(["same", "other"]);
       expect(JSON.stringify(items)).not.toContain("sha256");
       // Same ID, so its share link still opens it.
       expect(await (await call(`${url}/c`)).text()).toBe("same");
 
       // Files too: one stored copy.
-      const file = await call(`/${ns}/new`, { method: "POST", body: png });
-      const fileAgain = await call(`/${ns}/new`, { method: "POST", body: png });
+      const file = await call(`/${ns}`, { method: "POST", body: png });
+      const fileAgain = await call(`/${ns}`, { method: "POST", body: png });
       expect([file.status, fileAgain.status]).toEqual([201, 200]);
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(1);
 
       // Sent again under another name, the item takes it; with no name, it keeps its own.
-      const renamed = await json<FileItem>(`/${ns}/new`, {
+      const renamed = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "application/octet-stream", "x-filename": "renamed.png" },
         body: png,
@@ -353,7 +372,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       // Burn-after-reading items are always separate.
       await sendText(ns, "same", { burn: "1" });
       await sendText(ns, "same", { burn: "1" });
-      expect(await json<Item[]>(`/${ns}/ls`)).toHaveLength(5);
+      expect(await json<Item[]>(`/${ns}.json`)).toHaveLength(5);
     });
 
     test("a clone can preserve duplicate contents as separate new items", async () => {
@@ -361,7 +380,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const first = await parse<Item>(sendText(ns, "same", { "No-Dedup": "1" }));
       const second = await parse<Item>(sendText(ns, "same", { "No-Dedup": "1" }));
       expect(first.id).not.toBe(second.id);
-      expect(await json<Item[]>(`/${ns}/ls`)).toHaveLength(2);
+      expect(await json<Item[]>(`/${ns}.json`)).toHaveLength(2);
     });
 
     test("renames items", async () => {
@@ -383,7 +402,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(Date.parse(defined(renamed.updatedAt, "the rename time"))).toBeGreaterThanOrEqual(
         Date.parse(original.createdAt),
       );
-      expect((await json<Item[]>(`/${ns}/ls?summary`))[0]).toMatchObject({
+      expect((await json<Item[]>(`/${ns}.json?summary`))[0]).toMatchObject({
         name: "Notes for later",
       });
       expect((await call(`/${ns}/1/d`)).headers.get("content-disposition")).toContain(
@@ -393,11 +412,11 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(cleared.name).toBe("some long text");
 
       // An image keeps the extension of its real type; a file gets a clean name.
-      const image = await json<FileItem>(`/${ns}/new`, { method: "POST", body: png });
+      const image = await json<FileItem>(`/${ns}`, { method: "POST", body: png });
       expect((await await parse<FileItem>(rename(image.id, "holiday.jpg"))).filename).toBe(
         "holiday.png",
       );
-      await call(`/${ns}/new`, {
+      await call(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "application/octet-stream" },
         body: "data",
@@ -411,13 +430,13 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       // An encrypted item takes new metadata under the same wrapped key, nothing else.
       const space = await freshSealedSpace();
       const id = space.id;
-      const sealed = await json<Item>(`/e/${id}/new`, {
+      const sealed = await json<Item>(`/.e/${id}`, {
         method: "POST",
         headers: { "x-sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
         body: new Uint8Array([1, 2, 3]),
       });
       const reseal = (metadata: string, version = sealed.createdAt) =>
-        call(`/e/${id}/${sealed.id}/n`, {
+        call(`/.e/${id}/${sealed.id}/n`, {
           method: "POST",
           headers: {
             "x-sealed-metadata": metadata,
@@ -478,7 +497,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         ).status,
       ).toBe(400);
 
-      const file = await parse<Item>(call(`/${ns}/new`, { method: "POST", body: png }));
+      const file = await parse<Item>(call(`/${ns}`, { method: "POST", body: png }));
       expect((await edit(file, "not a file anymore")).status).toBe(400);
       const burn = await parse<Item>(sendText(ns, "once", { burn: "1" }));
       expect((await edit(burn, "twice")).status).toBe(400);
@@ -521,7 +540,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         title: "secret one",
         size: first.byteLength,
       });
-      const original = await json<Item>(`/e/${space.id}/new`, {
+      const original = await json<Item>(`/.e/${space.id}`, {
         method: "POST",
         headers: { "x-sealed-metadata": sealed.header, "write-key": space.writeKey },
         body: sealed.body,
@@ -540,7 +559,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(new TextDecoder().decode(await competingOpened.open(competing.body))).toBe(
         "secret two",
       );
-      const response = await call(`/e/${space.id}/${original.id}/e`, {
+      const response = await call(`/.e/${space.id}/${original.id}/e`, {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(original.createdAt),
@@ -559,7 +578,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(reopened.keyText).toBe(opened.keyText);
       expect(reopened.metadata.rev).toBe(1);
       expect(reopened.metadata.bodyId).toBe(replacement.metadata.bodyId);
-      const staleRename = await call(`/e/${space.id}/${original.id}/n`, {
+      const staleRename = await call(`/.e/${space.id}/${original.id}/n`, {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(original.createdAt),
@@ -570,12 +589,12 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(staleRename.status).toBe(412);
       expect(
         new TextDecoder().decode(
-          await reopened.open(await (await call(`/e/${space.id}/1`)).arrayBuffer()),
+          await reopened.open(await (await call(`/.e/${space.id}/1`)).arrayBuffer()),
         ),
       ).toBe("secret two");
       expect(await storedFiles(`sealed/${space.id}/`)).toHaveLength(1);
 
-      const stale = await call(`/e/${space.id}/${original.id}/e`, {
+      const stale = await call(`/.e/${space.id}/${original.id}/e`, {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(original.createdAt),
@@ -592,7 +611,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         title: "wrong key",
         size: second.byteLength,
       });
-      const wrongKey = await call(`/e/${space.id}/${original.id}/e`, {
+      const wrongKey = await call(`/.e/${space.id}/${original.id}/e`, {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(defined(edited.updatedAt, "the edit time")),
@@ -608,7 +627,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
     test("finds items by position, ID or name", async () => {
       const ns = fresh();
       const upload = (name: string, body: string) =>
-        json<FileItem>(`/${ns}/new`, {
+        json<FileItem>(`/${ns}`, {
           method: "POST",
           headers: { "content-type": "application/octet-stream", "x-filename": name },
           body,
@@ -639,7 +658,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       });
       expect(await (await call(`/${ns}/data.json`)).text()).toBe("{}");
       // The fixed paths always win, and the newest item of a name is the one found.
-      expect(await json<Item[]>(`/${ns}/ls`)).toHaveLength(4);
+      expect(await json<Item[]>(`/${ns}.json`)).toHaveLength(4);
       await upload("report.pdf", "second pdf");
       expect(await (await call(`/${ns}/report.pdf`)).text()).toBe("second pdf");
       expect((await call(`/${ns}/report.pdf`, { method: "DELETE" })).status).toBe(200);
@@ -663,7 +682,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const emojiText = await await parse<Item & { name: string }>(sendText(ns, withEmoji));
       expect(emojiText.name).toBe(`${"a".repeat(79)}😀`);
       expect(await (await call(`/${ns}/${emojiText.id}`)).text()).toBe(withEmoji);
-      await json(`/${ns}/new`, {
+      await json(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "application/octet-stream", "x-filename": "Report 2024.pdf" },
         body: "pdf",
@@ -681,13 +700,13 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const [alpha, beta] = [fresh(), fresh()];
       await sendText(alpha, "one");
       await sendText(beta, "two");
-      expect((await json<Item[]>(`/${alpha}/ls`)).map((item) => item.text)).toEqual(["one"]);
-      expect((await json<Item[]>(`/${beta}/ls`)).map((item) => item.text)).toEqual(["two"]);
+      expect((await json<Item[]>(`/${alpha}.json`)).map((item) => item.text)).toEqual(["one"]);
+      expect((await json<Item[]>(`/${beta}.json`)).map((item) => item.text)).toEqual(["two"]);
     });
 
     test("detects images by their bytes and stores other files as downloads", async () => {
       const ns = fresh();
-      const image = await json<FileItem>(`/${ns}/new`, {
+      const image = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: {
           "content-type": "application/octet-stream",
@@ -700,7 +719,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(preview.headers.get("content-type")).toBe("image/png");
       expect(new Uint8Array(await preview.arrayBuffer())).toEqual(png);
 
-      const file = await json<FileItem>(`/${ns}/new`, {
+      const file = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: {
           "content-type": "image/png",
@@ -729,7 +748,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
     test("shows an SVG as an image, and never runs it", async () => {
       const ns = fresh();
       const drawing = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
-      const image = await json<FileItem>(`/${ns}/new`, {
+      const image = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: {
           "content-type": "application/octet-stream",
@@ -757,13 +776,13 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
 
     test("opens only inert contents in a tab: text, raster images, sound and video", async () => {
       const ns = fresh();
-      const png = await json<FileItem>(`/${ns}/new`, {
+      const png = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "application/octet-stream" },
         body: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
       });
       expect((await call(`/${ns}/${png.id}`)).headers.get("content-disposition")).toBe("inline");
-      const pdf = await json<FileItem>(`/${ns}/new`, {
+      const pdf = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "application/octet-stream", "x-filename": "conta.pdf" },
         body: "%PDF-1.4\n%%EOF\n",
@@ -775,7 +794,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await call(`/${ns}/${pdf.id}/d`)).headers.get("content-disposition")).toMatch(
         /^attachment/,
       );
-      const unknown = await json<FileItem>(`/${ns}/new`, {
+      const unknown = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "text/html", "x-filename": "page.html" },
         body: "<form action=https://example.com><input name=password></form>",
@@ -789,7 +808,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const ns = fresh();
       const named = async (filename: string) =>
         (
-          await json<FileItem>(`/${ns}/new`, {
+          await json<FileItem>(`/${ns}`, {
             method: "POST",
             headers: {
               "content-type": "application/octet-stream",
@@ -808,7 +827,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
 
     test("names downloads for every client, accents included", async () => {
       const ns = fresh();
-      const file = await json<FileItem>(`/${ns}/new`, {
+      const file = await json<FileItem>(`/${ns}`, {
         method: "POST",
         headers: {
           "content-type": "application/octet-stream",
@@ -826,10 +845,10 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
     test("keeps the newest items and deletes evicted files from R2", async () => {
       const ns = fresh();
       const { maxItems } = config;
-      const first = await json<Item>(`/${ns}/new`, { method: "POST", body: png });
+      const first = await json<Item>(`/${ns}`, { method: "POST", body: png });
       for (let index = 0; index < maxItems; index += 1) await sendText(ns, `item ${index}`);
 
-      const items = await json<Item[]>(`/${ns}/ls`);
+      const items = await json<Item[]>(`/${ns}.json`);
       expect(items).toHaveLength(maxItems);
       expect(items.some((item) => item.id === first.id)).toBe(false);
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(0);
@@ -837,20 +856,21 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
 
     test("deletes a specific item and its file", async () => {
       const ns = fresh();
-      const image = await json<FileItem>(`/${ns}/new`, { method: "POST", body: png });
+      const image = await json<FileItem>(`/${ns}`, { method: "POST", body: png });
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(1);
       expect((await call(`/${ns}/${image.id}`, { method: "DELETE" })).status).toBe(200);
-      expect(await json<Item[]>(`/${ns}/ls`)).toEqual([]);
+      expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
       expect(await storedFiles(`plain/${ns}/`)).toHaveLength(0);
     });
 
-    test("rejects reserved and invalid names", async () => {
+    test("rejects invalid names", async () => {
       for (const path of [
-        "/i",
-        "/e/zz/ls",
+        "/.nothing",
+        "/notes.nothing",
+        "/.e/zz.json",
         "/Upper",
-        "/Upper/ls",
-        "/-x/ls",
+        "/Upper.json",
+        "/-x.json",
         `/${fresh()}/not-an-id`,
       ]) {
         expect((await call(path)).status).toBe(404);

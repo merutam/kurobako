@@ -34,7 +34,7 @@ export const shot = async (page: Page, name: string) => {
 /** A text sent to a new encrypted box by its page, and the links to it and to a view of its box. */
 export const encryptedLinks = async (page: Page, text: string) => {
   const secret = `correct horse battery ${Date.now()} ${Math.floor(Math.random() * 1000)}`;
-  await page.goto(`${SITE}/e#${encodeURIComponent(secret)}`);
+  await page.goto(`${SITE}/.e#${encodeURIComponent(secret)}`);
   return page.evaluate(
     async ([secret, text, origin]) => {
       // The address as a value: the server's own, not a module of the tests.
@@ -45,8 +45,8 @@ export const encryptedLinks = async (page: Page, text: string) => {
       const bytes = new TextEncoder().encode(text);
       const metadata = { kind: "text", title: text, size: bytes.byteLength };
       const { header, body, keyText } = await space.sealItem(bytes, metadata);
-      const box = `/e/${space.id}`;
-      const sent = await fetch(`${box}/new`, {
+      const box = `/.e/${space.id}`;
+      const sent = await fetch(`${box}`, {
         method: "POST",
         headers: { ...headers, "X-Sealed-Metadata": header },
         body,
@@ -57,7 +57,7 @@ export const encryptedLinks = async (page: Page, text: string) => {
       ).trim();
       const viewId = newViewId();
       const envelope = await space.sealViewEntry(viewId, keyText);
-      const made = await fetch(`${box}/views`, {
+      const made = await fetch(`${box}.views`, {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ viewId, previousToken: null, entries: [{ id, envelope }] }),

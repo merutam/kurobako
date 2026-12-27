@@ -108,5 +108,5 @@ export const streamAddress = async (stream) => {
   navigator.serviceWorker.controller?.postMessage({ type: "stream", token, stream }, [
     channel.port2,
   ]);
-  return (await accepted) ? `${SITE}/k/stream/${token}` : null;
+  return (await accepted) ? `${SITE}/.stream/${token}` : null;
 };

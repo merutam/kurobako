@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// /v/<token>: a read-only list the writer can rotate; each item has its own share link.
+// /.v/<token>: a read-only list the writer can rotate; each item has its own share link.
 import { type NamespaceRef, objectName, type StoredItem, sharedItem } from "../domain/model";
 import type { ViewEntry } from "../domain/namespace/views";
+import { SHARED_PATH } from "../domain/routing";
 import { readShareToken } from "../domain/tokens";
 import type { AccessEvent } from "../domain/visits";
 import type { Deps } from "./deps";
@@ -64,7 +65,7 @@ export const createViews = ({
     );
     const entries = selected.map(
       ({ item, envelope }: { item: StoredItem; envelope?: string }, index) => ({
-        url: `${config.basePath}/i/${tokens[index]}`,
+        url: `${config.basePath}${SHARED_PATH}/${tokens[index]}`,
         item: sharedItem(item, summary),
         ...(envelope ? { envelope } : {}),
       }),

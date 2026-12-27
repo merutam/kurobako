@@ -11,7 +11,6 @@ import {
   NAMESPACE_MAX_LENGTH,
   NAMESPACE_PATTERN,
   type NamespaceRef,
-  RESERVED_NAMESPACES,
   SEALED_NAME_MAX_LENGTH,
 } from "../domain/model";
 import { LIVE, type WriteCheck } from "../domain/namespace";
@@ -120,7 +119,6 @@ export const createContext = (config: AppConfig, assets: WebAssets, platform: Pl
     namespace: {
       pattern: NAMESPACE_PATTERN.source,
       maxLength: NAMESPACE_MAX_LENGTH,
-      reserved: [...RESERVED_NAMESPACES],
     },
     sealed: { maxNameLength: SEALED_NAME_MAX_LENGTH },
     /** null when the server sends no notifications. */
@@ -138,6 +136,11 @@ export const createContext = (config: AppConfig, assets: WebAssets, platform: Pl
   const countVisitor = (c: AppContext) => {
     const { ip, country } = platform.client(c);
     later(c, hub().recordVisitor(ip, country));
+  };
+  /** What a page says, for whoever reads it as a text. */
+  const markdown = (c: AppContext, text: string) => {
+    c.header("Content-Type", "text/markdown; charset=utf-8");
+    return c.body(text);
   };
   const pageView = (c: AppContext, html: string) => {
     countVisitor(c);
@@ -200,6 +203,7 @@ export const createContext = (config: AppConfig, assets: WebAssets, platform: Pl
     page,
     countVisitor,
     pageView,
+    markdown,
     refuseSend,
     refuseWrite,
     limitKey,

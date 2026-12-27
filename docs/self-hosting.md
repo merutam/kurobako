@@ -37,7 +37,7 @@ every client counts as a home.
 
 The SQLite files list the items and hold short texts, and live on one machine
 only: back them up (`sqlite3 .backup`, Litestream), or keep instance backups
-(`/k/a/tar`).
+(`/.admin/tar`).
 
 ## Nix
 
@@ -141,13 +141,11 @@ SERVERS=http://10.0.0.1:3000,http://10.0.0.2:3000 bun src/infrastructure/bun/rou
   must move with them.
 - Each server limits sends on its own; admin logins go to the first.
 - Set the same `INTERNAL_STATS_KEY` on the router and every backend when
-  using a private instance. It permits only aggregate statistics, independently
-  of `ACCESS_KEY` and `ADMIN_KEY`. The router authenticates the visitor before
-  fetching private aggregates. `BASE_PATH` applies to these requests too.
+  using a private instance. It opens `/.stats.json` and nothing else.
 - `MAX_STORAGE_BYTES` is a budget per backend, including in-flight reservations;
   it is not a cluster-wide cap.
-- `/k/a` shows one server at a time (`/k/a?server=2`); one login works on every
-  server sharing `ADMIN_KEY`. `/stats.json` adds up every server's.
+- `/.admin` shows one server at a time (`/.admin?server=2`); one login works on every
+  server sharing `ADMIN_KEY`. `/.stats.json` adds up every server's.
 
 ## Settings
 
@@ -165,7 +163,7 @@ beyond a platform's limits are refused at start.
 | `SENDS_PER_MINUTE` | `300` | per address (an IPv6 /64 is one); on Cloudflare, also `UPLOAD_LIMITER` |
 | `MISSES_PER_MINUTE` | `300` | requests for things that are not there; on Cloudflare, also `MISS_LIMITER` |
 | `AUTOMATED_NETWORKS` | `limit` | hosting, VPN and Tor networks: `allow`, `limit` (count per network block) or `block` sends |
-| `ADMIN_KEY` | unset | enables `/k/a`; 32 characters or more |
+| `ADMIN_KEY` | unset | enables `/.admin`; 32 characters or more |
 | `ACCESS_KEY` | unset | makes the instance private; 16 characters or more |
 | `PUBLIC_SHARES` | `true` | in a private instance, whether share links still open |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | unset | push notifications; `bun ops/vapid.ts` makes the pair (keep it) |
@@ -195,9 +193,9 @@ With `ADMIN_KEY` set, the whole instance comes out as a tar or zip and goes
 back the same way; encrypted items stay encrypted:
 
 ```sh
-curl -H "Authorization: Bearer $ADMIN_KEY" -o backup.tar https://box.example/k/a/tar
-curl -H "Authorization: Bearer $ADMIN_KEY" -T backup.tar https://box.example/k/a/import
+curl -H "Authorization: Bearer $ADMIN_KEY" -o backup.tar https://box.example/.admin/tar
+curl -H "Authorization: Bearer $ADMIN_KEY" -T backup.tar https://box.example/.admin/import
 ```
 
-On Cloudflare, requests are capped at 100 MB: `/k/clients` shows how to back
+On Cloudflare, requests are capped at 100 MB: `/.clients` shows how to back
 up in parts.

@@ -5,7 +5,7 @@
 // this before `dev` and `deploy`. The Bun server needs none of it.
 //
 // Static pages only at the domain's root: under a BASE_PATH, an asset at
-// /k/protocol would hide that path from the Worker (it could be a namespace).
+// /.protocol would hide that path from the Worker.
 import { readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -18,7 +18,7 @@ import {
   siteViewOf,
 } from "../src/assets";
 import { bundle, pageSizes } from "../src/web/client/build";
-import { STATIC_PAGE_RENDERERS } from "../src/web/server/documents";
+import { STATIC_PAGE_FILES } from "../src/web/server/documents";
 
 const root = join(import.meta.dir, "..");
 const publicDir = join(root, "public");
@@ -71,7 +71,9 @@ if (basePath) {
   const assets = await loadAssets(async () => JSON.stringify(manifest));
   const site = siteViewOf(assets, "", null);
   for (const page of STATIC_PAGES) {
-    await write(join(dist, `${page}.html`), STATIC_PAGE_RENDERERS[page](site));
+    for (const [path, body] of Object.entries(STATIC_PAGE_FILES[page](site))) {
+      await write(join(dist, path), body);
+    }
   }
 }
 

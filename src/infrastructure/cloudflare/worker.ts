@@ -41,7 +41,7 @@ export default {
   async fetch(request, env, ctx) {
     app ??= await buildApp(env);
     const { app: built, basePath } = app;
-    // Under a base path, asset URLs (/k/k/assets/…) find no asset and land here; so do the tests.
+    // Under a base path, asset URLs (/box/.assets/…) find no asset and land here; so do the tests.
     const inside = sitePath(basePath, new URL(request.url).pathname);
     if (inside && (isFixedFile(inside) || isAssetPath(inside))) {
       const file = await env.ASSETS.fetch(new Request(new URL(inside, request.url), request));

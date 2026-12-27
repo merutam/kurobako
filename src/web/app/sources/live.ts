@@ -72,7 +72,7 @@ export const watchLive =
     const load = async () => {
       current = false;
       try {
-        const response = await request(`${path}/ls?summary`, { cache: "no-store" });
+        const response = await request(`${path}.json?summary`, { cache: "no-store" });
         const revision = Number(response.headers.get("X-Queue-Revision") ?? 0);
         settle({ items: await response.json(), revision });
       } catch (error) {
@@ -91,7 +91,7 @@ export const watchLive =
       socket?.close();
       current = false;
       pending = [];
-      const url = new URL(`${path}/live`, window.location.href);
+      const url = new URL(`${path}.live`, window.location.href);
       url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const mine = new WebSocket(url);
       socket = mine;

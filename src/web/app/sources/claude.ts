@@ -53,7 +53,7 @@ export const UNEXPECTED = "Kurobako answered something unexpected.";
 const listingOf = (result: ToolResult): Listing => {
   const { items, url, limits } = (result.payload ?? {}) as Partial<Listing>;
   if (!Array.isArray(items) || !url) throw new Problem(UNEXPECTED, true);
-  const links = { log: `${url}/log`, json: `${url}/ls`, backup: `${url}/zip` };
+  const links = { log: `${url}.log`, json: `${url}.json`, backup: `${url}.zip` };
   return { items, url, limits: limits ?? null, links };
 };
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { ADMIN_PATH } from "../../domain/routing";
 import { FileField } from "./components/file-field";
 import type { SiteView } from "./components/layout";
 import { TextPage } from "./components/page";
@@ -28,13 +29,13 @@ export const AdminPage = ({
     </p>
     {data ? <p id="status" class="status floating" role="status" aria-live="polite" /> : null}
     <LoginForm
-      action={`${site.basePath}/k/a/login`}
+      action={`${site.basePath}${ADMIN_PATH}/login`}
       label="Admin key"
       error={error}
       hidden={Boolean(data)}
     />
 
-    <form id="logout-form" method="post" action={`${site.basePath}/k/a/logout`} />
+    <form id="logout-form" method="post" action={`${site.basePath}${ADMIN_PATH}/logout`} />
     <div id="dashboard" hidden={data ? undefined : true}>
       <p class="toolbar">
         <label for="server" hidden>

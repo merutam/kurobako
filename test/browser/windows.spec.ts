@@ -10,7 +10,7 @@ const PHONE = { width: 390, height: 780 };
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const fresh = () => `w${Date.now().toString(36)}${Math.floor(Math.random() * 1e6)}`;
 const put = (box: string, body: BodyInit, headers: Record<string, string> = {}) =>
-  fetch(`${SITE}/${box}/new`, {
+  fetch(`${SITE}/${box}`, {
     method: "POST",
     headers: { "Content-Type": "text/plain", ...headers },
     body,

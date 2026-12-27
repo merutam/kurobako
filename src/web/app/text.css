@@ -66,10 +66,6 @@
       padding-left: 24px;
     }
   }
-  /* The same, for who has no column for it. */
-  .docs .page-parts {
-    display: none;
-  }
 }
 
 /* Words. */
@@ -99,13 +95,6 @@
 .text :where(h4) {
   font-size: var(--t-md);
 }
-hgroup {
-  margin: 0 0 12px;
-}
-/* The same title again, in Japanese: the app has no second line. */
-.heading-jp {
-  display: none;
-}
 .text > .titled + .intro {
   margin: -8px 0 24px;
 }
@@ -113,9 +102,6 @@ hgroup {
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap);
-  margin: 20px 0 0;
-  /* The dots between them. */
-  font-size: 0;
 
   & a {
     display: flex;
@@ -124,13 +110,17 @@ hgroup {
     padding: 0 16px;
     border-radius: 999px;
     background: var(--fill);
-    font-size: var(--t-md);
     font-weight: 700;
     text-decoration: none;
 
     &:hover {
       background: var(--fill-more);
     }
+  }
+}
+@media (min-width: 1100px) {
+  .page-parts {
+    display: none;
   }
 }
 .prose :is(p, ul, ol, pre, .table-scroll) {
@@ -194,24 +184,17 @@ hgroup {
     font-size: var(--t-sm);
   }
 }
-.license-notice {
-  & small {
-    margin-left: 6px;
-    color: var(--mute);
-    font-weight: 500;
-  }
-  & summary {
-    display: flex;
-    align-items: center;
-    min-height: var(--hit);
-    font-weight: 700;
-    cursor: pointer;
-  }
-  & pre {
-    margin-top: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
+.prose summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit);
+  font-weight: 700;
+  cursor: pointer;
+}
+.prose details pre {
+  margin-top: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* Forms, and the admin's page. */

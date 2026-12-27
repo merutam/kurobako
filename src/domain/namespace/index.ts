@@ -297,7 +297,7 @@ export class NamespaceCore {
         try {
           socket.send(message);
         } catch {
-          // A dropped viewer reconciles against /ls on its next connection.
+          // A dropped viewer reconciles against the list on its next connection.
         }
       }
     }
@@ -767,11 +767,14 @@ export class NamespaceCore {
   async openItem(
     ref: ItemRef,
     visit?: AccessEvent,
-  ): Promise<{ text: InlineTextItem } | { object: ObjectItem } | null> {
+    /** false: one that opens a limited number of times is only looked at. */
+    spend = true,
+  ): Promise<{ text: InlineTextItem } | { object: ObjectItem } | { limited: StoredItem } | null> {
     if (!this.exists()) return null;
     await this.enter(visit);
     const item = this.queue.find(ref);
     if (!item) return null;
+    if (!spend && readLimitedItem(item)) return { limited: item };
     if (hasObject(item)) return { object: item };
     if (item.kind !== "text") return null;
     const text = this.claimText(item);

@@ -178,14 +178,36 @@ export const createContents = (api: Api) => {
     ref: NamespaceRef,
     selector: ItemRef,
     inline: boolean,
-    unnamed: (id: string) => string = (id) => id,
+    {
+      unnamed = (id) => id,
+      closed,
+    }: {
+      /** How one without a name is called. */
+      unnamed?: (id: string) => string;
+      /**
+       * For an address people pass on: what it answers for an item that opens a limited number of
+       * times, whose read a link's preview would spend. Only /c and /d open one.
+       */
+      closed?: (item: StoredItem) => Response | Promise<Response>;
+    } = {},
   ): Promise<Response | null> => {
+    const looks = c.req.method === "HEAD";
     // One call: an object then opens from storage, a text is already here.
-    const opened = (await namespace(ref).openItem(selector, visit(c))) as
+    const opened = (await namespace(ref).openItem(selector, visit(c), !closed && !looks)) as
+      | { limited: StoredItem }
       | { text: InlineTextItem }
       | { object: ObjectItem }
       | null;
     if (!opened) return null;
+    if ("limited" in opened) {
+      const { limited } = opened;
+      if (closed) return closed(limited);
+      return c.body(null, 200, {
+        "Content-Type": limited.kind === "sealed" ? "application/octet-stream" : limited.mime,
+        "Content-Length": String(limited.size),
+        "Cache-Control": "no-store",
+      });
+    }
     if ("object" in opened) return serveObject(c, ref, opened.object, inline, unnamed);
     const { text } = opened;
     noteRead(c, text);

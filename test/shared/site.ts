@@ -11,7 +11,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
   const { json, sendText, fresh } = tools;
   describe("live updates", () => {
     test("require a WebSocket upgrade", async () => {
-      expect((await call(`/${fresh()}/live`)).status).toBe(426);
+      expect((await call(`/${fresh()}.live`)).status).toBe(426);
     });
   });
 
@@ -19,9 +19,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
     test("assembles pages: bundled scripts, footer and the embedded config", async () => {
       const html = await (await call(`/${fresh()}`)).text();
       // One file with everything it imports, so nothing to preload and no import left.
-      const script = html.match(
-        /<script type="module" src="(\/k\/assets\/box-[0-9a-z]+\.js)"/,
-      )?.[1];
+      const script = html.match(/<script type="module" src="(\/\.assets\/box-[0-9a-z]+\.js)"/)?.[1];
       const response = await call(defined(script, "the namespace page's script"));
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toContain("javascript");
@@ -32,14 +30,14 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       const later = [...code.matchAll(/import\("\.\/([^"]+\.js)"\)/g)];
       expect(later.length).toBeGreaterThan(0);
       for (const [, file] of later) {
-        expect((await call(`/k/assets/${defined(file, "a later file")}`)).status).toBe(200);
+        expect((await call(`/.assets/${defined(file, "a later file")}`)).status).toBe(200);
       }
       const styles = html.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
       const css = await (await call(defined(styles, "the app's stylesheet"))).text();
       const fonts = [...css.matchAll(/url\(([^)"]+\.woff2)\)/g)];
       expect(fonts).toHaveLength(2);
       for (const [, file] of fonts) {
-        expect((await call(`/k/assets/${defined(file, "a font")}`)).status).toBe(200);
+        expect((await call(`/.assets/${defined(file, "a font")}`)).status).toBe(200);
       }
       expect(html).toContain('id="config"');
       const home = await (await call("/")).text();
@@ -49,22 +47,22 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       expect(home).toContain("Online clipboard");
       expect(home).toContain('<div class="side" id="side"></div>');
       expect(home).toMatch(
-        /src="\/k\/assets\/site-[0-9a-z]+\.js"[\s\S]*href="\/k\/assets\/home-styles-[0-9a-f]+\.css"/,
+        /src="\/\.assets\/site-[0-9a-z]+\.js"[\s\S]*href="\/\.assets\/home-styles-[0-9a-f]+\.css"/,
       );
       expect(home).toContain(`Version ${packageJson.version}.`);
       // For scripts: a person would only see JSON.
       expect(home).not.toContain("stats.json");
       expect(home).toContain(`<strong>${config.maxItems} items</strong>`);
       // Every section of a document can be gone to.
-      const protocol = await (await call("/k/protocol")).text();
+      const protocol = await (await call("/.protocol")).text();
       const toc = defined(/<nav class="toc".*?<\/nav>/s.exec(protocol)?.[0], "the sections");
       const links = [...toc.matchAll(/href="#([^"]+)"/g)].map(([, id]) => id);
       expect(links.length).toBeGreaterThan(10);
       expect(new Set(links).size).toBe(links.length);
       for (const id of links) expect(protocol.split(`id="${id}"`)).toHaveLength(2);
       // Titles go down one level at a time: none is indented under nothing.
-      const clients = await (await call("/k/clients")).text();
-      for (const page of [protocol, clients, await (await call("/k/licenses")).text()]) {
+      const clients = await (await call("/.clients")).text();
+      for (const page of [protocol, clients, await (await call("/.licenses")).text()]) {
         const main = page.slice(page.indexOf("<main"), page.indexOf('<nav class="toc"'));
         const levels = [...main.matchAll(/<h([1-6])[ >]/g)].map(([, level]) => Number(level));
         expect(levels[0]).toBe(1);
@@ -73,7 +71,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         }
       }
       // Each of the connector's tools is explained.
-      const { result } = await json<{ result: { tools: { name: string }[] } }>("/k/mcp", {
+      const { result } = await json<{ result: { tools: { name: string }[] } }>("/.mcp", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
@@ -89,17 +87,42 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       );
     });
 
+    test("the documents and the home page are also Markdown, from the same words", async () => {
+      for (const path of ["/.protocol", "/.clients", "/.licenses"]) {
+        const page = await (await call(path)).text();
+        expect(page).toContain(`<link rel="alternate" type="text/markdown" href="${path}.md"/>`);
+        const response = await call(`${path}.md`);
+        expect(response.headers.get("content-type")).toContain("text/markdown");
+        const text = await response.text();
+        expect(text).toMatch(/^# \w+\n/);
+        const titles = [...text.replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#{2,3} (.+)$/gm)];
+        expect(titles.length).toBeGreaterThan(5);
+        for (const [, title] of titles) expect(page).toContain(`>${title}</h`);
+        // Every link inside leads somewhere.
+        for (const [, href] of page.matchAll(/<a href="(\/\.[^"#]+|#[^"]+)"/g)) {
+          if (href?.startsWith("#")) expect(page, href).toContain(`id="${href.slice(1)}"`);
+          else expect((await call(String(href))).status, href).toBe(200);
+        }
+        // Nothing of the source is left in the page.
+        expect(page.replace(/<(pre|code)>[\s\S]*?<\/\1>/g, "")).not.toMatch(/\*\*|\]\(|^\||```/m);
+      }
+      const home = await (await call("/.home.md")).text();
+      expect(home).toContain("# Kurobako");
+      expect(home).toContain("(/.clients.md)");
+      expect(await (await call("/")).text()).toContain('href="/.home.md"');
+    });
+
     test("controls are words: decorative marks are hidden from assistive technology", async () => {
       const ns = fresh();
       await sendText(ns, "no icons");
       for (const path of [
         "/",
         `/${ns}`,
-        `/${ns}/log`,
-        "/k/protocol",
-        "/k/clients",
-        "/k/licenses",
-        "/k/share",
+        `/${ns}.log`,
+        "/.protocol",
+        "/.clients",
+        "/.licenses",
+        "/.share",
       ]) {
         const html = await (await call(path)).text();
         expect(html, path).not.toContain("data-icon");
@@ -118,7 +141,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         start_url: "/",
         scope: "/",
         display: "standalone",
-        share_target: { action: "/k/share", method: "POST", enctype: "multipart/form-data" },
+        share_target: { action: "/.share", method: "POST", enctype: "multipart/form-data" },
       });
       // Every icon is there, at the size it says, and Android gets one to shape.
       expect(manifest.icons.map((icon) => icon.purpose)).toContain("maskable");
@@ -132,17 +155,17 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       const home = await (await call("/")).text();
       expect(home).toContain('<link rel="manifest" href="/manifest.webmanifest"/>');
       // In head/site.js, every page's one classic script, before the first paint.
-      expect(home).toMatch(/<script src="\/k\/assets\/site-[0-9a-z]+\.js"><\/script>/);
+      expect(home).toMatch(/<script src="\/\.assets\/site-[0-9a-z]+\.js"><\/script>/);
       expect(home.match(/<script src=/g)).toHaveLength(1);
       // Without the Service Worker, a share is turned back unread.
       const form = new FormData();
       form.set("text", "never stored");
-      const lost = await call("/k/share", { method: "POST", body: form, redirect: "manual" });
+      const lost = await call("/.share", { method: "POST", body: form, redirect: "manual" });
       expect(lost.status).toBe(303);
-      expect(lost.headers.get("location")).toBe("/k/share?lost");
-      const page = await (await call("/k/share")).text();
+      expect(lost.headers.get("location")).toBe("/.share?lost");
+      const page = await (await call("/.share")).text();
       expect(page).toContain('id="share"');
-      expect(page).toMatch(/src="\/k\/assets\/share-[0-9a-z]+\.js"/);
+      expect(page).toMatch(/src="\/\.assets\/share-[0-9a-z]+\.js"/);
       expect(page).toContain('<meta name="robots" content="noindex"/>');
     });
 
@@ -150,19 +173,18 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       const ns = fresh("nopush");
       await sendText(ns, "here");
       expect((await json<{ push: unknown }>("/.well-known/kurobako")).push).toBeNull();
-      const subscribe = await call(`/${ns}/push`, { method: "POST", body: "{}" });
+      const subscribe = await call(`/${ns}.push`, { method: "POST", body: "{}" });
       expect(subscribe.status).toBe(404);
     });
 
     test("publishes the project and production dependency licenses separately", async () => {
-      const html = await (await call("/k/licenses")).text();
+      const html = await (await call("/.licenses")).text();
       expect(html).toContain("AGPL-3.0-or-later");
       expect(html).toContain("Hono");
       expect(html).toContain("Highlight.js 11.12.0");
       expect(html).toContain("uQR 0.1.3");
       expect(html).toContain("ThumbHash 0.1.1");
       expect(html).toContain("Garage 2");
-      expect(html).toContain("Optional service");
       expect(html).toContain("Full MIT license and notice");
       expect(html).not.toContain("%APP_VERSION%");
     });
@@ -172,7 +194,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       expect(body).toMatchObject({
         base: "",
         version: expect.any(String),
-        protocolUrl: "/k/protocol",
+        protocolUrl: "/.protocol",
         clientUrl: "/k.mjs",
         maxItems: config.maxItems,
         sendsPerMinute: config.sendsPerMinute,
@@ -180,7 +202,6 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         live: { ping: "ping" },
       });
       expect(new RegExp(body.namespace.pattern).test("alpha")).toBe(true);
-      expect(body.namespace.reserved).toEqual(["e", "i", "k", "v"]);
     });
   });
 
@@ -206,18 +227,18 @@ export const siteTests = (harness: Harness, tools: Tools) => {
 
   describe("admin dashboard", () => {
     const login = (key: string, ip: string) =>
-      call("/k/a/login", {
+      call("/.admin/login", {
         method: "POST",
         headers: { "content-type": "application/json", "cf-connecting-ip": ip },
         body: JSON.stringify({ key }),
       });
 
     test("requires the key and locks out repeated failures", async () => {
-      const loggedOut = await (await call("/k/a")).text();
+      const loggedOut = await (await call("/.admin")).text();
       expect(loggedOut).toContain("<html");
       expect(loggedOut).not.toContain('id="admin-data"');
       expect(loggedOut).toContain('<div id="dashboard" hidden="">');
-      expect((await call("/k/a/overview")).status).toBe(401);
+      expect((await call("/.admin/overview")).status).toBe(401);
 
       const ip = "203.0.113.150";
       for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -232,9 +253,9 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       expect(cookie).toContain("Secure");
       expect(cookie).toContain("SameSite=Strict");
       const session = cookie.split(";", 1)[0] ?? "";
-      expect((await call("/k/a/overview", { headers: { cookie: session } })).status).toBe(200);
+      expect((await call("/.admin/overview", { headers: { cookie: session } })).status).toBe(200);
       // Logged in, the page comes open, with what the dashboard would ask for first.
-      const page = await call("/k/a", { headers: { cookie: session } });
+      const page = await call("/.admin", { headers: { cookie: session } });
       expect(page.headers.get("cache-control")).toBe("no-store");
       const html = await page.text();
       expect(html).toMatch(/<form id="login-form"[^>]* hidden="">/);
@@ -246,7 +267,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         namespaces: { items: expect.any(Array), total: expect.any(Number) },
       });
       const forged = session.replace(/\.[^.]+$/, ".forged-signature");
-      expect((await call("/k/a/overview", { headers: { cookie: forged } })).status).toBe(401);
+      expect((await call("/.admin/overview", { headers: { cookie: forged } })).status).toBe(401);
     });
 
     test("logs in and out from the page's own forms, with no script", async () => {
@@ -261,31 +282,31 @@ export const siteTests = (harness: Harness, tools: Tools) => {
           body: new URLSearchParams(body).toString(),
         });
       // Logged out, the page is its form, and loads nothing of the dashboard.
-      const page = await (await call("/k/a")).text();
-      expect(page).toMatch(/<form id="login-form"[^>]*method="post" action="\/k\/a\/login"/);
+      const page = await (await call("/.admin")).text();
+      expect(page).toMatch(/<form id="login-form"[^>]*method="post" action="\/\.admin\/login"/);
       expect(page).not.toMatch(/\/admin-[0-9a-z]+\.js/);
 
-      const wrong = await form("/k/a/login", { key: "wrong-key" }, "203.0.113.160");
+      const wrong = await form("/.admin/login", { key: "wrong-key" }, "203.0.113.160");
       expect(wrong.status).toBe(401);
       expect(await wrong.text()).toContain(
         'class="status error" role="status" aria-live="polite">Wrong key.',
       );
 
-      const right = await form("/k/a/login", { key: adminKey }, "203.0.113.161");
+      const right = await form("/.admin/login", { key: adminKey }, "203.0.113.161");
       expect(right.status).toBe(303);
-      expect(right.headers.get("location")).toBe("/k/a");
+      expect(right.headers.get("location")).toBe("/.admin");
       const session = defined(right.headers.get("set-cookie"), "a session").split(";", 1)[0] ?? "";
-      expect(await (await call("/k/a", { headers: { cookie: session } })).text()).toContain(
+      expect(await (await call("/.admin", { headers: { cookie: session } })).text()).toContain(
         'id="admin-data"',
       );
 
-      const out = await call("/k/a/logout", {
+      const out = await call("/.admin/logout", {
         method: "POST",
         redirect: "manual",
         headers: { "content-type": "application/x-www-form-urlencoded", cookie: session },
       });
       expect(out.status).toBe(303);
-      expect(out.headers.get("location")).toBe("/k/a");
+      expect(out.headers.get("location")).toBe("/.admin");
       expect(out.headers.get("set-cookie")).toContain("kurobako_admin=;");
     });
   });

@@ -84,7 +84,7 @@ const json = async <T>(path: string, init?: RequestInit) =>
   (await call(path, init)).json() as Promise<T>;
 const fresh = () => `b${crypto.randomUUID().slice(0, 8)}`;
 const typed = (ns: string, text: string, headers: Record<string, string> = {}) =>
-  json<Item>(`/${ns}/new`, {
+  json<Item>(`/${ns}`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", ...headers },
     body: text,

@@ -20,13 +20,13 @@ export const cloneInto = async (
 ): Promise<Cloned> => {
   const target = await siteMode(box);
   const headers: Record<string, string> = target.writeKey ? { "Write-Key": target.writeKey } : {};
-  const existing = await (await request(`${target.basePath}/views`, { headers })).json();
+  const existing = await (await request(`${target.basePath}.views`, { headers })).json();
   if (existing.items.length || existing.views.length) {
     throw new Error("That box has something in it: choose a new one.");
   }
   const done = { copied: 0, skipped: 0 };
   // As it is now, not as when the page was opened.
-  const items: Raw[] = await fresh(`${view.basePath}/ls?summary`);
+  const items: Raw[] = await fresh(`${view.basePath}.json?summary`);
   for (const { id } of items.reverse()) {
     onProgress({ ...done });
     const address = `${view.basePath}/${encodeURIComponent(id)}.json`;

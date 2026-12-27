@@ -12,10 +12,10 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
   describe("encrypted namespaces", () => {
     test("only the name-derived write key can mutate, including the first send", async () => {
       const space = await freshSealedSpace();
-      const path = `/e/${space.id}`;
+      const path = `/.e/${space.id}`;
       const body = new Uint8Array([1, 2, 3]);
       const send = (writeKey?: string) =>
-        call(`${path}/new`, {
+        call(`${path}`, {
           method: "POST",
           headers: {
             "x-sealed-metadata": "a2V5.bWV0YQ",
@@ -25,7 +25,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         });
       expect((await send()).status).toBe(401);
       expect((await send("wrong")).status).toBe(403);
-      expect(await json<Item[]>(`${path}/ls`)).toEqual([]);
+      expect(await json<Item[]>(`${path}.json`)).toEqual([]);
       const item = await parse<Item>(send(space.writeKey));
       const unprivileged = [
         call(`${path}/${item.id}/s`),
@@ -66,10 +66,10 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       const space = await freshSealedSpace();
       const id = space.id;
       const ciphertext = new Uint8Array([1, 2, 3, 4, 5]);
-      expect((await call(`/e/${id}/new`, { method: "POST", body: ciphertext })).status).toBe(401);
+      expect((await call(`/.e/${id}`, { method: "POST", body: ciphertext })).status).toBe(401);
       expect(
         (
-          await call(`/e/${id}/new`, {
+          await call(`/.e/${id}`, {
             method: "POST",
             headers: { "write-key": "wrong" },
             body: ciphertext,
@@ -78,7 +78,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       ).toBe(403);
       expect(
         (
-          await call(`/e/${id}/new`, {
+          await call(`/.e/${id}`, {
             method: "POST",
             headers: { "write-key": space.writeKey },
             body: ciphertext,
@@ -86,35 +86,35 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         ).status,
       ).toBe(400);
 
-      const item = await json<Item>(`/e/${id}/new`, {
+      const item = await json<Item>(`/.e/${id}`, {
         method: "POST",
         headers: { "x-sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
         body: ciphertext,
       });
       expect(item).toMatchObject({ kind: "sealed", metadata: "a2V5.bWV0YQ", size: 5 });
       expect(item).not.toHaveProperty("contentUrl");
-      const content = await call(`/e/${id}/${item.id}`);
+      const content = await call(`/.e/${id}/${item.id}`);
       expect(content.headers.get("content-type")).toBe("application/octet-stream");
       expect(new Uint8Array(await content.arrayBuffer())).toEqual(ciphertext);
       // /c is the same, as on a share link.
-      const viaC = await call(`/e/${id}/${item.id}/c`);
+      const viaC = await call(`/.e/${id}/${item.id}/c`);
       expect(new Uint8Array(await viaC.arrayBuffer())).toEqual(ciphertext);
       // Its name is sealed: a download goes by its ID, so curl -OJ names it sensibly.
-      const download = await call(`/e/${id}/${item.id}/d`);
+      const download = await call(`/.e/${id}/${item.id}/d`);
       expect(download.headers.get("content-disposition")).toContain(`filename="${item.id}.sealed"`);
       // A plain namespace with a similar name holds nothing of it.
       const twin = id.toLowerCase().replace(/[^a-z0-9]/g, "0");
-      expect(await json<Item[]>(`/${twin}/ls`)).toEqual([]);
+      expect(await json<Item[]>(`/${twin}.json`)).toEqual([]);
 
       expect(
         (
-          await call(`/e/${id}/${item.id}`, {
+          await call(`/.e/${id}/${item.id}`, {
             method: "DELETE",
             headers: { "write-key": space.writeKey },
           })
         ).status,
       ).toBe(200);
-      expect(await json<Item[]>(`/e/${id}/ls`)).toEqual([]);
+      expect(await json<Item[]>(`/.e/${id}.json`)).toEqual([]);
     });
 
     test("round-trip through the API with the website's own encryption code", async () => {
@@ -125,14 +125,17 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         title: "greeting",
         size: contents.byteLength,
       });
-      const item = await json<Item>(`/e/${space.id}/new`, {
+      const item = await json<Item>(`/.e/${space.id}`, {
         method: "POST",
         headers: { "x-sealed-metadata": header, "write-key": space.writeKey },
         body,
       });
 
       // With the name: list, unwrap the item key, read.
-      const listed = defined((await json<Item[]>(`/e/${space.id}/ls`))[0], "the item in the list");
+      const listed = defined(
+        (await json<Item[]>(`/.e/${space.id}.json`))[0],
+        "the item in the list",
+      );
       const opened = await space.openItem(listed.metadata, listed.size);
       expect(opened.metadata).toEqual({
         kind: "text",
@@ -140,14 +143,14 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         size: contents.byteLength,
         rev: 0,
       });
-      const sealed = await (await call(`/e/${space.id}/${listed.id}`)).arrayBuffer();
+      const sealed = await (await call(`/.e/${space.id}/${listed.id}`)).arrayBuffer();
       expect(new TextDecoder().decode(await opened.open(sealed))).toBe(
         "olá, só para quem tem o nome",
       );
       expect(opened.keyText).toBe(keyText);
 
       // With only a share link's key: the same item, and nothing else.
-      const url = await shareLink(`/e/${space.id}/${item.id}/s`, {
+      const url = await shareLink(`/.e/${space.id}/${item.id}/s`, {
         headers: { "write-key": space.writeKey },
       });
       const shared = await json<SharedItem>(`${url}.json`);
@@ -166,14 +169,14 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
     });
 
     test("serve the page, refuse bad IDs and keep the encrypted log's back link client-side", async () => {
-      const page = await (await call("/e")).text();
+      const page = await (await call("/.e")).text();
       expect(page).toContain("<html");
       expect(page).toContain('<div id="app"></div>');
       expect(page).not.toContain('id="queue-data"');
-      expect((await call("/e/kk/ls")).status).toBe(404);
+      expect((await call("/.e/kk.json")).status).toBe(404);
       const space = await freshSealedSpace();
       const id = space.id;
-      await call(`/e/${id}/new`, {
+      await call(`/.e/${id}`, {
         method: "POST",
         headers: {
           "x-sealed-metadata": "a2V5.eA",
@@ -182,12 +185,12 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         },
         body: "x",
       });
-      const log = await (await call(`/e/${id}/log`)).text();
+      const log = await (await call(`/.e/${id}.log`)).text();
       expect(log).toContain("203.0.113.7");
       // Its name comes from the fragment: log.js puts it in, with the way back.
       expect(log).toContain('<a id="log-box">An encrypted box</a>');
-      expect(log).toMatch(/src="\/k\/assets\/log-[0-9a-z]+\.js"/);
-      expect(log).not.toContain(`href="/e/${id}"`);
+      expect(log).toMatch(/src="\/\.assets\/log-[0-9a-z]+\.js"/);
+      expect(log).not.toContain(`href="/.e/${id}"`);
     });
   });
 
@@ -201,7 +204,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
     test("a view's items are found as a namespace's: by position or token", async () => {
       const ns = fresh("view");
       const first = await parse<Item>(sendText(ns, "one"));
-      const created = await json<{ url: string }>(`/${ns}/views`, {
+      const created = await json<{ url: string }>(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({
           viewId: viewId(),
@@ -210,7 +213,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         }),
       });
       await sendText(ns, "two");
-      const listed = await json<Item[]>(`${created.url}/ls`);
+      const listed = await json<Item[]>(`${created.url}.json`);
       const [newest, oldest] = listed.map(({ id }) => id);
 
       expect(await (await call(`${created.url}/1`)).text()).toBe("two");
@@ -226,8 +229,8 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         `${created.url}/2.json`,
       );
       expect(details).toMatchObject({ id: oldest, position: 2, text: "one" });
-      expect(new URL(details.shareUrl).pathname).toBe(`/i/${oldest}`);
-      expect(await shareLink(`${created.url}/2/s`)).toBe(`/i/${oldest}`);
+      expect(new URL(details.shareUrl).pathname).toBe(`/.i/${oldest}`);
+      expect(await shareLink(`${created.url}/2/s`)).toBe(`/.i/${oldest}`);
       // Nothing that leads back to the namespace.
       expect(JSON.stringify(details)).not.toContain(ns);
       expect(JSON.stringify(details)).not.toContain(first.id);
@@ -243,7 +246,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
     test("plain views follow sends, then freeze membership on rotation", async () => {
       const ns = fresh("view");
       const first = await parse<Item>(sendText(ns, "one"));
-      const created = await json<{ token: string; url: string }>(`/${ns}/views`, {
+      const created = await json<{ token: string; url: string }>(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({
           viewId: viewId(),
@@ -251,26 +254,23 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
           entries: [{ id: first.id }],
         }),
       });
-      expect(created.url).toBe(`/v/${created.token}`);
+      expect(created.url).toBe(`/.v/${created.token}`);
       const second = await parse<Item>(sendText(ns, "two"));
-      const contents = await json<{ entries: { url: string; item: Item }[] }>(
-        `${created.url}.json`,
-      );
-      expect(contents.entries.map(({ item }) => item.text)).toEqual(["two", "one"]);
-      expect(JSON.stringify(contents)).not.toContain(ns);
       const page = await (await call(created.url)).text();
-      const listing = await json<Item[]>(`${created.url}/ls`);
+      const listing = await json<Item[]>(`${created.url}.json`);
       expect(listing.map(({ text }) => text)).toEqual(["two", "one"]);
-      expect(listing.map(({ id }) => id)).toEqual(
-        contents.entries.map(({ url }) => url.split("/").pop()),
-      );
+      expect(await (await call(`/.i/${listing[0]?.id}/c`)).text()).toBe("two");
+      expect((await call(`${created.url}.json`)).headers.get("x-view-active")).toBe("true");
+      const markdown = await (await call(`${created.url}.md`)).text();
+      expect(markdown).toContain(`${harness.origin}/.i/${listing[0]?.id}`);
+      expect(markdown).not.toContain(ns);
       expect(JSON.stringify(listing)).not.toContain(ns);
       expect(JSON.stringify(listing)).not.toContain(first.id);
       expect(JSON.stringify(listing)).not.toContain(second.id);
-      expect((await json<Item[]>(`${created.url}/ls?limit=1`)).map(({ text }) => text)).toEqual([
+      expect((await json<Item[]>(`${created.url}.json?limit=1`)).map(({ text }) => text)).toEqual([
         "two",
       ]);
-      expect((await call(`${created.url}/ls?limit=0`)).status).toBe(400);
+      expect((await call(`${created.url}.json?limit=0`)).status).toBe(400);
       // The app draws them, from what came with the page.
       const embedded = /<script type="application\/json" id="queue-data">(.*?)<\/script>/s.exec(
         page,
@@ -279,8 +279,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       expect(page).toContain('<meta name="robots" content="noindex"/>');
       expect(page).toContain('id="config"');
       expect(page).not.toContain(ns);
-      expect(contents.entries.every(({ url }) => url.startsWith("/i/"))).toBe(true);
-      const next = await json<{ url: string }>(`/${ns}/views`, {
+      const next = await json<{ url: string }>(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({
           viewId: viewId(),
@@ -289,8 +288,8 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         }),
       });
       await sendText(ns, "three");
-      expect((await json<{ entries: unknown[] }>(`${created.url}.json`)).entries).toHaveLength(2);
-      expect((await json<{ entries: unknown[] }>(`${next.url}.json`)).entries).toHaveLength(3);
+      expect(await json<unknown[]>(`${created.url}.json`)).toHaveLength(2);
+      expect(await json<unknown[]>(`${next.url}.json`)).toHaveLength(3);
       const edited = await call(`/${ns}/${first.id}/e`, {
         method: "POST",
         headers: { "content-type": "text/plain", "if-match": JSON.stringify(first.createdAt) },
@@ -299,13 +298,13 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       expect(edited.status).toBe(200);
       expect(JSON.stringify(await json(`${created.url}.json`))).toContain("one edited");
       expect((await call(`/${ns}/${first.id}`, { method: "DELETE" })).status).toBe(200);
-      expect((await json<{ entries: unknown[] }>(`${created.url}.json`)).entries).toHaveLength(1);
+      expect(await json<unknown[]>(`${created.url}.json`)).toHaveLength(1);
     });
 
     test("a view never reveals limited text before a consuming read", async () => {
       const ns = fresh("viewlimited");
       const item = await parse<Item>(sendText(ns, "private phrase", { Reads: "2" }));
-      const created = await json<{ url: string }>(`/${ns}/views`, {
+      const created = await json<{ url: string }>(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({
           viewId: viewId(),
@@ -313,24 +312,23 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
           entries: [{ id: item.id }],
         }),
       });
-      const index = await json<{ entries: { item: Item; url: string }[] }>(`${created.url}.json`);
-      expect(index.entries).toHaveLength(1);
+      const index = await json<Item[]>(`${created.url}.json`);
+      expect(index).toHaveLength(1);
       expect(JSON.stringify(index)).not.toContain("private phrase");
-      const entry = index.entries[0];
-      if (!entry) throw new Error("Expected a shared item.");
-      expect(entry.item).not.toHaveProperty("text");
-      expect(entry.item).not.toHaveProperty("name");
-      expect(await (await call(`${entry.url}/c`)).text()).toBe("private phrase");
-      expect(
-        (await json<{ entries: { item: Item }[] }>(`${created.url}.json`)).entries[0]?.item,
-      ).toHaveProperty("readsLeft", 1);
+      const entry = defined(index[0], "a shared item");
+      expect(entry).not.toHaveProperty("text");
+      expect(entry).not.toHaveProperty("name");
+      // Its address says so, and spends nothing.
+      expect(await (await call(`${created.url}/1`)).text()).toContain("It opens 2 more times");
+      expect(await (await call(`/.i/${entry.id}/c`)).text()).toBe("private phrase");
+      expect((await json<Item[]>(`${created.url}.json`))[0]).toHaveProperty("readsLeft", 1);
     });
 
     test("shared listings preview long text with ?summary", async () => {
       const ns = fresh("viewsummary");
       const text = "long shared text ".repeat(30);
       const item = await parse<Item>(sendText(ns, text));
-      const created = await json<{ url: string }>(`/${ns}/views`, {
+      const created = await json<{ url: string }>(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({
           viewId: viewId(),
@@ -338,18 +336,16 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
           entries: [{ id: item.id }],
         }),
       });
-      const { id } = defined((await json<Item[]>(`${created.url}/ls`))[0], "shared item");
-      const [summary] = await json<Item[]>(`${created.url}/ls?summary`);
+      const { id } = defined((await json<Item[]>(`${created.url}.json`))[0], "shared item");
+      const [summary] = await json<Item[]>(`${created.url}.json?summary`);
       expect(summary).toMatchObject({ id, preview: text.slice(0, 280) });
       expect(summary?.text).toBeUndefined();
-      const [single] = await json<Item[]>(`/i/${id}/ls?summary`);
-      expect(single).toEqual(summary);
-      expect((await json<Item[]>(`/i/${id}/ls`))[0]?.text).toBe(text);
+      expect(await json<Item>(`/.i/${id}.json`)).toMatchObject({ id, text });
     });
 
     test("encrypted sends require an envelope for the current view", async () => {
       const space = await freshSealedSpace();
-      const path = `/e/${space.id}`;
+      const path = `/.e/${space.id}`;
       const firstSealed = await space.sealItem(new TextEncoder().encode("one"), {
         kind: "text",
         title: "one",
@@ -357,7 +353,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       });
       const headers = { "write-key": space.writeKey, "x-sealed-metadata": firstSealed.header };
       const first = await parse<Item>(
-        call(`${path}/new`, {
+        call(`${path}`, {
           method: "POST",
           headers,
           body: firstSealed.body,
@@ -365,7 +361,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       );
       const id = newViewId();
       const envelope = await space.sealViewEntry(id, firstSealed.keyText);
-      const created = await json<{ token: string; url: string }>(`${path}/views`, {
+      const created = await json<{ token: string; url: string }>(`${path}.views`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -382,14 +378,14 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       const nextHeaders = { ...headers, "x-sealed-metadata": secondSealed.header };
       expect(
         (
-          await call(`${path}/new`, {
+          await call(`${path}`, {
             method: "POST",
             headers: nextHeaders,
             body: secondSealed.body,
           })
         ).status,
       ).toBe(409);
-      const sent = await call(`${path}/new`, {
+      const sent = await call(`${path}`, {
         method: "POST",
         headers: {
           ...nextHeaders,
@@ -399,30 +395,30 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         body: secondSealed.body,
       });
       expect(sent.status).toBe(201);
-      const view = await json<{ entries: { envelope: string }[] }>(`${created.url}.json`);
-      expect(view.entries).toHaveLength(2);
-      expect(await json<unknown[]>(`${created.url}/ls`)).toMatchObject([
-        { kind: "sealed", envelope: view.entries[0]?.envelope, viewId: id },
-        { kind: "sealed", envelope: view.entries[1]?.envelope, viewId: id },
+      const view = await json<{ envelope: string }[]>(`${created.url}.json`);
+      expect(view).toHaveLength(2);
+      expect(view).toMatchObject([
+        { kind: "sealed", viewId: id },
+        { kind: "sealed", envelope, viewId: id },
       ]);
       const page = await (await call(created.url)).text();
       expect(page).not.toContain(space.id);
       expect(page).toContain('"envelope":');
-      expect(await openViewEntry(id, await space.viewKey(id), view.entries[0]?.envelope)).toBe(
+      expect(await openViewEntry(id, await space.viewKey(id), view[0]?.envelope)).toBe(
         secondSealed.keyText,
       );
-      expect((await call(`${path}/views`)).status).toBe(401);
+      expect((await call(`${path}.views`)).status).toBe(401);
     });
 
     test("two rotations from one active view cannot both win", async () => {
       const ns = fresh("viewrace");
       const item = await parse<Item>(sendText(ns, "first"));
-      const first = await json<{ token: string }>(`/${ns}/views`, {
+      const first = await json<{ token: string }>(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({ viewId: viewId(), previousToken: null, entries: [{ id: item.id }] }),
       });
       const rotate = () =>
-        call(`/${ns}/views`, {
+        call(`/${ns}.views`, {
           method: "POST",
           body: JSON.stringify({
             viewId: viewId(),
@@ -436,7 +432,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
 
     test("rejects noncanonical view IDs", async () => {
       const ns = fresh("viewid");
-      const response = await call(`/${ns}/views`, {
+      const response = await call(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({ viewId: `${"A".repeat(21)}B`, previousToken: null, entries: [] }),
       });

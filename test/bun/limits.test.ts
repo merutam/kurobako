@@ -46,14 +46,14 @@ describe("a storage limit", () => {
     expect(refused.status).toBe(507);
     expect(((await refused.json()) as { error: string }).error).toContain("full");
     // What still fits goes in.
-    expect((await at(`/${two}/new`, { method: "POST", body: "small" })).status).toBe(201);
+    expect((await at(`/${two}`, { method: "POST", body: "small" })).status).toBe(201);
     // Deleting makes room again.
     await at(`/${one}/1`, { method: "DELETE" });
     expect((await at(`/${two}/b.bin`, file(600))).status).toBe(201);
 
     // A backup needs room for all of it.
-    const backup = new Uint8Array(await (await at(`/${two}/zip`)).arrayBuffer());
-    expect((await at(`/${fresh()}/import`, { method: "POST", body: backup })).status).toBe(507);
+    const backup = new Uint8Array(await (await at(`/${two}.zip`)).arrayBuffer());
+    expect((await at(`/${fresh()}.import`, { method: "POST", body: backup })).status).toBe(507);
   });
 
   test("is off unless set", () => {
@@ -89,7 +89,7 @@ describe("who a limit counts", () => {
       logRequests: false,
     });
     const send = (ip: string) =>
-      fetch(`${limited.server.url.origin}/${fresh()}/new`, {
+      fetch(`${limited.server.url.origin}/${fresh()}`, {
         method: "POST",
         headers: { "cf-connecting-ip": ip, "content-type": "text/plain" },
         body: ip,
@@ -132,7 +132,7 @@ describe("automated networks", () => {
       logRequests: false,
     });
   const sendFrom = (origin: string, headers: Record<string, string>) =>
-    fetch(`${origin}/${fresh()}/new`, {
+    fetch(`${origin}/${fresh()}`, {
       method: "POST",
       headers: { ...headers, "content-type": "text/plain" },
       body: "hello",
@@ -153,7 +153,7 @@ describe("automated networks", () => {
       expect((await sendFrom(origin, tor)).status).toBe(403);
       // A home sends; the blocked network still reads.
       const ns = fresh();
-      await fetch(`${origin}/${ns}/new`, {
+      await fetch(`${origin}/${ns}`, {
         method: "POST",
         headers: { "cf-connecting-ip": "198.51.100.9", "content-type": "text/plain" },
         body: "readable",

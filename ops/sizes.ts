@@ -80,20 +80,20 @@ const sizeOf = async (path: string, init?: RequestInit) => {
 };
 
 try {
-  await get("/sizes/new", {
+  await get("/sizes", {
     method: "POST",
     headers: { "Content-Type": "text/plain" },
     body: "a short text",
   });
   const item = new URL((await (await get("/sizes/1/s")).text()).trim()).pathname;
   const { url: view } = (await (
-    await get("/sizes/views", {
+    await get("/sizes.views", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         viewId: "abcdefghijklmnopqrstuA",
         previousToken: null,
-        entries: ((await (await get("/sizes/ls")).json()) as { id: string }[]).map(({ id }) => ({
+        entries: ((await (await get("/sizes.json")).json()) as { id: string }[]).map(({ id }) => ({
           id,
         })),
       }),
@@ -103,7 +103,7 @@ try {
   // The dashboard, not the login before it.
   // The server says who logs in: not here.
   console.info = () => {};
-  const login = await fetch(new URL("/k/a/login", origin), {
+  const login = await fetch(new URL("/.admin/login", origin), {
     method: "POST",
     headers: { Origin: origin },
     body: new URLSearchParams({ key: ADMIN_KEY }),
@@ -115,15 +115,15 @@ try {
   const pages: [name: string, path: string, init?: RequestInit][] = [
     ["/", "/"],
     ["/<box>", "/sizes"],
-    ["/e#<name>", "/e"],
-    ["/v/<token>", view],
-    ["/i/<token>", item],
-    ["/<box>/log", "/sizes/log"],
-    ["/k/share", "/k/share"],
-    ["/k/clients", "/k/clients"],
-    ["/k/protocol", "/k/protocol"],
-    ["/k/licenses", "/k/licenses"],
-    ["/k/a", "/k/a", { headers: { Cookie: cookie } }],
+    ["/.e#<name>", "/.e"],
+    ["/.v/<token>", view],
+    ["/.i/<token>", item],
+    ["/<box>.log", "/sizes.log"],
+    ["/.share", "/.share"],
+    ["/.clients", "/.clients"],
+    ["/.protocol", "/.protocol"],
+    ["/.licenses", "/.licenses"],
+    ["/.admin", "/.admin", { headers: { Cookie: cookie } }],
   ];
   const kB = (bytes: number) => (bytes / 1000).toFixed(1);
   const pair = ({ whole, gzip }: Size) => `${kB(whole)} / ${kB(gzip)}`.padStart(14);

@@ -13,6 +13,7 @@ import {
   ADMIN_PATH,
   MCP_PATH,
   routeOf,
+  STATS_PATH,
   sitePath,
   slotOfKey,
   slotOwners,
@@ -157,14 +158,11 @@ export const startRouter = (options: RouterOptions) => {
         expires: Date.now() + STATS_TTL_MS,
         body: Promise.all(
           servers.map(async (server) => {
-            const response = await fetch(
-              `${server}${options.basePath ?? ""}${options.statsKey ? "/k/internal/stats" : "/stats.json"}`,
-              {
-                headers: options.statsKey ? { Authorization: `Bearer ${options.statsKey}` } : {},
-                signal: AbortSignal.timeout(STATS_TIMEOUT_MS),
-              },
-            );
-            if (!response.ok) throw new Error(`${server}/stats.json: ${response.status}`);
+            const response = await fetch(`${server}${options.basePath ?? ""}${STATS_PATH}`, {
+              headers: options.statsKey ? { Authorization: `Bearer ${options.statsKey}` } : {},
+              signal: AbortSignal.timeout(STATS_TIMEOUT_MS),
+            });
+            if (!response.ok) throw new Error(`${server}${STATS_PATH}: ${response.status}`);
             return (await response.json()) as Record<string, unknown>;
           }),
         ).then(mergeStats),
@@ -190,10 +188,10 @@ export const startRouter = (options: RouterOptions) => {
           { status: 501 },
         );
       }
-      if (path === "/stats.json" && request.method === "GET") {
+      if (path === STATS_PATH && request.method === "GET") {
         try {
           // Let the application authenticate the visitor before using internal credentials.
-          const authorized = await fetch(`${servers[0]}${options.basePath ?? ""}/stats.json`, {
+          const authorized = await fetch(`${servers[0]}${options.basePath ?? ""}${STATS_PATH}`, {
             headers: forwardedHeaders(request, url, ip),
             redirect: "manual",
             signal: AbortSignal.timeout(STATS_TIMEOUT_MS),

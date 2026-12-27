@@ -10,9 +10,9 @@
 const SEGMENT_BYTES = 65_536;
 const TAG_BYTES = 16;
 const SEALED_SEGMENT_BYTES = SEGMENT_BYTES + TAG_BYTES;
-const STREAM_PATH = "k/stream/";
+const STREAM_PATH = ".stream/";
 /** Kept on the device until a page takes it, so a share never reaches the server. */
-const SHARE_PATH = "k/share";
+const SHARE_PATH = ".share";
 const SHARE_CACHE = "kurobako-shares";
 const SHARE_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -203,14 +203,14 @@ const forgetOldShares = async (cache) => {
   const requests = await cache.keys();
   const stale = [];
   for (const request of requests) {
-    const id = /\/k\/share\/([0-9a-f]{32})$/.exec(new URL(request.url).pathname)?.[1];
+    const id = /\/\.share\/([0-9a-f]{32})$/.exec(new URL(request.url).pathname)?.[1];
     if (!id) continue;
     const details = await (await cache.match(request))?.json().catch(() => null);
     if (!details || Date.now() - details.at > SHARE_TTL_MS) stale.push(id);
   }
   await Promise.all(
     requests
-      .filter((request) => stale.some((id) => request.url.includes(`/k/share/${id}`)))
+      .filter((request) => stale.some((id) => request.url.includes(`/.share/${id}`)))
       .map((request) => cache.delete(request)),
   );
 };
@@ -285,14 +285,12 @@ const notify = async (message) => {
   const scope = self.registration.scope;
   const key = message ? `${message.space}:${message.name}` : "";
   const followed = key
-    ? await (await (await caches.open(PUSH_CACHE)).match(`${scope}k/push/${key}`))
+    ? await (await (await caches.open(PUSH_CACHE)).match(`${scope}.push/${key}`))
         ?.json()
         .catch(() => null)
     : null;
-  // Followed before titles were made generic: an encrypted one's title is its secret name.
-  const title = followed?.title?.startsWith("/e#") ? "Encrypted namespace" : followed?.title;
   // Browsers insist a push shows something, even for a namespace no longer followed.
-  await self.registration.showNotification(title ?? "Kurobako", {
+  await self.registration.showNotification(followed?.title ?? "Kurobako", {
     body: message?.preview ?? (message?.kind === "file" ? "New file" : "New item"),
     // One per namespace: a newer send replaces it.
     tag: key || "kurobako",

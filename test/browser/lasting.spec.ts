@@ -7,9 +7,9 @@ import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { SITE } from "./shared";
 
 let boxes = 0;
-const fresh = () => `last-${Date.now().toString(36)}-${boxes++}`;
+const fresh = () => `last-${Date.now().toString(36)}-${process.env.TEST_PARALLEL_INDEX}${boxes++}`;
 const put = (box: string, text: string) =>
-  fetch(`${SITE}/${box}/new`, {
+  fetch(`${SITE}/${box}`, {
     method: "POST",
     headers: { "Content-Type": "text/plain" },
     body: text,
@@ -20,7 +20,7 @@ const tile = (page: Page, text: string) => expect(button(page, `Copy ${text}`)).
 /** Every live connection the page makes, to be cut or counted. */
 const connections = async (page: Page) => {
   const all: { socket: WebSocketRoute; ended: boolean }[] = [];
-  await page.routeWebSocket(/\/live$/, (socket) => {
+  await page.routeWebSocket(/\.live$/, (socket) => {
     const one = { socket, ended: false };
     all.push(one);
     const server = socket.connectToServer();
@@ -84,7 +84,7 @@ test("a server that asks to wait is waited for, and nothing goes twice", async (
   const box = fresh();
   await page.goto(`${SITE}/${box}`);
   let asked = 0;
-  await page.route(`${SITE}/${box}/new`, (route) => {
+  await page.route(`${SITE}/${box}`, (route) => {
     asked += 1;
     if (asked > 1) return route.continue();
     return route.fulfill({
@@ -108,7 +108,7 @@ test("a box's backup goes back into another, and a file that is not one is refus
   const from = fresh();
   await put(from, "guardado um");
   await put(from, "guardado dois");
-  const zip = Buffer.from(await (await fetch(`${SITE}/${from}/zip`)).arrayBuffer());
+  const zip = Buffer.from(await (await fetch(`${SITE}/${from}.zip`)).arrayBuffer());
   await page.goto(`${SITE}/${fresh()}`);
   await button(page, "Backup, JSON").click();
   const panel = page.getByRole("dialog", { name: "Backup, JSON" });
@@ -174,13 +174,15 @@ test("a box can be followed on this device, and no longer", async ({ page, brows
   await put(box, "antes");
   const asked: string[] = [];
   await page.route(`${SITE}/${box}`, async (route) => {
+    // Its address also takes what is sent.
+    if (route.request().method() !== "GET") return route.continue();
     const response = await route.fetch();
     const html = await response.text();
     expect(html).toContain('"push":null');
     const body = html.replace('"push":null', `"push":${JSON.stringify({ publicKey })}`);
     await route.fulfill({ response, body });
   });
-  await page.route(`${SITE}/${box}/push*`, async (route) => {
+  await page.route(`${SITE}/${box}.push*`, async (route) => {
     asked.push(new URL(route.request().url()).search);
     // Firefox does not tell Playwright what a request carries.
     if (browserName !== "firefox") {
@@ -196,7 +198,9 @@ test("a box can be followed on this device, and no longer", async ({ page, brows
   await page.reload();
   await expect(row).toContainText("on");
   // It is not told of what it sends itself.
-  const sent = page.waitForRequest(`${SITE}/${box}/new`);
+  const sent = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url() === `${SITE}/${box}`,
+  );
   await button(page, "Write", true).click();
   await page.getByLabel("Text to send").fill("daqui");
   await button(page, "Send", true).click();

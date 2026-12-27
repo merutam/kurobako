@@ -15,6 +15,7 @@ export const Page = ({
   site,
   title,
   description,
+  markdown,
   className,
   entry = "home",
   scripts = [],
@@ -28,6 +29,8 @@ export const Page = ({
   site: SiteView;
   title: string;
   description?: string;
+  /** Where the same is as Markdown. */
+  markdown?: string;
   className?: string;
   /** Of the app: what draws the side, and more on some pages. */
   entry?: string;
@@ -47,6 +50,7 @@ export const Page = ({
     <head>
       <Head site={site} title={title} />
       {description ? <meta name="description" content={description} /> : null}
+      {markdown ? <link rel="alternate" type="text/markdown" href={markdown} /> : null}
       {noIndex ? <meta name="robots" content="noindex" /> : null}
       {[stylesOf(entry), ...(text ? [TEXT_STYLES] : [])].map((styles) => (
         <link rel="stylesheet" href={assetUrl(site, entryOf(site, styles).file)} />
@@ -94,19 +98,37 @@ export type Section = { id: string; title: string; under: boolean };
 export const DocumentPage = ({
   site,
   title,
+  text,
+  heading,
   sections,
   children,
 }: {
   site: SiteView;
   title: string;
+  /** Where the same is as Markdown. */
+  text: string;
+  heading: string;
   sections: readonly Section[];
   children: Child;
 }) => (
-  <Page site={site} title={title} text>
+  <Page site={site} title={title} markdown={text} text>
     <main class="main text docs">
       <div>
+        <Titled>
+          <h1>{heading}</h1>
+        </Titled>
+        {/* Where there is no room for the list at its side. */}
+        <nav class="page-parts" aria-label="Sections">
+          {sections
+            .filter(({ under }) => !under)
+            .map(({ id, title }) => (
+              <a href={`#${id}`}>{title}</a>
+            ))}
+        </nav>
         {children}
-        <p class="version">Kurobako {site.appVersion}</p>
+        <p class="version">
+          Kurobako {site.appVersion}. <a href={text}>This page as Markdown</a>
+        </p>
       </div>
       {/* head/parts/on-this-page.js marks where one is. */}
       <nav class="toc" aria-label="On this page">

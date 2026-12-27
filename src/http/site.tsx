@@ -3,19 +3,28 @@
 
 import { Hono } from "hono";
 import { createStats, STATS_TTL_MS } from "../application/stats";
-import { CLIENTS_PATH, LICENSES_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../domain/routing";
+import {
+  CLIENTS_PATH,
+  HEALTH_PATH,
+  HOME_TEXT_PATH,
+  LICENSES_PATH,
+  PROTOCOL_PATH,
+  SEALED_PATH,
+  SHARE_PATH,
+  STATS_PATH,
+  WELL_KNOWN_PATH,
+} from "../domain/routing";
 import { BoxPage } from "../web/server/box";
 import { renderPage } from "../web/server/components/layout";
-import { ClientsPage, LicensesPage, ProtocolPage } from "../web/server/documents";
-import { HomePage } from "../web/server/home";
+import { ClientsPage, documentText, LicensesPage, ProtocolPage } from "../web/server/documents";
+import { HomePage, homeText } from "../web/server/home";
 import { SharePage } from "../web/server/share";
-import { type Api, type AppEnv, jsonError } from "./context";
-import { hasBearer } from "./session";
+import type { Api, AppEnv } from "./context";
 
 export const siteRoutes = (api: Api) => {
   const app = new Hono<AppEnv>();
-  const { page, pageView, publicConfig, siteView, config } = api;
-  // Rendered once. On Cloudflare, ops/build.ts usually serves these documents as assets.
+  const { page, pageView, markdown, publicConfig, siteView, config } = api;
+  // Rendered once, from the same source as their Markdown. On Cloudflare, ops/build.ts usually serves these documents as assets.
   const pages = {
     home: renderPage(<HomePage site={siteView} config={config} />),
     protocol: renderPage(<ProtocolPage site={siteView} />),
@@ -30,13 +39,17 @@ export const siteRoutes = (api: Api) => {
   app.get(PROTOCOL_PATH, (c) => page(c, pages.protocol));
   app.get(CLIENTS_PATH, (c) => page(c, pages.clients));
   app.get(LICENSES_PATH, (c) => page(c, pages.licenses));
+  for (const path of [PROTOCOL_PATH, CLIENTS_PATH, LICENSES_PATH] as const) {
+    app.get(`${path}.md`, (c) => markdown(c, documentText(path, config.basePath)));
+  }
+  app.get(HOME_TEXT_PATH, (c) => markdown(c, homeText(siteView, config)));
   // The secret name lives in the fragment, which never reaches the server.
-  app.get("/e", (c) => pageView(c, pages.encrypted));
+  app.get(SEALED_PATH, (c) => pageView(c, pages.encrypted));
 
-  app.get("/k/healthz", (c) => c.json({ ok: true }));
+  app.get(HEALTH_PATH, (c) => c.json({ ok: true }));
   // sw.js takes the shared data first; this only runs when it is not installed yet.
-  app.post("/k/share", (c) => c.redirect(`${config.basePath}/k/share?lost`, 303));
-  app.get("/k/share", (c) => page(c, pages.share));
+  app.post(SHARE_PATH, (c) => c.redirect(`${config.basePath}${SHARE_PATH}?lost`, 303));
+  app.get(SHARE_PATH, (c) => page(c, pages.share));
   app.get("/manifest.webmanifest", (c) => {
     const base = config.basePath;
     const icon = (name: string, size: number, purpose = "any") => ({
@@ -66,7 +79,7 @@ export const siteRoutes = (api: Api) => {
         ],
         // sw.js answers this POST, so what is shared stays on the device.
         share_target: {
-          action: `${base}/k/share`,
+          action: `${base}${SHARE_PATH}`,
           method: "POST",
           enctype: "multipart/form-data",
           params: {
@@ -85,14 +98,11 @@ export const siteRoutes = (api: Api) => {
     c.header("Access-Control-Allow-Origin", "*");
     return c.json(publicConfig);
   });
-  app.get("/k/internal/stats", async (c) => {
-    c.header("Cache-Control", "no-store");
-    if (!config.internalStatsKey || !hasBearer(c, config.internalStatsKey))
-      return jsonError(c, 401, "Unauthorized.");
-    return c.json(await stats.current());
-  });
-  app.get("/stats.json", async (c) => {
-    c.header("Cache-Control", `public, max-age=${STATS_TTL_MS / 1000}`);
+  app.get(STATS_PATH, async (c) => {
+    c.header(
+      "Cache-Control",
+      config.accessKey ? "no-store" : `public, max-age=${STATS_TTL_MS / 1000}`,
+    );
     return c.json(await stats.current());
   });
   return app;

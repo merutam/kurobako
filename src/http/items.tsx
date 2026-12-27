@@ -2,11 +2,14 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // <item> is a position (1 is the newest, 0 the oldest), an ID or a name,
-// tried in that order. Mounted after the namespace's fixed paths (ls, new, log,
-// live) so they always win.
+// tried in that order. What is about the namespace itself is a
+// suffix of its address (namespaces.tsx), so any name is an item's.
 import { Hono } from "hono";
-import { nameOf, publicItem, type StoredItem } from "../domain/model";
+import { nameOf, namespacePath, publicItem, type StoredItem } from "../domain/model";
 import type { ItemRef } from "../domain/namespace";
+import { SHARED_PATH } from "../domain/routing";
+import { renderPage } from "../web/server/components/layout";
+import { LimitedPage } from "../web/server/limited";
 import type { createContents } from "./contents";
 import {
   type Api,
@@ -32,8 +35,21 @@ export const itemRoutes = (
   { editText }: ReturnType<typeof createUploads>,
 ) => {
   const app = new Hono<AppEnv>();
-  const { namespace, hub, visit, platform, refuseSend, refuseWrite, storageFull, config } = api;
+  const {
+    namespace,
+    hub,
+    visit,
+    platform,
+    refuseSend,
+    refuseWrite,
+    storageFull,
+    config,
+    page,
+    siteView,
+  } = api;
   const site = config.basePath;
+  const limitedPage = (c: AppContext, item: StoredItem, url: string) =>
+    page(c, renderPage(<LimitedPage site={siteView} item={item} url={url} />));
 
   for (const space of SPACES) {
     const { prefix } = space;
@@ -65,12 +81,12 @@ export const itemRoutes = (
         return c.json({
           ...publicItem(found.item),
           position: found.position,
-          shareUrl: `${platform.origin(c)}${site}/i/${token}`,
+          shareUrl: `${platform.origin(c)}${site}${SHARED_PATH}/${token}`,
         });
       }, "Item not found."),
     );
 
-    // /c mirrors share links (/i/<token>/c), whose bare path is a page.
+    // The bare address shows an item, but opens none whose reads are limited: /c and /d do.
     for (const [suffix, inline] of [
       ["", true],
       ["/c", true],
@@ -79,7 +95,11 @@ export const itemRoutes = (
       app.get(
         `${prefix}/${ITEM}${suffix}`,
         inNamespace(async (c, ref) => {
-          const response = await serveItem(c, ref, itemRef(c), inline);
+          const response = await serveItem(c, ref, itemRef(c), inline, {
+            closed: suffix
+              ? undefined
+              : (item) => limitedPage(c, item, `${namespacePath(site, ref)}/${item.id}`),
+          });
           return response ?? jsonError(c, 404, "Item not found.");
         }, "Item not found."),
       );
@@ -95,7 +115,7 @@ export const itemRoutes = (
         const item = (await namespace(ref).peek(itemRef(c), visit(c))) as StoredItem | null;
         if (!item) return jsonError(c, 404, "Item not found.");
         const token = await hub().createShare(ref, item.id, item.expiresAt);
-        return c.text(`${platform.origin(c)}${site}/i/${token}\n`);
+        return c.text(`${platform.origin(c)}${site}${SHARED_PATH}/${token}\n`);
       }, "Item not found."),
     );
 

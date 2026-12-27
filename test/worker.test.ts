@@ -60,17 +60,15 @@ const call = async (path: string, init?: RequestInit) => {
 const json = async <T = unknown>(path: string, init?: RequestInit) =>
   (await call(path, init)).json<T>();
 const sendText = (namespace: string, text: string, headers: Record<string, string> = {}) =>
-  call(`/${namespace}/new`, {
+  call(`/${namespace}`, {
     method: "POST",
     headers: { "content-type": "text/plain; charset=utf-8", ...headers },
     body: text,
   });
 
-type PublicConfig = { namespace: { pattern: string; reserved: string[] } };
-
 /** Storage is shared within this file, so every test uses fresh namespaces. */
 const fresh = (prefix = "t") => `${prefix}${crypto.randomUUID().slice(0, 8)}`;
-/** Read directly: /stats.json caches them. */
+/** Read directly: /.stats.json caches them. */
 const stats = () => env.HUB.getByName(HUB_NAME).stats();
 const emptied = async (namespace: string) => {
   const item = await (await sendText(namespace, "gone soon")).json<Item>();
@@ -100,7 +98,7 @@ describe("plain namespaces", () => {
   test("rejects bodies over the limit and files without a length", async () => {
     const { maxTextBytes, maxFileBytes } = loadConfig(env, CLOUDFLARE_LIMITS);
     expect((await sendText(fresh(), "x".repeat(maxTextBytes + 1))).status).toBe(413);
-    const tooBig = await call(`/${fresh()}/new`, {
+    const tooBig = await call(`/${fresh()}`, {
       method: "POST",
       headers: { "content-length": String(maxFileBytes + 1) },
       body: png,
@@ -109,7 +107,7 @@ describe("plain namespaces", () => {
 
     const ctx = createExecutionContext();
     const unknownLength = await worker.fetch(
-      new Request(`${ORIGIN}/${fresh()}/new`, {
+      new Request(`${ORIGIN}/${fresh()}`, {
         method: "POST",
         body: new Blob([png]).stream(),
       }) as Request<unknown, IncomingRequestCfProperties>,
@@ -122,13 +120,13 @@ describe("plain namespaces", () => {
 
   test("expires items through the namespace alarm", async () => {
     const ns = fresh();
-    await json(`/${ns}/new`, { method: "POST", body: png });
+    await json(`/${ns}`, { method: "POST", body: png });
     const stub = env.NAMESPACES.getByName(`plain:${ns}`);
     await runInDurableObject(stub, (_instance, state) => {
       state.storage.sql.exec("UPDATE items SET expires_at = ?", Date.now() - 1);
     });
     expect(await runDurableObjectAlarm(stub)).toBe(true);
-    expect(await json<Item[]>(`/${ns}/ls`)).toEqual([]);
+    expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
     expect((await env.BUCKET.list({ prefix: `plain/${ns}/` })).objects).toHaveLength(0);
   });
 });
@@ -136,7 +134,7 @@ describe("plain namespaces", () => {
 describe("empty namespace cleanup", () => {
   const auth = { authorization: `Bearer ${TEST_ADMIN_KEY}` };
   const listed = async (ns: string) =>
-    (await json<{ total: number }>(`/k/a/namespaces?q=${ns}`, { headers: auth })).total;
+    (await json<{ total: number }>(`/.admin/namespaces?q=${ns}`, { headers: auth })).total;
   const storedRows = (ns: string) =>
     runInDurableObject(
       env.NAMESPACES.getByName(`plain:${ns}`),
@@ -149,9 +147,9 @@ describe("empty namespace cleanup", () => {
   test("opening, listing or watching a namespace stores nothing, as with bots", async () => {
     const ns = fresh("bot");
     await call(`/${ns}`, { headers: { "cf-connecting-ip": "192.0.2.50" } });
-    await call(`/${ns}/ls`, { headers: { "cf-connecting-ip": "192.0.2.50" } });
-    expect(await json<AccessLogEntry[]>(`/${ns}/log.json`)).toEqual([]);
-    const live = await call(`/${ns}/live`, { headers: { upgrade: "websocket" } });
+    await call(`/${ns}.json`, { headers: { "cf-connecting-ip": "192.0.2.50" } });
+    expect(await json<AccessLogEntry[]>(`/${ns}.log.json`)).toEqual([]);
+    const live = await call(`/${ns}.live`, { headers: { upgrade: "websocket" } });
     const socket = defined(live.webSocket, "a WebSocket");
     socket.accept();
     socket.close(1000);
@@ -170,7 +168,7 @@ describe("empty namespace cleanup", () => {
     expect(await listed(ns)).toBe(0);
     expect(await storedRows(ns)).toBe(0);
     // It works again afterwards, from scratch.
-    expect(await json<Item[]>(`/${ns}/ls`)).toEqual([]);
+    expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
     expect((await sendText(ns, "back")).status).toBe(201);
   });
 
@@ -180,7 +178,7 @@ describe("empty namespace cleanup", () => {
     const stub = env.NAMESPACES.getByName(`plain:${ns}`);
     // The alarm is the item's expiry, which has not come yet.
     expect(await runDurableObjectAlarm(stub)).toBe(true);
-    expect(await json<Item[]>(`/${ns}/ls`)).toHaveLength(1);
+    expect(await json<Item[]>(`/${ns}.json`)).toHaveLength(1);
 
     await runInDurableObject(stub, (_instance, state) => {
       state.storage.sql.exec("UPDATE items SET expires_at = ?", Date.now() - 1);
@@ -211,7 +209,7 @@ describe("empty namespace cleanup", () => {
   test("waits while someone has the namespace open", async () => {
     const ns = fresh("open");
     await emptied(ns);
-    const response = await call(`/${ns}/live`, { headers: { upgrade: "websocket" } });
+    const response = await call(`/${ns}.live`, { headers: { upgrade: "websocket" } });
     const socket = defined(response.webSocket, "a WebSocket");
     socket.accept();
     const stub = env.NAMESPACES.getByName(`plain:${ns}`);
@@ -226,7 +224,7 @@ describe("access logs", () => {
     const visit = {
       ip: "127.0.0.1",
       lastMethod: "GET",
-      lastPath: "/casa/live",
+      lastPath: "/casa.live",
       userAgent: "test 😀",
       country: "BR",
       region: "Minas Gerais",
@@ -242,11 +240,11 @@ describe("access logs", () => {
     await runInDurableObject(env.NAMESPACES.getByName(`plain:${ns}`), (_instance, state) => {
       state.storage.sql.exec("UPDATE access_log SET last_seen = 0");
     });
-    await call(`/${ns}/ls`, { headers: { "cf-connecting-ip": "192.0.2.78" } });
+    await call(`/${ns}.json`, { headers: { "cf-connecting-ip": "192.0.2.78" } });
 
-    const ips = (await json<AccessLogEntry[]>(`/${ns}/log.json`)).map((entry) => entry.ip);
+    const ips = (await json<AccessLogEntry[]>(`/${ns}.log.json`)).map((entry) => entry.ip);
     expect(ips).toEqual(expect.arrayContaining(["192.0.2.77", "192.0.2.78"]));
-    const page = await (await call(`/${ns}/log`)).text();
+    const page = await (await call(`/${ns}.log`)).text();
     expect(page).not.toMatch(/last \d+ day/);
   });
 });
@@ -254,7 +252,7 @@ describe("access logs", () => {
 describe("files in R2", () => {
   test("stores each file with its type and streams it back", async () => {
     const ns = fresh();
-    const image = await json<FileItem>(`/${ns}/new`, { method: "POST", body: png });
+    const image = await json<FileItem>(`/${ns}`, { method: "POST", body: png });
     const [stored] = (await env.BUCKET.list({ prefix: `plain/${ns}/`, include: ["httpMetadata"] }))
       .objects;
     const object = defined(stored, "the stored file");
@@ -294,7 +292,7 @@ describe("hub housekeeping", () => {
 
 describe("live updates", () => {
   const watch = async (ns: string) => {
-    const response = await call(`/${ns}/live`, { headers: { upgrade: "websocket" } });
+    const response = await call(`/${ns}.live`, { headers: { upgrade: "websocket" } });
     expect(response.status).toBe(101);
     const socket = defined(response.webSocket, "a WebSocket");
     const changes: Extract<LiveMessage, { type: "change" }>[] = [];
@@ -383,7 +381,7 @@ describe("site", () => {
   });
 
   test("serves system routes under /k and keeps that name from becoming a namespace", async () => {
-    const page = await (await call("/k/protocol")).text();
+    const page = await (await call("/.protocol")).text();
     // The spec must match the code browsers run.
     const sealed = await (await env.ASSETS.fetch("https://assets.invalid/k.mjs")).text();
     const salt = sealed.match(/PROTOCOL_SALT = "([^"]+)"/)?.[1];
@@ -393,14 +391,8 @@ describe("site", () => {
     expect(page).toContain(defined(salt, "the salt in k.mjs"));
     expect(page).toContain(iterations.toLocaleString("en-US"));
     expect(page).not.toContain("%APP_VERSION%");
-    expect(await json("/k/healthz")).toEqual({ ok: true });
-    expect((await call("/k/ls")).status).toBe(404);
-    expect((await json<PublicConfig>("/.well-known/kurobako")).namespace.reserved).toEqual([
-      "e",
-      "i",
-      "k",
-      "v",
-    ]);
+    expect(await json("/.healthz")).toEqual({ ok: true });
+    expect((await call("/.k.json")).status).toBe(404);
     expect((await call("/protocol")).status).toBe(200);
     expect((await call("/healthz")).status).toBe(200);
   });
@@ -412,11 +404,11 @@ describe("site", () => {
     await call(`/${ns}`, {
       headers: { "cf-connecting-ip": "203.0.113.201", "cf-ipcountry": "BR" },
     });
-    await call(`/${ns}/ls`, { headers: { "cf-connecting-ip": "203.0.113.202" } });
+    await call(`/${ns}.json`, { headers: { "cf-connecting-ip": "203.0.113.202" } });
     await sendText(ns, "just once", { burn: "1" });
-    await call(`/${ns}/new`, { method: "POST", body: "a file" });
-    const burn = (await json<Item[]>(`/${ns}/ls`)).find((item) => item.burn);
-    await call(`/${ns}/${defined(burn, "the burn-after-reading item").id}`);
+    await call(`/${ns}`, { method: "POST", body: "a file" });
+    const burn = (await json<Item[]>(`/${ns}.json`)).find((item) => item.burn);
+    await call(`/${ns}/${defined(burn, "the burn-after-reading item").id}/c`);
 
     const after = await stats();
     expect(after.sentToday - before.sentToday).toBe(2);
@@ -425,7 +417,7 @@ describe("site", () => {
     expect(after.visitorsLast24h - before.visitorsLast24h).toBe(1);
     expect(after.topCountriesLast24h.some((entry) => entry.country === "BR")).toBe(true);
 
-    const published = await (await call("/stats.json")).text();
+    const published = await (await call("/.stats.json")).text();
     expect(published).not.toContain(ns);
     expect(published).not.toContain("203.0.113");
   });
@@ -459,24 +451,24 @@ describe("admin dashboard", () => {
     for (let index = 0; index < 3; index += 1) await sendText(fresh(`${ns}-`), "x");
 
     type NamespacesPage = { total: number; items: { name: string; items: number }[] };
-    const namespaces = await json<NamespacesPage>(`/k/a/namespaces?q=${ns}&limit=2`, {
+    const namespaces = await json<NamespacesPage>(`/.admin/namespaces?q=${ns}&limit=2`, {
       headers: auth,
     });
     expect(namespaces).toMatchObject({ total: 4, limit: 2 });
     expect(namespaces.items).toHaveLength(2);
-    const exact = await json<NamespacesPage>(`/k/a/namespaces?q=${ns}&limit=500`, {
+    const exact = await json<NamespacesPage>(`/.admin/namespaces?q=${ns}&limit=500`, {
       headers: auth,
     });
     expect(exact.items).toContainEqual({ name: ns, items: 0 });
 
     const overview = await json<{ namespaces: { count: number }; logsUrl: string | null }>(
-      "/k/a/overview",
+      "/.admin/overview",
       { headers: auth },
     );
     expect(overview.namespaces.count).toBeGreaterThanOrEqual(4);
     expect(overview.logsUrl).toContain("observability");
     for (const gone of ["traces", "errors", "logs"]) {
-      expect((await call(`/k/a/${gone}`, { headers: auth })).status).toBe(404);
+      expect((await call(`/.admin/${gone}`, { headers: auth })).status).toBe(404);
     }
   });
 });

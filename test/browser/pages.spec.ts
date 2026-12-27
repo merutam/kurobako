@@ -23,9 +23,9 @@ test("the admin sees the boxes, and restores a backup dropped on its field", asy
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const box = `adm${Date.now()}`;
-  await page.request.post(`${SITE}/${box}/new`, { data: "words" });
-  const zip = await (await page.request.get(`${SITE}/${box}/zip`)).body();
-  await page.goto(`${SITE}/k/a`);
+  await page.request.post(`${SITE}/${box}`, { data: "words" });
+  const zip = await (await page.request.get(`${SITE}/${box}.zip`)).body();
+  await page.goto(`${SITE}/.admin`);
   await shot(page, "admin-login");
   await page.getByLabel("Admin key").fill(ADMIN_KEY);
   await page.getByRole("button", { name: "Log in" }).click();
@@ -60,18 +60,18 @@ test("the admin sees the boxes, and restores a backup dropped on its field", asy
 test("the log of an encrypted box has its name and the way back", async ({ page }) => {
   const secret = `correct horse battery log ${Date.now()}`;
   const hash = `#${encodeURIComponent(secret)}`;
-  await page.goto(`${SITE}/e${hash}`);
+  await page.goto(`${SITE}/.e${hash}`);
   await page.getByRole("button", { name: "Access log" }).click();
   const log = await page.getByRole("link", { name: "Full log" }).getAttribute("href");
   await page.goto(log ?? "");
-  const back = page.getByRole("link", { name: `/e#${secret}` });
-  await expect(back).toHaveAttribute("href", `/e${hash}`);
+  const back = page.getByRole("link", { name: `/.e#${secret}` });
+  await expect(back).toHaveAttribute("href", `/.e${hash}`);
   await back.click();
-  await expect(page.getByRole("heading", { name: `/e#${secret}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `/.e#${secret}` })).toBeVisible();
 });
 
 test("what another app shared waits for a box to be chosen", async ({ page }) => {
-  await page.goto(`${SITE}/k/licenses`);
+  await page.goto(`${SITE}/.licenses`);
   await page.evaluate(async () => {
     const { serviceWorker } = navigator;
     await serviceWorker.register("/sw.js", { scope: "/" });
@@ -81,7 +81,7 @@ test("what another app shared waits for a box to be chosen", async ({ page }) =>
     }
     const form = document.createElement("form");
     form.method = "post";
-    form.action = "/k/share";
+    form.action = "/.share";
     form.enctype = "multipart/form-data";
     form.innerHTML = '<input name="text" value="shared from an app">';
     document.body.append(form);
@@ -110,14 +110,14 @@ test("what was shared can be thrown away, and a text sent from its page asks for
     if (message.text().includes("Content Security Policy")) errors.push(message.text());
   });
   const id = "0123456789abcdef0123456789abcdef";
-  await page.goto(`${SITE}/k/share`);
+  await page.goto(`${SITE}/.share`);
   await expect(page.getByRole("alert")).toContainText("Nothing to share here");
   await page.evaluate(async (share) => {
     const cache = await caches.open("kurobako-shares");
     const details = { title: "", text: "olha isto", url: "", files: [] };
-    await cache.put(`${location.origin}/k/share/${share}`, Response.json(details));
+    await cache.put(`${location.origin}/.share/${share}`, Response.json(details));
   }, id);
-  await page.goto(`${SITE}/k/share?id=${id}`);
+  await page.goto(`${SITE}/.share?id=${id}`);
   await expect(page.locator("main")).toContainText("olha isto");
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(page.getByRole("status")).toHaveText("Discarded.");
@@ -144,4 +144,21 @@ test("what was shared can be thrown away, and a text sent from its page asks for
   await expect(page).toHaveURL(`${SITE}/${box}`);
   await expect(page.locator("main")).toContainText("select 1");
   expect(errors).toEqual([]);
+});
+
+test("the address of an item that opens once is a page, and only its button spends it", async ({
+  page,
+}) => {
+  const box = `once-${Date.now().toString(36)}`;
+  await page.request.post(`${SITE}/${box}`, {
+    headers: { "Content-Type": "text/plain", Burn: "1" },
+    data: "só uma vez",
+  });
+  await page.goto(`${SITE}/${box}/1`);
+  await page.reload();
+  await expect(page.getByText("It opens once, and is then deleted.")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/limited.png` });
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByText("só uma vez")).toBeVisible();
+  expect((await page.request.get(`${SITE}/${box}/1`)).status()).toBe(404);
 });

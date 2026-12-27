@@ -2,39 +2,23 @@
   SPDX-License-Identifier: AGPL-3.0-or-later
   Copyright (C) 2026 Kurobako contributors
 -->
-<!-- The body of /k/licenses; src/web/server/documents.tsx puts it in the layout. -->
-<p class="intro">
-  Kurobako is free software. The application and the third-party software it
-  distributes keep their own licenses, listed separately below.
-</p>
+# Licenses
 
-<hgroup class="heading-2"><h2>Project</h2><p class="heading-jp" lang="ja" aria-hidden="true">この箱</p></hgroup>
-<p>
-  <strong>Kurobako</strong> is licensed under the
-  <a class="external-link" href="https://spdx.org/licenses/AGPL-3.0-or-later.html" target="_blank" rel="noopener">GNU Affero General Public License, version 3 or later</a>
-  (AGPL-3.0-or-later).
-</p>
-<p>
-  The complete project license is in the source repository's
-  <a class="external-link" href="https://github.com/merutam/kurobako/blob/main/LICENSE" target="_blank" rel="noopener"><code>LICENSE</code></a>
-  file.
-</p>
+Kurobako is free software, licensed under the [GNU Affero General Public License,
+version 3 or later](https://spdx.org/licenses/AGPL-3.0-or-later.html). The full text
+is in the [`LICENSE`](https://github.com/merutam/kurobako/blob/main/LICENSE) file.
 
-<hgroup class="heading-2"><h2>Production dependencies</h2><p class="heading-jp" lang="ja" aria-hidden="true">使っているもの</p></hgroup>
-<p>
-  These are the third-party components distributed in the running server or
-  to browsers. Development-only tools are not part of this notice.
-</p>
+The software below is part of the server or of what it sends to browsers.
 
-<article class="license-notice" id="hono">
-  <h3>
-    <a class="external-link" href="https://hono.dev" target="_blank" rel="noopener">Hono</a>
-    <small>MIT</small>
-  </h3>
-  <p>The HTTP framework used by the server.</p>
-  <details>
-    <summary>Full MIT license and notice</summary>
-    <pre>MIT License
+## Hono
+
+<https://hono.dev>, MIT. The HTTP framework used by the server.
+
+<details>
+<summary>Full MIT license and notice</summary>
+
+```
+MIT License
 
 Copyright (c) 2021 - present, Yusuke Wada and Hono contributors
 
@@ -54,19 +38,20 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.</pre>
-  </details>
-</article>
+SOFTWARE.
+```
 
-<article class="license-notice" id="highlight-js">
-  <h3>
-    <a class="external-link" href="https://highlightjs.org" target="_blank" rel="noopener">Highlight.js 11.12.0</a>
-    <small>BSD-3-Clause</small>
-  </h3>
-  <p>Syntax highlighting in text previews.</p>
-  <details>
-    <summary>Full BSD 3-Clause license and notice</summary>
-    <pre>BSD 3-Clause License
+</details>
+
+## Highlight.js 11.12.0
+
+<https://highlightjs.org>, BSD-3-Clause. Syntax highlighting in text previews.
+
+<details>
+<summary>Full BSD 3-Clause license and notice</summary>
+
+```
+BSD 3-Clause License
 
 Copyright (c) 2006, Ivan Sagalaev.
 All rights reserved.
@@ -94,22 +79,23 @@ DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
 SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre>
-  </details>
-</article>
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
-<article class="license-notice" id="uqr">
-  <h3>
-    <a class="external-link" href="https://github.com/unjs/uqr" target="_blank" rel="noopener">uQR 0.1.3</a>
-    <small>MIT</small>
-  </h3>
-  <p>Local QR code generation in the pages of boxes.</p>
-  <details>
-    <summary>Full MIT license and notice</summary>
-    <pre>MIT License
+</details>
+
+## uQR 0.1.3
+
+<https://github.com/unjs/uqr>, MIT. Local QR code generation in the pages of boxes.
+
+<details>
+<summary>Full MIT license and notice</summary>
+
+```
+MIT License
 
 Copyright (c) Project Nayuki
-Copyright (c) 2023 Anthony Fu &lt;https://github.com/antfu&gt;
+Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -127,19 +113,20 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.</pre>
-  </details>
-</article>
+SOFTWARE.
+```
 
-<article class="license-notice" id="thumbhash">
-  <h3>
-    <a class="external-link" href="https://github.com/evanw/thumbhash" target="_blank" rel="noopener">ThumbHash 0.1.1</a>
-    <small>MIT</small>
-  </h3>
-  <p>The blur of a photo while it loads.</p>
-  <details>
-    <summary>Full MIT license and notice</summary>
-    <pre>Copyright (c) 2023 Evan Wallace
+</details>
+
+## ThumbHash 0.1.1
+
+<https://github.com/evanw/thumbhash>, MIT. The blur of a photo while it loads.
+
+<details>
+<summary>Full MIT license and notice</summary>
+
+```
+Copyright (c) 2023 Evan Wallace
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -157,19 +144,20 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.</pre>
-  </details>
-</article>
+SOFTWARE.
+```
 
-<article class="license-notice" id="zen-maru-gothic">
-  <h3>
-    <a class="external-link" href="https://github.com/googlefonts/zen-marugothic" target="_blank" rel="noopener">Zen Maru Gothic</a>
-    <small>OFL-1.1</small>
-  </h3>
-  <p>The typeface of the boxes, served from this site (Latin; medium, bold and black).</p>
-  <details>
-    <summary>Full SIL Open Font License and notice</summary>
-    <pre>Copyright 2021 The Zen Maru Gothic Authors (https://github.com/googlefonts/zen-marugothic)
+</details>
+
+## Zen Maru Gothic
+
+<https://github.com/googlefonts/zen-marugothic>, OFL-1.1. The typeface of the boxes, served from this site (Latin; medium, bold and black).
+
+<details>
+<summary>Full SIL Open Font License and notice</summary>
+
+```
+Copyright 2021 The Zen Maru Gothic Authors (https://github.com/googlefonts/zen-marugothic)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -215,7 +203,7 @@ new environment.
 "Author" refers to any designer, engineer, programmer, technical
 writer or other person who contributed to the Font Software.
 
-PERMISSION &amp; CONDITIONS
+PERMISSION & CONDITIONS
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of the Font Software, to use, study, copy, merge, embed, modify,
 redistribute, and sell modified and unmodified copies of the Font
@@ -261,19 +249,20 @@ COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
-OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
-  </details>
-</article>
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
 
-<article class="license-notice" id="preact">
-  <h3>
-    <a class="external-link" href="https://github.com/preactjs/preact" target="_blank" rel="noopener">Preact 11.3.0</a>
-    <small>MIT</small>
-  </h3>
-  <p>Draws the page of a box.</p>
-  <details>
-    <summary>Full MIT license and notice</summary>
-    <pre>The MIT License (MIT)
+</details>
+
+## Preact 11.3.0
+
+<https://github.com/preactjs/preact>, MIT. Draws the page of a box.
+
+<details>
+<summary>Full MIT license and notice</summary>
+
+```
+The MIT License (MIT)
 
 Copyright (c) 2015-present Jason Miller
 
@@ -293,28 +282,13 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.</pre>
-  </details>
-</article>
+SOFTWARE.
+```
 
-<hgroup class="heading-2"><h2>Optional service</h2><p class="heading-jp" lang="ja" aria-hidden="true">任意のサービス</p></hgroup>
-<p>
-  This service can be run alongside Kurobako by the included deployment
-  helpers, but it is a separate program and can be replaced by another
-  S3-compatible store.
-</p>
+</details>
 
-<article class="license-notice" id="garage">
-  <h3>
-    <a class="external-link" href="https://garagehq.deuxfleurs.fr" target="_blank" rel="noopener">Garage 2</a>
-    <small>AGPL-3.0-only</small>
-  </h3>
-  <p>
-    The default Podman Compose setup and the <code>with-garage</code> Nix app
-    can run Garage as a separate S3-compatible storage service. Its
-    <a class="external-link" href="https://github.com/deuxfleurs-org/garage/blob/main-v2/LICENSE" target="_blank" rel="noopener">license</a>
-    and
-    <a class="external-link" href="https://git.deuxfleurs.fr/Deuxfleurs/garage" target="_blank" rel="noopener">source code</a>
-    are provided by the Garage project.
-  </p>
-</article>
+Kurobako can also run next to the program below, which is not part of it.
+
+## Garage 2
+
+<https://garagehq.deuxfleurs.fr>, AGPL-3.0-only. The default Podman Compose setup and the `with-garage` Nix app can run Garage as a separate S3-compatible storage service. Its [license](https://github.com/deuxfleurs-org/garage/blob/main-v2/LICENSE) and [source code](https://git.deuxfleurs.fr/Deuxfleurs/garage) are provided by the Garage project.

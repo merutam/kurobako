@@ -68,7 +68,7 @@ export default defineConfig({
   webServer: [
     {
       command: "bun --no-env-file test/browser/server.ts",
-      url: "http://127.0.0.1:33110/k/protocol",
+      url: "http://127.0.0.1:33110/.protocol",
       reuseExistingServer: false,
       // Asked to end, each takes its data with it.
       gracefulShutdown: { signal: "SIGTERM", timeout: 2_000 },

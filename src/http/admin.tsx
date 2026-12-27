@@ -39,7 +39,7 @@ const adminSession = (api: Api, key: string) => {
   return { sessions, cookie, hasSession };
 };
 
-/** Registered on /a/* in app.ts, so it covers the backups in archives.ts too. */
+/** Registered on /.admin/* in app.ts, so it covers the backups in archives.ts too. */
 export const adminGuard = (api: Api, key: string) => {
   const { hasSession } = adminSession(api, key);
   const OPEN_PATHS = new Set([ADMIN_PATH, `${ADMIN_PATH}/`, `${ADMIN_PATH}/login`]);

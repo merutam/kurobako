@@ -23,7 +23,7 @@ export const watchPolling =
     const look = async () => {
       if (document.visibilityState === "hidden") return;
       try {
-        const items: Raw[] = await (await request(`${path}/ls?summary`)).json();
+        const items: Raw[] = await (await request(`${path}.json?summary`)).json();
         if (!gone) onItems(items, null);
       } catch (error) {
         const { message } = error as Error;

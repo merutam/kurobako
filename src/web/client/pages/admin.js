@@ -47,7 +47,7 @@ let server = new URLSearchParams(location.search).get("server") ?? "";
 let servers = 0;
 
 const adminUrl = (path) => {
-  const url = new URL(`${SITE}/k/a/${path}`, location.origin);
+  const url = new URL(`${SITE}/.admin/${path}`, location.origin);
   if (server) url.searchParams.set("server", server);
   return url;
 };
@@ -135,7 +135,7 @@ const renderNamespaces = (namespaces) => {
               "span",
               { class: "links" },
               h("a", { href: `${SITE}/${encodeURIComponent(name)}` }, "Open"),
-              h("a", { href: `${SITE}/${encodeURIComponent(name)}/log` }, "Access log"),
+              h("a", { href: `${SITE}/${encodeURIComponent(name)}.log` }, "Access log"),
             ),
           ),
         )

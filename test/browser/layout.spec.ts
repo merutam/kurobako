@@ -3,8 +3,8 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
 const production = "http://127.0.0.1:33110";
 
 const viewOf = async (request: APIRequestContext, ns: string) => {
-  const { items } = await (await request.get(`${production}/${ns}/views`)).json();
-  const created = await request.post(`${production}/${ns}/views`, {
+  const { items } = await (await request.get(`${production}/${ns}.views`)).json();
+  const created = await request.post(`${production}/${ns}.views`, {
     headers: { "Content-Type": "application/json" },
     data: {
       viewId: "abcdefghijklmnopqrstuA",
@@ -20,21 +20,21 @@ for (const width of [320, 360, 412]) {
     await page.setViewportSize({ width, height: 740 });
     const ns = `narrow${width}${Date.now()}`;
     await request.put(`${production}/${ns}/a-rather-long-file-name-for-a-phone.txt`, { data: "x" });
-    await request.post(`${production}/${ns}/new`, { data: "a text" });
+    await request.post(`${production}/${ns}`, { data: "a text" });
     const view = await viewOf(request, ns);
-    const [item] = await (await request.get(`${view}/ls`)).json();
+    const [item] = await (await request.get(`${view}.json`)).json();
     const paths = [
       new URL(view).pathname,
-      `/i/${item.id}`,
-      "/k/login",
-      "/k/a",
-      "/k/share",
+      `/.i/${item.id}`,
+      "/.login",
+      "/.admin",
+      "/.share",
       "/",
       `/${ns}`,
-      `/${ns}/log`,
-      "/k/clients",
-      "/k/protocol",
-      "/k/licenses",
+      `/${ns}.log`,
+      "/.clients",
+      "/.protocol",
+      "/.licenses",
       "/a/b/c/d",
     ];
     for (const path of paths) {

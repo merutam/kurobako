@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 //
-// Everything about a namespace sits under short, fixed suffixes so it can be typed by hand:
+// What starts with "/." is the server's (domain/routing.ts). A namespace's name has no dot, so what
+// is about it is a suffix of its address, and what is under it is an item:
 //
 //   GET    /<ns>              the page
-//   GET    /<ns>/ls           the queue as JSON
-//   POST   /<ns>/new          sends an item
+//   GET    /<ns>.json         the queue as JSON; .md as Markdown
+//   POST   /<ns>              sends an item
 //   PUT    /<ns>/<name>       sends a file under that name (`curl -T file /<ns>/`)
-//   GET    /<ns>/<item>       its contents (/c too); /d downloads it
+//   GET    /<ns>/<item>       its contents (/c too); /d downloads it. One with limited
+//                             reads opens only by /c and /d
 //   GET    /<ns>/<item>.json  its details and a share link
 //   GET    /<ns>/<item>/s     a share link, as text (POST too)
 //   POST   /<ns>/<item>/e     replaces a text
 //   POST   /<ns>/<item>/n     renames it
 //   DELETE /<ns>/<item>       deletes it
-//   GET    /<ns>/log          who opened it; log.json for JSON
-//   GET    /<ns>/live         a WebSocket with every change
+//   GET    /<ns>.log          who opened it; .log.json for JSON
+//   GET    /<ns>.live         a WebSocket with every change
 //
-// /k/mcp offers plain namespaces to assistants (http/mcp.ts).
-// Encrypted namespaces live at /e/<id>. <item> is a position (1 is the newest, 0 the
+// /.mcp offers plain namespaces to assistants (http/mcp.ts).
+// Encrypted namespaces live at /.e/<id>. <item> is a position (1 is the newest, 0 the
 // oldest), an ID or a name.
 import { Hono } from "hono";
 import type { WebAssets } from "./assets";
@@ -109,7 +111,7 @@ export const createApp = (config: AppConfig, assets: WebAssets, platform: Platfo
   // A private instance turns away whoever has no session before anything else.
   if (config.accessKey) app.use(accessGuard(api, config.accessKey));
   app.use(missLimit(api));
-  // On /a/*, so it guards the admin backups in archives.ts too.
+  // On /.admin/*, so it guards the admin backups in archives.ts too.
   if (config.adminKey) app.use(`${ADMIN_PATH}/*`, adminGuard(api, config.adminKey));
 
   const contents = createContents(api);

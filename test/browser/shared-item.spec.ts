@@ -4,7 +4,7 @@ import { allowClipboard, encryptedLinks, SITE, shot } from "./shared";
 const shared = async (page: Page, text: string, headers: Record<string, string> = {}) => {
   const ns = `sitem${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const sent = (await (
-    await page.request.post(`${SITE}/${ns}/new`, {
+    await page.request.post(`${SITE}/${ns}`, {
       headers: { "Content-Type": "text/plain", ...headers },
       data: text,
     })
@@ -44,7 +44,7 @@ test("a shared item read once opens on its button, once", async ({ page }) => {
   await page.getByRole("button", { name: "Open it" }).dblclick();
   await expect(main).toContainText("burnt");
   await expect(main).toContainText("only here until you close");
-  expect(await (await page.request.get(`${SITE}/${ns}/ls`)).json()).toEqual([]);
+  expect(await (await page.request.get(`${SITE}/${ns}.json`)).json()).toEqual([]);
   expect(errors).toEqual([]);
 });
 

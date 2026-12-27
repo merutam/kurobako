@@ -1,10 +1,8 @@
 # Development
 
-The API and the encrypted formats are documented on every instance at
-`/k/protocol` (`src/web/server/documents/protocol.html`), for whoever writes a
-server or a client; how to use one (browser, curl, `k.mjs`, `ksync`) is at
-`/k/clients` (`clients.html`). This file is what the code and those pages do
-not say.
+Every instance documents the API and the encrypted formats at `/.protocol`, and
+its clients at `/.clients` (`src/web/server/documents/`). This file has what the
+code and those pages do not say.
 
 ## Layout
 
@@ -25,16 +23,26 @@ JSX. Bun and Cloudflare share everything but their adapters.
 
 - `src/web/app` is the app that draws a box: Preact, TSX and CSS Modules, in
   files of its own (`tsconfig.json` there sets Preact's JSX; the server's pages
-  use Hono's). `/<name>` and `/e` serve an empty page with a plain box's queue in
+  use Hono's). `/<name>` and `/.e` serve an empty page with a plain box's queue in
   it (`src/web/server/box.tsx`), and the app draws the rest. The home page and the
   documents stay HTML from the server, for bots and readers without scripts, in
   the app's look and layout (`components/page.tsx`, `src/web/app/pages.css`).
+- Three kinds of address (`domain/routing.ts`): `/.x` is the server's, `/ns.x` is
+  about a namespace, `/ns/x` is an item. A name never has a dot, so no route
+  hides an item. A new route about a namespace is a suffix (`space.at("x")` in
+  `http/namespaces.tsx`), also in `SUFFIX`, which takes it to its server.
+- An item's bare address never spends a read, since previews and scripts follow
+  links: `serveItem`'s `closed` answers with a page (`server/limited.tsx`). `/c`
+  and `/d` open it; a `HEAD` never does.
+- The documents are Markdown (`server/documents/*.md`), served as they are at
+  their address with `.md` and made HTML by `server/markdown.ts`, which knows only
+  what they use. On Cloudflare, `ops/build.ts` does it once.
 - `/` opens the last plain box of the device, before anything shows
   (`client/head/parts/last-box.js`). Without one it is the home page, which is
   always at `/#about`: a box still without a name (`app/home.tsx`), whose first
   send asks for the box and then opens it. The tiles in it are the server's HTML.
-- A document's "On this page" is made from its `h2` and `h3` (`sectionsOf` in
-  `server/documents.tsx`, which gives an ID to those without one).
+- A document's "On this page", and its links at the top on a phone, are made from
+  its `h2` and `h3` (`sectionsOf` in `server/documents.tsx`, which gives them IDs).
 - The app knows only a `Source` (`sources/source.ts`). `sources/mode-source.ts`
   makes one of a mode (`client/lib/modes.js`: how items are stored,
   plain or encrypted) and a way for requests to travel: `sources/site.ts` over
@@ -52,7 +60,7 @@ JSX. Bun and Cloudflare share everything but their adapters.
   what the page shares with them into one more request.
 - An encrypted box's name is its key: the app never writes it to storage, nor
   gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
-  carries only what the page's own requests to `/e/<id>` would.
+  carries only what the page's own requests to `/.e/<id>` would.
 - Inside Claude the app is an artifact, since a page there cannot fetch another
   site. `bun run build:claude` writes it to `dist-claude/`; the artifact declares
   `ui` (`claims: "all"`) and the `mcp` capability: server `Kurobako`, every tool of

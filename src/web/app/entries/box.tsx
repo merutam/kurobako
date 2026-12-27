@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// The app as the site's page of a box: /<name>, or /e with the secret name after the #; and of a
-// view of one, /v/<token> (src/web/server/box.tsx). src/web/client/build.ts builds it with the site's other pages.
+// The app as the site's page of a box: /<name>, or /.e with the secret name after the #; and of a
+// view of one, /.v/<token> (src/web/server/box.tsx). src/web/client/build.ts builds it with the site's other pages.
 import { render } from "preact";
 import "../fonts.css";
 import "../tokens.css";
 import "../layout.css";
+import { SEALED_PATH, VIEW_PATH } from "../../../domain/routing";
 import { readConfig, SITE } from "../../client/lib/common.js";
 import { dropShare, readShare } from "../../client/lib/shares.js";
 import { App, type Start } from "../app";
@@ -22,7 +23,7 @@ import type { Source } from "../sources/source";
 /** null: an encrypted page without a name. */
 const boxOfPage = () => {
   const path = window.location.pathname.slice(SITE.length);
-  if (path !== "/e") return { box: decodeURIComponent(path.split("/")[1] ?? "") };
+  if (path !== SEALED_PATH) return { box: decodeURIComponent(path.split("/")[1] ?? "") };
   const { hash } = window.location;
   if (hash.length < 2) return { wrong: "" };
   if (hash.startsWith("#/")) {
@@ -74,7 +75,7 @@ const open = async (box: string) => {
 };
 
 const path = window.location.pathname.slice(SITE.length);
-if (path.startsWith("/v/")) {
+if (path.startsWith(`${VIEW_PATH}/`)) {
   const items = embedded()?.items ?? [];
   sharedSource({ path: `${SITE}${path}`, items, config: readConfig() }).then((source) =>
     render(

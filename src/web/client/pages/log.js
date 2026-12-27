@@ -8,12 +8,12 @@ import { SITE } from "../lib/common.js";
 const link = document.querySelector("#log-box");
 const { hash } = window.location;
 if (link && hash) {
-  link.href = `${SITE}/e${hash}`;
+  link.href = `${SITE}/.e${hash}`;
   try {
     const { name } = splitFragment(hash.slice(1));
     if (name) {
-      link.textContent = `/e#${name}`;
-      document.title = `/e#${name} access log · Kurobako`;
+      link.textContent = `/.e#${name}`;
+      document.title = `/.e#${name} access log · Kurobako`;
     }
   } catch {}
 }

@@ -7,7 +7,7 @@ import { SITE } from "./common.js";
 
 const SHARE_CACHE = "kurobako-shares";
 const ID_PATTERN = /^[0-9a-f]{32}$/;
-const addressOf = (id) => `${window.location.origin}${SITE}/k/share/${id}`;
+const addressOf = (id) => `${window.location.origin}${SITE}/.share/${id}`;
 
 export const readShare = async (id) => {
   if (!ID_PATTERN.test(id ?? "") || !globalThis.caches) return null;

@@ -3,6 +3,7 @@
 
 import type { ComponentChildren, RefObject } from "preact";
 import { useState } from "preact/hooks";
+import { SEALED_PATH } from "../../../domain/routing";
 import { randomName, strengthOf } from "../../client/lib/names.js";
 import { boxFrom, isEncrypted } from "../lib/places";
 import css from "./box-form.module.css";
@@ -52,7 +53,7 @@ export const BoxForm = ({
     >
       <div class={css.line}>
         <label class={css.name}>
-          <span aria-hidden="true">{encrypted ? "/e#" : "/"}</span>
+          <span aria-hidden="true">{encrypted ? `${SEALED_PATH}#` : "/"}</span>
           <input
             ref={field}
             aria-label="Box name"

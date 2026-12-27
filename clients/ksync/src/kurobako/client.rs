@@ -29,7 +29,7 @@ use super::{
     types::{LiveSettings, WellKnown},
 };
 
-const SUPPORTED_PROTOCOL: u32 = 8;
+const SUPPORTED_PROTOCOL: u32 = 9;
 
 enum Namespace {
     Plain(String),
@@ -70,7 +70,7 @@ impl KurobakoClient {
         server: &str,
         namespace: &str,
     ) -> Result<Self, KurobakoError> {
-        let namespace = if namespace.starts_with("e#") {
+        let namespace = if namespace.starts_with(".e#") {
             Namespace::Encrypted(
                 derive_from_namespace(namespace)?
             )
@@ -150,7 +150,7 @@ impl KurobakoClient {
     ) -> Result<(u64, Option<LiveItem>), KurobakoError> {
         // Older servers ignore the limit and list the whole queue.
         let response = self.http
-            .get(format!("{}/ls?summary&limit=1", self.base))
+            .get(format!("{}.json?summary&limit=1", self.base))
             .send()
             .await?
             .error_for_status()?;
@@ -215,7 +215,7 @@ impl KurobakoClient {
         filename: Option<&str>,
         body: Bytes,
     ) -> Result<LiveItem, KurobakoError> {
-        let url = format!("{}/new", self.base);
+        let url = &self.base;
         let mut send = self.http.post(url).header(CONTENT_TYPE, content_type);
         if let Some(filename) = filename {
             send = send.header("X-Filename", filename);
@@ -242,7 +242,7 @@ impl KurobakoClient {
         }
         let status = self
             .http
-            .get(format!("{}/views", self.base))
+            .get(format!("{}.views", self.base))
             .header("Write-Key", keys.write_key_text())
             .send()
             .await?
@@ -264,13 +264,13 @@ impl KurobakoClient {
         // same item is sent again, with only its view envelope made anew.
         let sealed = seal_item(keys, contents, metadata)?;
         let body = Bytes::from(sealed.body);
-        let url = format!("{}/new", self.base);
+        let url = &self.base;
         let write_key = keys.write_key_text();
         for attempt in 0..3 {
             let view = self.active_view(keys, attempt > 0).await?;
             let mut send = self
                 .http
-                .post(&url)
+                .post(url)
                 .header(CONTENT_TYPE, "application/octet-stream")
                 .header("X-Sealed-Metadata", &sealed.header)
                 .header("Write-Key", &write_key);
@@ -345,17 +345,17 @@ impl KurobakoClient {
 fn namespace_base(server: &str, namespace: &Namespace) -> String {
     match namespace {
         Namespace::Plain(namespace) => format!("{server}/{namespace}"),
-        Namespace::Encrypted(keys) => format!("{server}/e/{}", keys.id_text()),
+        Namespace::Encrypted(keys) => format!("{server}/.e/{}", keys.id_text()),
     }
 }
 
 fn live_url(base: &str) -> String {
     if let Some(rest) = base.strip_prefix("https://") {
-        format!("wss://{rest}/live")
+        format!("wss://{rest}.live")
     } else if let Some(rest) = base.strip_prefix("http://") {
-        format!("ws://{rest}/live")
+        format!("ws://{rest}.live")
     } else {
-        format!("{base}/live")
+        format!("{base}.live")
     }
 }
 

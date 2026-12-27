@@ -5,7 +5,7 @@
 import packageJson from "../package.json";
 import type { SiteView } from "./web/server/components/layout";
 
-export const ASSETS_PATH = "/k/assets";
+export const ASSETS_PATH = "/.assets";
 export const MANIFEST_FILE = "manifest.json";
 
 /** Those of a page made with the app (src/web/app/entries). */
@@ -44,7 +44,7 @@ export const ICON_FILES = [
 ];
 
 /** Served by Cloudflare without the Worker (ops/build.ts); the app renders them too. */
-export const STATIC_PAGES = ["k/protocol", "k/clients", "k/licenses"] as const;
+export const STATIC_PAGES = [".protocol", ".clients", ".licenses"] as const;
 export type StaticPage = (typeof STATIC_PAGES)[number];
 
 export const isFixedFile = (path: string) =>

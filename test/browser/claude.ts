@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// The app inside Claude (dist-claude), over a server's own connector (/k/mcp).
+// The app inside Claude (dist-claude), over a server's own connector (/.mcp).
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
@@ -14,7 +14,7 @@ const TYPES: Record<string, string> = { html: "text/html", js: "text/javascript"
 export const SHOWN = "https://kurobako.test";
 
 export const connector = async (name: string, args: object, server = SITE) => {
-  const response = await fetch(`${server}/k/mcp`, {
+  const response = await fetch(`${server}/.mcp`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({

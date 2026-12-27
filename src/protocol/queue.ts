@@ -8,7 +8,7 @@ export type QueueChange<T> = {
   order: string[];
 };
 
-/** Null means a gap: reconcile against /ls rather than guessing missing state. */
+/** Null means a gap: reconcile against the list rather than guessing missing state. */
 export const applyQueueChange = <T extends { id: string }>(
   state: QueueState<T>,
   change: QueueChange<T>,

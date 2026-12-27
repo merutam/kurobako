@@ -11,15 +11,15 @@ const SITE = "http://127.0.0.1:33110";
 const PHONE = { width: 390, height: 780 };
 const SHOTS = process.env.SHOTS;
 let boxes = 0;
-const fresh = () => `box-${Date.now().toString(36)}-${boxes++}`;
+const fresh = () => `box-${Date.now().toString(36)}-${process.env.TEST_PARALLEL_INDEX}${boxes++}`;
 const put = (box: string, data: string, headers: Record<string, string> = {}) =>
-  fetch(`${SITE}/${box}/new`, {
+  fetch(`${SITE}/${box}`, {
     method: "POST",
     headers: { "Content-Type": "text/plain", ...headers },
     body: data,
   }).then((response) => response.json() as Promise<{ id: string }>);
 const itemsOf = async (box: string) =>
-  (await (await fetch(`${SITE}/${box}/ls`)).json()) as Record<string, unknown>[];
+  (await (await fetch(`${SITE}/${box}.json`)).json()) as Record<string, unknown>[];
 const button = (page: Page, name: string, exact = false) =>
   page.getByRole("button", { name, exact });
 const shot = async (page: Page, name: string) => {
@@ -239,7 +239,7 @@ test("a random name opens an encrypted box, whose name and contents stay here", 
   await expect(page.getByText("Strong name.")).toBeVisible();
   await shot(page, "another-encrypted");
   await button(page, "Open", true).click();
-  await expect(page.getByRole("heading", { name: `/e#${secret}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `/.e#${secret}` })).toBeVisible();
   await expect(page.getByText("An empty box.")).toBeVisible();
 
   await button(page, "Write").click();
@@ -273,7 +273,7 @@ test("a random name opens an encrypted box, whose name and contents stay here", 
   await button(page, "Make a view-only link").click();
   await button(page, "Copy link").click();
   const link = await clipboardOf(page);
-  expect(link).toMatch(/\/v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
+  expect(link).toMatch(/\/\.v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
   expect(link).not.toContain(secret);
   const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(kept).not.toContain(secret);
@@ -379,7 +379,7 @@ test("Markdown shows as it will look, in a tile, open and as it is written", asy
   await button(page, "Save").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(tile.locator(".quote")).toHaveText(["logo", "e depois"]);
-  const [item] = await (await page.request.get(`${SITE}/${box}/ls`)).json();
+  const [item] = await (await page.request.get(`${SITE}/${box}.json`)).json();
   expect(item.text).toContain("- [x] **café**");
 });
 
@@ -513,7 +513,7 @@ test("photos come as they near the screen, over their blur; encrypted ones in pa
   const secret = `fotos na gaveta ${Date.now()}`;
   for (const [box, encrypted] of [
     [`${SITE}/${fresh()}`, false],
-    [`${SITE}/e#${encodeURIComponent(secret)}`, true],
+    [`${SITE}/.e#${encodeURIComponent(secret)}`, true],
   ] as const) {
     await page.goto(box);
     await page.getByLabel("Photo", { exact: true }).setInputFiles(files);
@@ -527,7 +527,7 @@ test("photos come as they near the screen, over their blur; encrypted ones in pa
     await expect(photos.last()).toBeVisible();
     expect(await photos.count()).toBeLessThan(COUNT);
     expect(await photos.last().getAttribute("src")).toMatch(
-      encrypted ? /\/k\/stream\/[0-9a-f]{32}$/ : /\/[a-z]{6}$/,
+      encrypted ? /\/\.stream\/[0-9a-f]{32}$/ : /\/[a-z]{6}\/c$/,
     );
     // The oldest, far above: only its blur is here.
     const far = page.locator("li").first();
@@ -589,13 +589,13 @@ test("photos come as they near the screen, over their blur; encrypted ones in pa
 test("a photo that does not come keeps its blur, with its name", async ({ page }) => {
   await page.setViewportSize(PHONE);
   const box = fresh();
-  await fetch(`${SITE}/${box}/new`, {
+  await fetch(`${SITE}/${box}`, {
     method: "POST",
     headers: { "X-Filename": "praia.png", "X-Thumbhash": "1QcSHQRnh493V4dIh4eXh1h4kJUI" },
     body: new Uint8Array(png),
   });
   const [{ id } = { id: "" }] = await itemsOf(box);
-  await page.route(`**/${box}/${id}`, (route) => route.abort());
+  await page.route(`**/${box}/${id}/c`, (route) => route.abort());
   await page.goto(`${SITE}/${box}`);
   await expect(page.locator("li [style*='data:image/png']")).toHaveCount(1);
   await expect(page.locator("li img")).toHaveCount(0);
@@ -604,13 +604,13 @@ test("a photo that does not come keeps its blur, with its name", async ({ page }
 });
 
 test("a former view-only link says that it no longer opens", async ({ page }) => {
-  await page.goto(`${SITE}/e#/PSQbmOAAKv22JHSTgC4bTUcJx94Ao0zZu4I6mlcRtUQ`);
+  await page.goto(`${SITE}/.e#/PSQbmOAAKv22JHSTgC4bTUcJx94Ao0zZu4I6mlcRtUQ`);
   await expect(page.getByText("no longer opens. Ask for a new one.")).toBeVisible();
   await expect(page.getByLabel("Box name")).toBeVisible();
 });
 
 test("a wrong or missing secret name asks for one", async ({ page }) => {
-  await page.goto(`${SITE}/e`);
+  await page.goto(`${SITE}/.e`);
   await expect(page.getByLabel("Box name")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Encrypted" })).toBeChecked();
   await page.getByLabel("Box name").fill("com/barra");
@@ -621,7 +621,7 @@ test("a wrong or missing secret name asks for one", async ({ page }) => {
 
 test("a file that opens once is saved from its window", async ({ page, request }) => {
   const box = fresh();
-  await request.post(`${SITE}/${box}/new`, {
+  await request.post(`${SITE}/${box}`, {
     headers: { "Content-Type": "application/octet-stream", "X-Filename": "junto.tar", Burn: "1" },
     data: Buffer.from("primeiro"),
   });
@@ -665,7 +665,7 @@ test("what another app shares waits in the writer, and the theme is the site's",
   await page.evaluate(async (share) => {
     const cache = await caches.open("kurobako-shares");
     const details = { title: "", text: "olha isto", url: "https://a.test/", files: [] };
-    await cache.put(`${location.origin}/k/share/${share}`, Response.json(details));
+    await cache.put(`${location.origin}/.share/${share}`, Response.json(details));
   }, id);
   await page.goto(`${SITE}/${box}?share=${id}`);
   await expect(page.getByLabel("Text to send")).toHaveValue("olha isto\n\nhttps://a.test/");
@@ -674,7 +674,7 @@ test("what another app shares waits in the writer, and the theme is the site's",
   await button(page, "Theme").click();
   await button(page, "Momiji").click();
   await button(page, "Dark").click();
-  await page.goto(`${SITE}/k/clients`);
+  await page.goto(`${SITE}/.clients`);
   await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
   await expect(page.locator("html")).toHaveAttribute("data-look", "momiji");
   await page.goto(`${SITE}/${box}`);
@@ -701,7 +701,7 @@ test("copying starts before the text arrives, and has another way when refused",
       return write(items);
     };
   });
-  await page.route(`${SITE}/${box}/${id}`, async (route) => {
+  await page.route(`${SITE}/${box}/${id}/c`, async (route) => {
     await expect(page.locator("html")).toHaveAttribute("data-started", "true");
     await route.continue();
   });
@@ -748,7 +748,7 @@ test("on a phone, another box is typed right in the menu, which keeps its size",
   await expect(page.getByText("Strong name.")).toBeVisible();
   await same();
   await button(page, "Open", true).click();
-  await expect(page.getByRole("heading", { name: /^\/e#/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^\/.e#/ })).toBeVisible();
 });
 
 test("a photo fills the screen and a video plays in it, on both kinds of screen", async ({
@@ -947,7 +947,7 @@ test("installed, a page of the site takes the box's place, and Back brings it ba
         const look = setInterval(() => {
           if (!document.querySelector('[aria-label="Copy depois"]')) return;
           clearInterval(look);
-          void fetch(`${window.location.pathname}/new`, { method: "POST", body: "chegou" });
+          void fetch(`${window.location.pathname}`, { method: "POST", body: "chegou" });
         }, 50);
       });
     });
@@ -962,7 +962,7 @@ test("installed, a page of the site takes the box's place, and Back brings it ba
     socket.on("close", () => {
       ended = true;
     });
-    await page.route(`**/${box}/ls`, (route) => {
+    await page.route(`**/${box}.json`, (route) => {
       expect(ended).toBe(true);
       return route.continue();
     });
@@ -970,7 +970,7 @@ test("installed, a page of the site takes the box's place, and Back brings it ba
   await expect(button(page, "Copy antes")).toBeVisible();
   await button(page, "Backup").click();
   await page.getByRole("link", { name: "Items as JSON" }).click();
-  await expect(page).toHaveURL(`${SITE}/${box}/ls`);
+  await expect(page).toHaveURL(`${SITE}/${box}.json`);
   // Not goBack(), which waits for the page to load: a kept one does not.
   await page.evaluate(() => window.history.back());
   if (browserName === "firefox") {
@@ -1059,10 +1059,12 @@ test("dots, keys and a finger go from one picture to the next, in the wall's ord
   await expect(page.getByRole("button", { name: /^\d of / })).toHaveCount(0);
 });
 
+/** The requests that send an item. */
+const newItems = (address: URL) => /^\/box-[^/.]+$/.test(address.pathname);
 /** Sends of this page wait until they are let go, one by one. */
 const holdSends = async (page: Page) => {
   const waiting: (() => void)[] = [];
-  await page.route("**/new", async (route) => {
+  await page.route(newItems, async (route) => {
     await new Promise<void>((go) => waiting.push(go));
     await route.continue();
   });
@@ -1122,8 +1124,8 @@ test("what is written during a send stays, and one that failed says so in the ba
   await go();
   await expect(button(page, "Send", true)).toBeEnabled();
   await expect(field).toHaveValue("segundo");
-  await page.unroute("**/new");
-  await page.route("**/new", (route) => route.abort());
+  await page.unroute(newItems);
+  await page.route(newItems, (route) => route.abort());
   await button(page, "Send", true).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await button(page, "Close", true).click();
@@ -1182,7 +1184,7 @@ test("a phone's bars have the color of the theme, day and night, and on the next
   await expect.poll(bars).toBe("rgb(255, 255, 255)");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(bars).toBe("rgb(11, 17, 50)");
-  await page.goto(`${SITE}/k/protocol`);
+  await page.goto(`${SITE}/.protocol`);
   await expect.poll(bars).toBe("rgb(11, 17, 50)");
   await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);
 });
@@ -1202,7 +1204,7 @@ test("on a phone the name scrolls with the items; the documents have Koma by the
   await page.locator("main").evaluate((main) => main.scrollTo(0, -main.scrollHeight));
   await expect(title).toBeInViewport();
   await shot(page, "title-scrolled");
-  await page.goto(`${SITE}/k/clients`);
+  await page.goto(`${SITE}/.clients`);
   const mark = await page.locator(".titled .mark").boundingBox();
   expect(mark?.x).toBeLessThan((await title.boundingBox())?.x ?? 0);
   await shot(page, "clients-phone");

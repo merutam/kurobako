@@ -28,7 +28,7 @@ describe("several servers", () => {
   const via = (path: string, init?: RequestInit) => fetch(`${front}${path}`, init);
   const send = async (ns: string, text: string) =>
     (
-      await via(`/${ns}/new`, {
+      await via(`/${ns}`, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: text,
@@ -80,7 +80,7 @@ describe("several servers", () => {
   });
 
   test("the MCP server is refused, never kept on the wrong server", async () => {
-    expect((await via("/k/mcp", { method: "POST", body: "{}" })).status).toBe(501);
+    expect((await via("/.mcp", { method: "POST", body: "{}" })).status).toBe(501);
   });
 
   test("share links reach the namespace's server", async () => {
@@ -89,14 +89,14 @@ describe("several servers", () => {
     const link = (await (await via(`/${ns}/1/s`)).text()).trim();
     const token = new URL(link).pathname.split("/")[2] ?? "";
     expect(tokenSlot(token)).toBe(slotOf({ space: "plain", name: ns }));
-    expect(await (await via(`/i/${token}/c`)).text()).toBe("shared across");
+    expect(await (await via(`/.i/${token}/c`)).text()).toBe("shared across");
   });
 
   test("shared views route to their namespace's server", async () => {
     const ns = fresh();
     const item = await send(ns, "a view across servers");
     const created = (await (
-      await via(`/${ns}/views`, {
+      await via(`/${ns}.views`, {
         method: "POST",
         body: JSON.stringify({
           viewId: newViewId(),
@@ -106,13 +106,13 @@ describe("several servers", () => {
       })
     ).json()) as { token: string; url: string };
     expect(tokenSlot(created.token)).toBe(slotOf({ space: "plain", name: ns }));
-    const view = (await (await via(`${created.url}.json`)).json()) as { entries: { item: Item }[] };
-    expect(view.entries[0]?.item.text).toBe("a view across servers");
+    const view = (await (await via(`${created.url}.json`)).json()) as Item[];
+    expect(view[0]?.text).toBe("a view across servers");
   });
 
   test("relays live updates both ways", async () => {
     const ns = fresh();
-    const socket = new WebSocket(`${front.replace("http", "ws")}/${ns}/live`);
+    const socket = new WebSocket(`${front.replace("http", "ws")}/${ns}.live`);
     expect((await nextMessage(socket, "ready")).type).toBe("ready");
     const update = nextMessage(socket, "change");
     await send(ns, "live through the router");
@@ -127,9 +127,9 @@ describe("several servers", () => {
 
   test("adds up every server's stats", async () => {
     const each = await Promise.all(
-      nodes.map(async (node) => (await fetch(`${node.server.url.origin}/stats.json`)).json()),
+      nodes.map(async (node) => (await fetch(`${node.server.url.origin}/.stats.json`)).json()),
     );
-    const total = (await (await via("/stats.json")).json()) as { totalItems: number };
+    const total = (await (await via("/.stats.json")).json()) as { totalItems: number };
     expect(total.totalItems).toBe(
       each.reduce((sum: number, stats) => sum + (stats as { totalItems: number }).totalItems, 0),
     );
@@ -139,13 +139,13 @@ describe("several servers", () => {
   test("passes the client's address on, and only the real one", async () => {
     // At the edge, the router ignores an address or location the client claims.
     const spoofed = fresh();
-    await via(`/${spoofed}/new`, {
+    await via(`/${spoofed}`, {
       method: "POST",
       headers: { "x-forwarded-for": "203.0.113.9", "cf-ipcountry": "AQ" },
       body: "spoofed",
     });
     const spoofedLog = await fetch(
-      `${nodes[nodeHolding(spoofed)]?.server.url.origin}/${spoofed}/log.json`,
+      `${nodes[nodeHolding(spoofed)]?.server.url.origin}/${spoofed}.log.json`,
     );
     expect(spoofedLog.ok).toBe(true);
     const text = await spoofedLog.text();
@@ -158,7 +158,7 @@ describe("several servers", () => {
     const names = Array.from({ length: 8 }, fresh);
     for (const ns of names) await send(ns, "listed");
     for (const index of nodes.keys()) {
-      const response = await via(`/k/a/namespaces?server=${index + 1}&limit=500`, {
+      const response = await via(`/.admin/namespaces?server=${index + 1}&limit=500`, {
         headers: auth,
       });
       expect(response.headers.get("X-Kurobako-Server")).toBe(String(index + 1));
@@ -168,16 +168,16 @@ describe("several servers", () => {
       for (const ns of names) expect(listed.has(ns)).toBe(nodeHolding(ns) === index);
     }
     // Out of range: the first server. Logged out: nothing said about the others.
-    const outOfRange = await via("/k/a/overview?server=9", { headers: auth });
+    const outOfRange = await via("/.admin/overview?server=9", { headers: auth });
     expect(outOfRange.headers.get("X-Kurobako-Server")).toBe("1");
-    expect((await via("/k/a/overview?server=2")).headers.get("X-Kurobako-Servers")).toBeNull();
+    expect((await via("/.admin/overview?server=2")).headers.get("X-Kurobako-Servers")).toBeNull();
 
     // Failed logins count on the first server, whichever one the page looks at.
     const wrong = { method: "POST", body: JSON.stringify({ key: "wrong" }) };
-    for (let attempt = 0; attempt < 5; attempt += 1) await via("/k/a/login?server=2", wrong);
-    expect((await via("/k/a/login", wrong)).status).toBe(429);
+    for (let attempt = 0; attempt < 5; attempt += 1) await via("/.admin/login?server=2", wrong);
+    expect((await via("/.admin/login", wrong)).status).toBe(429);
     const second = nodes[1]?.server.url.origin;
-    const direct = await fetch(`${second}/k/a/login`, {
+    const direct = await fetch(`${second}/.admin/login`, {
       ...wrong,
       headers: { "x-forwarded-for": "127.0.0.1" },
     });
@@ -213,16 +213,16 @@ describe("slots", () => {
 
   test("routes requests by path", () => {
     const sealed = "AAECAwQFBgcICQoLDA0ODw";
-    expect(routeOf("/notes/ls")).toBe(slotOf({ space: "plain", name: "notes" }));
+    expect(routeOf("/notes.json")).toBe(slotOf({ space: "plain", name: "notes" }));
     expect(routeOf("/notes")).toBe(routeOf("/notes/1/d"));
-    expect(routeOf(`/e/${sealed}/live`)).toBe(slotOf({ space: "sealed", name: sealed }));
+    expect(routeOf(`/.e/${sealed}.live`)).toBe(slotOf({ space: "sealed", name: sealed }));
     // A link made before they could be typed.
-    expect(routeOf("/i/TSabcdefghijkl.json")).toBe(1234);
+    expect(routeOf("/.i/TSabcdefghijkl.json")).toBe(1234);
     for (const slot of [0, 1234, 4095]) {
       const token = newShareToken(slot);
       expect(token).toMatch(/^[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/);
       expect(tokenSlot(token)).toBe(slot);
-      expect(routeOf(`/v/${token.toUpperCase().replaceAll("-", "")}/1/c`)).toBe(slot);
+      expect(routeOf(`/.v/${token.toUpperCase().replaceAll("-", "")}/1/c`)).toBe(slot);
     }
     expect(readShareToken("K7M2PX9QR4TN3WD")).toBe("k7m2p-x9qr4-tn3wd");
     expect(readShareToken("oooil-x9qr4-tn3wd")).toBe("00011-x9qr4-tn3wd");
@@ -231,11 +231,11 @@ describe("slots", () => {
     }
     for (const path of [
       "/",
-      "/e",
-      "/stats.json",
+      "/.e",
+      "/.stats.json",
       "/k.mjs",
-      "/k/a/overview",
-      "/k/protocol",
+      "/.admin/overview",
+      "/.protocol",
       "/Notes",
     ]) {
       expect(routeOf(path)).toBeNull();
@@ -288,7 +288,7 @@ describe("under a base path", () => {
     for (const path of ["/.well-known/kurobako", "/k/.well-known/kurobako"]) {
       expect(await (await at(path)).json()).toMatchObject({
         base: "/k",
-        protocolUrl: "/k/k/protocol",
+        protocolUrl: "/k/.protocol",
         clientUrl: "/k/k.mjs",
       });
     }
@@ -297,22 +297,22 @@ describe("under a base path", () => {
       clientUrl: string;
     };
     expect((await at(protocolUrl)).headers.get("content-type")).toContain("text/html");
-    expect((await at("/k/k/licenses")).headers.get("content-type")).toContain("text/html");
+    expect((await at("/k/.licenses")).headers.get("content-type")).toContain("text/html");
     expect(await (await at(clientUrl)).text()).toContain("export const VERSION");
-    expect((await at("/notes/ls")).status).toBe(404);
+    expect((await at("/notes.json")).status).toBe(404);
     expect((await at("/common.js")).status).toBe(404);
-    expect((await at("/k/notes/ls")).status).toBe(200);
+    expect((await at("/k/notes.json")).status).toBe(200);
   });
 
   test("pages link to their files and pages under the path", async () => {
-    for (const path of ["/k", "/k/", "/k/notes", "/k/e"]) {
+    for (const path of ["/k", "/k/", "/k/notes", "/k/.e"]) {
       const html = await (await at(path)).text();
       const links = [...html.matchAll(/\b(?:src|href)="(\/[^"]*)"/g)].map((match) => match[1]);
       expect(links.length).toBeGreaterThan(3);
       for (const link of links) expect(link).toStartWith("/k/");
     }
     const html = await (await at("/k/notes")).text();
-    const src = html.match(/<script type="module" src="(\/k\/k\/assets\/box-[0-9a-z]+\.js)"/)?.[1];
+    const src = html.match(/<script type="module" src="(\/k\/\.assets\/box-[0-9a-z]+\.js)"/)?.[1];
     const script = await at(defined(src, "the namespace page's script"));
     expect(script.headers.get("content-type")).toContain("javascript");
     expect(script.headers.get("cache-control")).toContain("immutable");
@@ -320,14 +320,14 @@ describe("under a base path", () => {
     const later = [...(await script.text()).matchAll(/import\("\.\/([^"]+\.js)"\)/g)];
     expect(later.length).toBeGreaterThan(0);
     for (const [, file] of later) {
-      expect((await at(`/k/k/assets/${defined(file, "a later file")}`)).status).toBe(200);
+      expect((await at(`/k/.assets/${defined(file, "a later file")}`)).status).toBe(200);
     }
     expect((await at("/k/common.js")).status).toBe(404);
   });
 
   test("items and share links are under the path", async () => {
     const sent = (await (
-      await at("/k/notes/new", {
+      await at("/k/notes", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: "under k",
@@ -336,15 +336,16 @@ describe("under a base path", () => {
     expect(await (await at(`/k/notes/${sent.id}`)).text()).toBe("under k");
 
     const described = (await (await at("/k/notes/1.json")).json()) as { shareUrl: string };
-    expect(described.shareUrl).toStartWith(`${origin}/k/i/`);
+    expect(described.shareUrl).toStartWith(`${origin}/k/.i/`);
     expect(await (await fetch(`${described.shareUrl}/c`)).text()).toBe("under k");
     const sharePath = new URL(described.shareUrl).pathname;
-    expect(await (await at(`${sharePath}/ls`)).json()).toMatchObject([
-      { kind: "text", text: "under k" },
-    ]);
-    expect(await (await at(sharePath)).text()).toContain(`href="${sharePath}/ls">as JSON</a>`);
+    expect(await (await at(`${sharePath}.json`)).json()).toMatchObject({
+      kind: "text",
+      text: "under k",
+    });
+    expect(await (await at(sharePath)).text()).toContain(`href="${sharePath}.json">as JSON</a>`);
     const view = (await (
-      await at("/k/notes/views", {
+      await at("/k/notes.views", {
         method: "POST",
         body: JSON.stringify({
           viewId: newViewId(),
@@ -353,16 +354,16 @@ describe("under a base path", () => {
         }),
       })
     ).json()) as { url: string };
-    expect(view.url).toStartWith("/k/v/");
-    expect(await (await at(`${view.url}/ls`)).json()).toMatchObject([
+    expect(view.url).toStartWith("/k/.v/");
+    expect(await (await at(`${view.url}.json`)).json()).toMatchObject([
       { kind: "text", text: "under k" },
     ]);
     expect(await (await at(view.url)).text()).toContain('id="queue-data"');
 
-    const socket = new WebSocket(`${origin.replace("http", "ws")}/k/notes/live`);
+    const socket = new WebSocket(`${origin.replace("http", "ws")}/k/notes.live`);
     const first = await nextMessage(socket, "ready");
     expect(first.type).toBe("ready");
-    const listed = await at("/k/notes/ls");
+    const listed = await at("/k/notes.json");
     expect(((await listed.json()) as Item[])[0]?.id).toBe(sent.id);
     expect(Number(listed.headers.get("X-Queue-Revision"))).toBe(first.revision);
     socket.close();
@@ -385,7 +386,7 @@ describe("under a base path", () => {
       return out;
     };
     const send = (body: string) =>
-      at("/k/mirror/new", { method: "POST", headers: { "content-type": "text/plain" }, body });
+      at("/k/mirror", { method: "POST", headers: { "content-type": "text/plain" }, body });
     try {
       await send("first");
       await at("/k/mirror/shot.png", { method: "PUT", body: png });
@@ -404,25 +405,25 @@ describe("under a base path", () => {
   });
 
   test("the admin's session goes with the path", async () => {
-    // The admin is at /k/a inside the site, here under /k.
-    const login = await at("/k/k/a/login", {
+    // The admin is at /.admin inside the site, here under /k.
+    const login = await at("/k/.admin/login", {
       method: "POST",
       body: JSON.stringify({ key: TEST_ADMIN_KEY }),
     });
     expect(login.status).toBe(200);
     const setCookie = login.headers.get("set-cookie") ?? "";
-    expect(setCookie).toContain("Path=/k/k/a");
+    expect(setCookie).toContain("Path=/k/.admin");
     const cookie = setCookie.split(";")[0] ?? "";
-    expect((await at("/k/k/a/overview", { headers: { cookie } })).status).toBe(200);
+    expect((await at("/k/.admin/overview", { headers: { cookie } })).status).toBe(200);
   });
 
   test("k.mjs takes the site with its path, like curl", async () => {
     const box = `${origin}/k`;
-    const sealed = `${box}/e#${encodeURIComponent(`base ${crypto.randomUUID()}`)}`;
-    await k("-d", "sealed under k", `${sealed}/new`);
+    const sealed = `${box}/.e#${encodeURIComponent(`base ${crypto.randomUUID()}`)}`;
+    await k("-d", "sealed under k", `${sealed}`);
     expect(await k(`${sealed}/1`)).toBe("sealed under k");
     const link = (await k(`${sealed}/1/s`)).trim();
-    expect(link).toStartWith(`${box}/i/`);
+    expect(link).toStartWith(`${box}/.i/`);
     expect(await k(link)).toBe("sealed under k");
 
     // A bare namespace lists its items; one under a path is told by the server.
@@ -481,30 +482,30 @@ describe("a private instance", () => {
   test("turns away whoever has no key: people to the login, scripts with the reason", async () => {
     const page = await at("/notes?x=1", { headers: { accept: "text/html" }, redirect: "manual" });
     expect(page.status).toBe(302);
-    expect(page.headers.get("location")).toBe(`/k/login?next=${encodeURIComponent("/notes?x=1")}`);
-    const api = await at("/notes/ls");
+    expect(page.headers.get("location")).toBe(`/.login?next=${encodeURIComponent("/notes?x=1")}`);
+    const api = await at("/notes.json");
     expect(api.status).toBe(401);
     expect(((await api.json()) as { error: string }).error).toContain("private");
-    expect((await at("/notes/new", { method: "POST", body: "x" })).status).toBe(401);
-    expect((await at("/stats.json")).status).toBe(401);
+    expect((await at("/notes", { method: "POST", body: "x" })).status).toBe(401);
+    expect((await at("/.stats.json")).status).toBe(401);
 
     // What anyone may still see.
     expect(await (await at("/.well-known/kurobako")).json()).toMatchObject({ private: true });
     for (const path of [
-      "/k/login",
-      "/k/protocol",
-      "/k/clients",
-      "/k/licenses",
-      "/k/healthz",
+      "/.login",
+      "/.protocol",
+      "/.clients",
+      "/.licenses",
+      "/.healthz",
       "/k.mjs",
-      `/k/assets/${defined((await bundle()).manifest.files[stylesOf("home")], "styles").file}`,
+      `/.assets/${defined((await bundle()).manifest.files[stylesOf("home")], "styles").file}`,
     ]) {
       expect((await at(path)).status).toBe(200);
     }
   });
 
   test("opens to the key: as a bearer, or through a login session", async () => {
-    const sent = await at("/notes/new", {
+    const sent = await at("/notes", {
       method: "POST",
       headers: { ...bearer, "content-type": "text/plain" },
       body: "mine",
@@ -512,22 +513,22 @@ describe("a private instance", () => {
     expect(sent.status).toBe(201);
 
     expect(
-      (await at("/k/login", { method: "POST", body: JSON.stringify({ key: "nope" }) })).status,
+      (await at("/.login", { method: "POST", body: JSON.stringify({ key: "nope" }) })).status,
     ).toBe(401);
-    const login = await at("/k/login", { method: "POST", body: JSON.stringify({ key: KEY }) });
+    const login = await at("/.login", { method: "POST", body: JSON.stringify({ key: KEY }) });
     expect(login.status).toBe(200);
     const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     expect(cookie).toStartWith("kurobako_access=");
-    const listed = (await (await at("/notes/ls", { headers: { cookie } })).json()) as Item[];
+    const listed = (await (await at("/notes.json", { headers: { cookie } })).json()) as Item[];
     expect(listed.map((item) => item.text)).toEqual(["mine"]);
 
     // Never to another site: an open redirect would make the login a phishing tool.
-    const page = await (await at("/k/login?next=%2Fnotes%3Fx%3D1")).text();
+    const page = await (await at("/.login?next=%2Fnotes%3Fx%3D1")).text();
     expect(page).toContain('name="next" value="/notes?x=1"');
     // Nothing can be sent yet, so its side offers nothing to send.
     expect(page).toContain('id="side" data-locked=""');
     const posted = (key: string, next: string) =>
-      at("/k/login", {
+      at("/.login", {
         method: "POST",
         redirect: "manual",
         headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -543,7 +544,7 @@ describe("a private instance", () => {
 
     // Live updates too: the browser sends the session with the WebSocket.
     const origin = open.server.url.origin.replace("http", "ws");
-    const socket = new WebSocket(`${origin}/notes/live`, { headers: { cookie } } as never);
+    const socket = new WebSocket(`${origin}/notes.live`, { headers: { cookie } } as never);
     expect((await nextMessage(socket, "ready")).type).toBe("ready");
     socket.close();
   });
@@ -554,7 +555,7 @@ describe("a private instance", () => {
     expect(await (await at(`${path}/c`)).text()).toBe("mine");
 
     const other = closed.server.url.origin;
-    await fetch(`${other}/notes/new`, {
+    await fetch(`${other}/notes`, {
       method: "POST",
       headers: { ...bearer, "content-type": "text/plain" },
       body: "kept in",
@@ -573,8 +574,8 @@ describe("a private instance", () => {
     expect(without.error).toContain("private");
     const env = { KUROBAKO_KEY: KEY };
     expect((await k([`${box}/notes`], env)).out).toContain("mine");
-    const sealed = `${box}/e#${encodeURIComponent(`private ${crypto.randomUUID()}`)}`;
-    expect((await k(["-d", "secret", `${sealed}/new`], env)).code).toBe(0);
+    const sealed = `${box}/.e#${encodeURIComponent(`private ${crypto.randomUUID()}`)}`;
+    expect((await k(["-d", "secret", `${sealed}`], env)).code).toBe(0);
     expect((await k([`${sealed}/1`], env)).out).toBe("secret");
   });
 });

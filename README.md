@@ -1,7 +1,7 @@
 # Kurobako
 
-A clipboard on the web, for text, photos and files between your devices. Open
-the same name on the phone and on the computer, and both see the same box.
+An online clipboard to move text, photos and files between devices. Open the same
+name on the phone and on the computer, and both see the same box.
 
 ![A box named koma, with notes, pictures, a link and files](docs/screenshot.webp)
 
@@ -9,24 +9,25 @@ the same name on the phone and on the computer, and both see the same box.
 
 - **No accounts.** `k.mugens.org/anything` is a box. Whoever knows the name can
   open it, so pick one that is hard to guess, or use an encrypted box.
-- **Encrypted when you want.** In `/e#name`, the name is the key: your browser
+- **Encrypted when you want.** In `/.e#name`, the name is the key: your browser
   encrypts everything, and the server never sees the name nor the contents.
 - **It cleans itself up.** A box keeps its 20 newest items, each for a day.
-- **More than a browser.** It works from `curl`, a terminal client and a folder
-  that syncs.
-- **Yours to run.** One command on your own machine, or Cloudflare Workers.
+- **More than a browser.** It works with `curl`, a command line for encrypted
+  boxes, desktop clipboard sync and AI assistants, over MCP.
+- **Yours to run.** On your own machine or on Cloudflare Workers.
 
 ## From the terminal
 
 ```sh
-curl -d 'hello' https://k.mugens.org/myns/new   # send a text
+curl -d 'hello' https://k.mugens.org/myns       # send a text
 curl -T photo.jpg https://k.mugens.org/myns/    # send a file
 curl https://k.mugens.org/myns/1                # read the newest item
+curl https://k.mugens.org/myns.md               # read the whole box, as Markdown
 ```
 
-The other clients are at [`/k/clients`](https://k.mugens.org/k/clients), and the
-API, to write your own, at [`/k/protocol`](https://k.mugens.org/k/protocol).
-Every instance has both pages.
+See [`/.clients`](https://k.mugens.org/.clients) for every client and
+[`/.protocol`](https://k.mugens.org/.protocol) for the API. Add `.md` to either
+address for its Markdown.
 
 ## Run your own
 
@@ -69,12 +70,12 @@ in [docs/ideas.md](docs/ideas.md).
 
 The Worker dev command ignores the self-hosted `.env`; put local Worker
 secrets and overrides in `.dev.vars`. With the default Worker configuration,
-the frontend opens at `http://localhost:8787/`, encrypted namespaces at `/e`,
-and the admin page at `/k/a` when `ADMIN_KEY` is set in `.dev.vars`.
+the frontend opens at `http://localhost:8787/`, encrypted namespaces at `/.e`,
+and the admin page at `/.admin` when `ADMIN_KEY` is set in `.dev.vars`.
 `BASE_PATH` in `.dev.vars` intentionally moves these pages under that prefix; a
 deployment takes it from `vars` in `wrangler.jsonc`.
 
 ## License
 
 [AGPL-3.0-or-later](LICENSE). Third-party notices are in [`LICENSES/`](LICENSES)
-and at `/k/licenses` on every instance.
+and at `/.licenses` on every instance.

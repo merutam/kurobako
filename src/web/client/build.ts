@@ -72,7 +72,7 @@ export const bundle = async (): Promise<Bundle> => {
   const fonts = new Set<string>();
   const manifest: Manifest = { build: "", fonts: [], files: {} };
 
-  /** With its fonts beside it in /k/assets, named by contents: relative, so a base path changes nothing. */
+  /** With its fonts beside it in /.assets, named by contents: relative, so a base path changes nothing. */
   const addStyles = async (entry: string, source: string, fontsDir?: string) => {
     let css = source;
     const used = fontsDir ? readdirSync(fontsDir).filter((name) => name.endsWith(".woff2")) : [];

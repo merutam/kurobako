@@ -4,22 +4,24 @@
 // The same everywhere, so on Cloudflare ops/build.ts serves them as static assets.
 import { raw } from "hono/html";
 import type { StaticPage } from "../../assets";
+import { CLIENTS_PATH, LICENSES_PATH, PROTOCOL_PATH } from "../../domain/routing";
 import { renderPage, type SiteView } from "./components/layout";
-import { DocumentPage, type Section, Titled } from "./components/page";
-import clientsHtml from "./documents/clients.html" with { type: "text" };
-import licensesHtml from "./documents/licenses.html" with { type: "text" };
-import protocolHtml from "./documents/protocol.html" with { type: "text" };
+import { DocumentPage, type Section } from "./components/page";
+import clients from "./documents/clients.md" with { type: "text" };
+import licenses from "./documents/licenses.md" with { type: "text" };
+import protocol from "./documents/protocol.md" with { type: "text" };
+import { markdownHtml } from "./markdown";
 
-// Bun's types describe its HTML loader; the explicit text import yields strings, as in Wrangler.
-const text = (value: unknown) => value as string;
+const SOURCES = {
+  [PROTOCOL_PATH]: protocol,
+  [CLIENTS_PATH]: clients,
+  [LICENSES_PATH]: licenses,
+};
+export type DocumentPath = keyof typeof SOURCES;
 
-/** Links rewritten, so the documents work under a base path. */
-const body = (site: SiteView, html: string) =>
-  raw(
-    html
-      .replace(/^\s*(?:<!--[\s\S]*?-->\s*)*/, "")
-      .replace(/\b(href|src)="\/(?!\/)/g, `$1="${site.basePath}/`),
-  );
+/** As it is served at its address with .md: without its notice, its links under the base path. */
+export const documentText = (path: DocumentPath, basePath: string) =>
+  SOURCES[path].replace(/^\s*<!--[\s\S]*?-->\s*/, "").replace(/\]\(\/(?!\/)/g, `](${basePath}/`);
 
 const plain = (html: string) =>
   html
@@ -49,32 +51,40 @@ export const sectionsOf = (html: string) => {
   return { html: marked, sections };
 };
 
-const Document = ({ site, title, source }: { site: SiteView; title: string; source: string }) => {
-  const { html, sections } = sectionsOf(source);
+const Document = ({ site, path }: { site: SiteView; path: DocumentPath }) => {
+  const source = documentText(path, site.basePath);
+  const [, title = ""] = /^# (.+)\n/.exec(source) ?? [];
+  const { html, sections } = sectionsOf(markdownHtml(source.replace(/^# .+\n/, "")));
   return (
-    <DocumentPage site={site} title={`${title} · Kurobako`} sections={sections}>
-      <Titled>
-        <h1>{title}</h1>
-      </Titled>
-      <div class="prose">{body(site, html)}</div>
+    <DocumentPage
+      site={site}
+      title={`${title} · Kurobako`}
+      text={`${site.basePath}${path}.md`}
+      heading={title}
+      sections={sections}
+    >
+      <div class="prose">{raw(html)}</div>
     </DocumentPage>
   );
 };
 
 export const ProtocolPage = ({ site }: { site: SiteView }) => (
-  <Document site={site} title="Protocol" source={text(protocolHtml)} />
+  <Document site={site} path={PROTOCOL_PATH} />
 );
-
 export const ClientsPage = ({ site }: { site: SiteView }) => (
-  <Document site={site} title="Clients" source={text(clientsHtml)} />
+  <Document site={site} path={CLIENTS_PATH} />
 );
-
 export const LicensesPage = ({ site }: { site: SiteView }) => (
-  <Document site={site} title="Licenses" source={text(licensesHtml)} />
+  <Document site={site} path={LICENSES_PATH} />
 );
 
-export const STATIC_PAGE_RENDERERS: Record<StaticPage, (site: SiteView) => string> = {
-  "k/protocol": (site) => renderPage(<ProtocolPage site={site} />),
-  "k/clients": (site) => renderPage(<ClientsPage site={site} />),
-  "k/licenses": (site) => renderPage(<LicensesPage site={site} />),
+/** Each static page as files of dist/ (ops/build.ts). */
+export const STATIC_PAGE_FILES: Record<StaticPage, (site: SiteView) => Record<string, string>> = {
+  ".protocol": (site) => filesOf(PROTOCOL_PATH, <ProtocolPage site={site} />, site),
+  ".clients": (site) => filesOf(CLIENTS_PATH, <ClientsPage site={site} />, site),
+  ".licenses": (site) => filesOf(LICENSES_PATH, <LicensesPage site={site} />, site),
 };
+const filesOf = (path: DocumentPath, page: Parameters<typeof renderPage>[0], site: SiteView) => ({
+  [`${path}.html`]: renderPage(page),
+  [`${path}.md`]: documentText(path, site.basePath),
+});

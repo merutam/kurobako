@@ -7,7 +7,7 @@ const LONG = "# Notes\n".repeat(10_000);
 /** A view of a named text and a file, opened on its page. */
 const openView = async (page: Page, text = "# Notes"): Promise<{ ns: string; viewUrl: string }> => {
   const ns = `csrc${Date.now()}`;
-  await page.request.post(`${SITE}/${ns}/new`, {
+  await page.request.post(`${SITE}/${ns}`, {
     headers: { "Content-Type": "text/plain", "X-Text-Name": "notes.md" },
     data: text,
   });
@@ -15,9 +15,9 @@ const openView = async (page: Page, text = "# Notes"): Promise<{ ns: string; vie
     headers: { "Content-Type": "application/octet-stream" },
     data: Buffer.from("binary"),
   });
-  const { items } = await (await page.request.get(`${SITE}/${ns}/views`)).json();
+  const { items } = await (await page.request.get(`${SITE}/${ns}.views`)).json();
   const created = await (
-    await page.request.post(`${SITE}/${ns}/views`, {
+    await page.request.post(`${SITE}/${ns}.views`, {
       headers: { "Content-Type": "application/json" },
       data: {
         viewId: "abcdefghijklmnopqrstuA",
@@ -50,7 +50,7 @@ test("a view shows its box's items, for reading only", async ({ page }) => {
   );
   await expect(page.getByRole("link", { name: "Items as JSON" })).toHaveAttribute(
     "href",
-    /\/v\/[^/]+\/ls$/,
+    /\/\.v\/[^/]+\.json$/,
   );
   await shot(page, "view-desktop");
   // Held, nothing is chosen: there is nothing to do with several.
@@ -64,7 +64,7 @@ test("a view shows its box's items, for reading only", async ({ page }) => {
   await expect(sheet.getByRole("button", { name: /Delete|Edit/ })).toHaveCount(0);
   // Each has a link of its own.
   await sheet.getByRole("button", { name: /Share only this/ }).click();
-  await expect(sheet).toContainText("/i/");
+  await expect(sheet).toContainText("/.i/");
   await sheet.getByRole("button", { name: "Close" }).click();
   // On a phone, the bar has its menu.
   await page.setViewportSize({ width: 390, height: 780 });
@@ -77,7 +77,7 @@ test("a view shows its box's items, for reading only", async ({ page }) => {
 test("what is sent later shows when the view is looked at again", async ({ page, context }) => {
   await allowClipboard(context);
   const { ns } = await openView(page);
-  await page.request.post(`${SITE}/${ns}/new`, {
+  await page.request.post(`${SITE}/${ns}`, {
     headers: { "Content-Type": "text/plain" },
     data: "sent later",
   });
@@ -86,12 +86,12 @@ test("what is sent later shows when the view is looked at again", async ({ page,
 
   // A long one comes as its beginning, and is still copied whole.
   const long = "A long line, again and again. ".repeat(200).trim();
-  await page.request.post(`${SITE}/${ns}/new`, {
+  await page.request.post(`${SITE}/${ns}`, {
     headers: { "Content-Type": "text/plain" },
     data: long,
   });
   const [listed] = await Promise.all([
-    page.waitForResponse((response) => response.url().endsWith("/ls?summary")),
+    page.waitForResponse((response) => response.url().endsWith(".json?summary")),
     page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))),
   ]);
   expect(await listed.text()).not.toContain(long);
@@ -106,7 +106,7 @@ test("an encrypted view opens by its whole link, and copies", async ({ page }) =
   await expect(page.getByRole("button", { name: "Copy sealed in a view" })).toBeVisible();
   const destination = `cenc${Date.now()}`;
   await expect(await copyTo(page, destination)).toContainText("1 copied, 0 skipped");
-  const [copy] = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  const [copy] = await (await page.request.get(`${SITE}/${destination}.json`)).json();
   expect(copy.text).toBe("sealed in a view");
   await page.goto("about:blank");
   await page.goto(view.replace(/#.*/, ""));
@@ -120,7 +120,7 @@ test("a view clones into a new plain namespace", async ({ page }) => {
   const destination = `cdst${Date.now()}`;
   const panel = await copyTo(page, destination);
   await expect(panel).toContainText("Done: 2 copied, 0 skipped");
-  const listed = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  const listed = await (await page.request.get(`${SITE}/${destination}.json`)).json();
   expect(
     listed.map((item: { name?: string; filename?: string }) => item.name ?? item.filename),
   ).toEqual(["data.bin", "notes.md"]);
@@ -136,7 +136,7 @@ test("a view clones into a new encrypted namespace", async ({ page }) => {
   await expect(panel).toContainText("Done: 2 copied, 0 skipped", {
     timeout: 15_000,
   });
-  await panel.getByRole("button", { name: /^Open \/e#/ }).click();
+  await panel.getByRole("button", { name: /^Open \/.e#/ }).click();
   await expect(page.getByRole("button", { name: "Copy # Notes" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open data.bin" })).toBeVisible();
   expect(errors).toEqual([]);
@@ -147,26 +147,24 @@ test("a clone that fails part way says so and leaves what it copied", async ({ p
   const destination = `cpart${Date.now()}`;
   let sends = 0;
   // The second item's send fails, as a dropped connection would.
-  await page.route(`**/${destination}/new`, (route) =>
+  await page.route(`**/${destination}`, (route) =>
     ++sends === 2 ? route.abort("failed") : route.continue(),
   );
   const panel = await copyTo(page, destination);
   await expect(panel).toContainText("Stopped: 1 copied, 0 skipped");
-  const listed = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  const listed = await (await page.request.get(`${SITE}/${destination}.json`)).json();
   expect(listed).toHaveLength(1);
 });
 
 test("an item changed while it is copied is skipped, not copied half old", async ({ page }) => {
   const { ns, viewUrl } = await openView(page, LONG);
   const view = await (await page.request.get(`${SITE}${viewUrl}.json`)).json();
-  const textEntry = view.entries.find(
-    (entry: { item: { kind: string } }) => entry.item.kind === "text",
-  );
-  const [source] = (await (await page.request.get(`${SITE}/${ns}/ls`)).json()).filter(
+  const textEntry = view.find((entry: { kind: string }) => entry.kind === "text");
+  const [source] = (await (await page.request.get(`${SITE}/${ns}.json`)).json()).filter(
     (item: { kind: string }) => item.kind === "text",
   );
   // The owner edits the text while the clone is reading it.
-  await page.route(`**${viewUrl}/${textEntry.url.split("/").pop()}/c`, async (route) => {
+  await page.route(`**${viewUrl}/${textEntry.id}/c`, async (route) => {
     await page.request.post(`${SITE}/${ns}/${source.id}/e`, {
       headers: { "Content-Type": "text/plain", "If-Match": JSON.stringify(source.createdAt) },
       data: "# Notes, edited",
@@ -176,6 +174,6 @@ test("an item changed while it is copied is skipped, not copied half old", async
   const destination = `cchg${Date.now()}`;
   const panel = await copyTo(page, destination);
   await expect(panel).toContainText("Done: 1 copied, 1 skipped");
-  const listed = await (await page.request.get(`${SITE}/${destination}/ls`)).json();
+  const listed = await (await page.request.get(`${SITE}/${destination}.json`)).json();
   expect(listed.map((item: { filename?: string }) => item.filename)).toEqual(["data.bin"]);
 });

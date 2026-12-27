@@ -96,15 +96,15 @@ describe("backups", () => {
   test("a namespace goes out as zip or tar, and comes back the same", async () => {
     const ns = fresh();
     const long = "long text ".repeat(8_000); // above the inline threshold: kept in the store
-    await from(`/${ns}/new`, text("first note"));
+    await from(`/${ns}`, text("first note"));
     await from(`/${ns}/photo.png`, { method: "PUT", body: png });
-    await from(`/${ns}/new`, text(long));
+    await from(`/${ns}`, text(long));
     await from(`/${ns}/1/n`, { method: "POST", body: "the long one" });
-    await from(`/${ns}/new`, text("gone after one read", { burn: "1" }));
-    const listed = (await (await from(`/${ns}/ls`)).json()) as Item[];
+    await from(`/${ns}`, text("gone after one read", { burn: "1" }));
+    const listed = (await (await from(`/${ns}.json`)).json()) as Item[];
 
     for (const format of ["zip", "tar"]) {
-      const response = await from(`/${ns}/${format}`);
+      const response = await from(`/${ns}.${format}`);
       expect(response.headers.get("content-disposition")).toContain(`${ns}-`);
       const { manifest, files } = await unpack(response);
       const items = defined(manifest.namespaces[0], "the namespace").items;
@@ -121,14 +121,14 @@ describe("backups", () => {
 
     // -O follows the URL; -OJ takes Content-Disposition. Options may follow the URL, as in curl.
     const archiveName = `${ns}-${new Date().toISOString().slice(0, 10)}.tar`;
-    await k(`${servers[0]?.server.url.origin}/${ns}/tar`, "-OJ");
+    await k(`${servers[0]?.server.url.origin}/${ns}.tar`, "-OJ");
     expect(readdirSync(workDir)).toContain(archiveName);
     expect(existsSync(join(workDir, "tar"))).toBe(false);
 
     // A full backup with several namespaces needs its plain/<namespace> path.
     const local = "plain-extracted";
     const extracted = join(workDir, local);
-    const offline = await unpack(await from(`/${ns}/tar`));
+    const offline = await unpack(await from(`/${ns}.tar`));
     mkdirSync(extracted);
     writeFileSync(join(extracted, "manifest.json"), JSON.stringify(offline.manifest));
     for (const [path, body] of offline.files) {
@@ -137,7 +137,7 @@ describe("backups", () => {
       writeFileSync(output, body);
     }
     expect(await k(local)).toContain("first note");
-    const offlineList = JSON.parse(await k(`${local}/ls`)) as Item[];
+    const offlineList = JSON.parse(await k(`${local}/.json`)) as Item[];
     expect(offlineList.map((item) => item.name ?? item.filename)).toEqual([
       "the long one",
       "photo.png",
@@ -155,15 +155,15 @@ describe("backups", () => {
 
     offline.manifest.namespaces.push({ space: "plain", name: fresh(), items: [] });
     writeFileSync(join(extracted, "manifest.json"), JSON.stringify(offline.manifest));
-    await expect(k(`${local}/ls`)).rejects.toThrow(/several plain namespaces/);
-    expect(JSON.parse(await k(`${local}/plain/${ns}/ls`))).toHaveLength(3);
+    await expect(k(`${local}/.json`)).rejects.toThrow(/several plain namespaces/);
+    expect(JSON.parse(await k(`${local}/plain/${ns}/.json`))).toHaveLength(3);
 
     // Into another namespace on another server: the same items, IDs and order.
-    const backup = (await unpack(await from(`/${ns}/zip`))).bytes;
+    const backup = (await unpack(await from(`/${ns}.zip`))).bytes;
     const copy = fresh();
-    const restored = await (await to(`/${copy}/import`, { method: "POST", body: backup })).json();
+    const restored = await (await to(`/${copy}.import`, { method: "POST", body: backup })).json();
     expect(restored).toMatchObject({ restored: 3, skipped: 0, rejected: 0, namespaces: 1 });
-    const copied = (await (await to(`/${copy}/ls`)).json()) as Item[];
+    const copied = (await (await to(`/${copy}.json`)).json()) as Item[];
     const kept = listed.filter((item) => !item.burn);
     expect(
       copied.map((item) => [item.id, item.kind, item.name, item.createdAt, item.updatedAt]),
@@ -171,31 +171,31 @@ describe("backups", () => {
     expect(await (await to(`/${copy}/the long one`)).text()).toBe(long);
 
     // Again, as a tar sent with curl -T: nothing new.
-    const tar = (await unpack(await from(`/${ns}/tar`))).bytes;
-    const again = await (await to(`/${copy}/import`, { method: "PUT", body: tar })).json();
+    const tar = (await unpack(await from(`/${ns}.tar`))).bytes;
+    const again = await (await to(`/${copy}.import`, { method: "PUT", body: tar })).json();
     expect(again).toMatchObject({ restored: 0, skipped: 3 });
-    expect(await (await to(`/${copy}/ls`)).json()).toHaveLength(3);
+    expect(await (await to(`/${copy}.json`)).json()).toHaveLength(3);
   });
 
   test("a named source text keeps its extension in archives and imports", async () => {
     const ns = fresh();
     const contents = "export const answer = 42;\n";
     const sent = (await (
-      await from(`/${ns}/new`, {
+      await from(`/${ns}`, {
         ...text(contents),
         headers: { "Content-Type": "text/plain; charset=utf-8", "X-Text-Name": "answer.js" },
       })
     ).json()) as Item;
     expect(sent).toMatchObject({ kind: "text", name: "answer.js" });
     for (const format of ["zip", "tar"]) {
-      const { manifest, files } = await unpack(await from(`/${ns}/${format}`));
+      const { manifest, files } = await unpack(await from(`/${ns}.${format}`));
       const path = `plain/${ns}/answer.js`;
       expect(manifest.namespaces[0]?.items[0]?.path).toBe(path);
       expect(new TextDecoder().decode(files.get(path))).toBe(contents);
     }
-    const imported = await to(`/${ns}/import`, {
+    const imported = await to(`/${ns}.import`, {
       method: "POST",
-      body: await (await from(`/${ns}/tar`)).arrayBuffer(),
+      body: await (await from(`/${ns}.tar`)).arrayBuffer(),
     });
     expect(imported.status).toBe(200);
     expect((await to(`/${ns}/${sent.id}/d`)).headers.get("content-disposition")).toContain(
@@ -205,13 +205,13 @@ describe("backups", () => {
 
   test("since=: only what was sent or changed after", async () => {
     const ns = fresh();
-    await from(`/${ns}/new`, text("old and untouched"));
-    const old = (await (await from(`/${ns}/new`, text("old name"))).json()) as Item;
-    const editable = (await (await from(`/${ns}/new`, text("old contents"))).json()) as Item;
-    const full = (await unpack(await from(`/${ns}/tar`))).bytes;
+    await from(`/${ns}`, text("old and untouched"));
+    const old = (await (await from(`/${ns}`, text("old name"))).json()) as Item;
+    const editable = (await (await from(`/${ns}`, text("old contents"))).json()) as Item;
+    const full = (await unpack(await from(`/${ns}.tar`))).bytes;
     const copy = fresh();
     expect(
-      await (await to(`/${copy}/import`, { method: "POST", body: full })).json(),
+      await (await to(`/${copy}.import`, { method: "POST", body: full })).json(),
     ).toMatchObject({
       restored: 3,
       skipped: 0,
@@ -231,8 +231,8 @@ describe("backups", () => {
         body: "edited after cut",
       })
     ).json()) as Item;
-    await from(`/${ns}/new`, text("new"));
-    const { bytes, manifest } = await unpack(await from(`/${ns}/tar?since=${cut}`));
+    await from(`/${ns}`, text("new"));
+    const { bytes, manifest } = await unpack(await from(`/${ns}.tar?since=${cut}`));
     const items = defined(manifest.namespaces[0], "the namespace").items;
     expect(items.map((item) => item.name)).toEqual([
       "renamed after cut",
@@ -245,9 +245,9 @@ describe("backups", () => {
       Date.parse(cut),
     );
     expect(
-      await (await to(`/${copy}/import`, { method: "POST", body: bytes })).json(),
+      await (await to(`/${copy}.import`, { method: "POST", body: bytes })).json(),
     ).toMatchObject({ restored: 3, skipped: 0 });
-    const copied = (await (await to(`/${copy}/ls`)).json()) as Item[];
+    const copied = (await (await to(`/${copy}.json`)).json()) as Item[];
     expect(copied.find((item) => item.id === old.id)).toMatchObject({
       name: "renamed after cut",
       updatedAt: renamed.updatedAt,
@@ -258,17 +258,17 @@ describe("backups", () => {
       text: "edited after cut",
     });
     expect(copied.map((item) => item.name)).toContain("new");
-    expect((await from(`/${ns}/zip?since=yesterday-ish`)).status).toBe(400);
+    expect((await from(`/${ns}.zip?since=yesterday-ish`)).status).toBe(400);
   });
 
   test("refuses what is not its own backup, and more items than a namespace holds", async () => {
     const ns = fresh();
-    expect((await to(`/${ns}/import`, { method: "POST", body: "not an archive" })).status).toBe(
+    expect((await to(`/${ns}.import`, { method: "POST", body: "not an archive" })).status).toBe(
       400,
     );
     const crowded = fresh();
-    for (let index = 0; index < 10; index += 1) await from(`/${crowded}/new`, text(`n${index}`));
-    const bytes = (await unpack(await from(`/${crowded}/zip`))).bytes;
+    for (let index = 0; index < 10; index += 1) await from(`/${crowded}`, text(`n${index}`));
+    const bytes = (await unpack(await from(`/${crowded}.zip`))).bytes;
     const small = await startServer({
       config: { ...backupConfig, maxItems: 3 },
       dataDir: mkdtempSync(join(tmpdir(), "kurobako-backup-c-")),
@@ -278,7 +278,7 @@ describe("backups", () => {
       logRequests: false,
     });
     try {
-      const refused = await fetch(`${small.server.url.origin}/${ns}/import`, {
+      const refused = await fetch(`${small.server.url.origin}/${ns}.import`, {
         method: "POST",
         body: bytes,
       });
@@ -291,11 +291,11 @@ describe("backups", () => {
   test("encrypted namespaces back up still encrypted, and only restore into themselves", async () => {
     const box = servers[0]?.server.url.origin as string;
     const name = `backup ${crypto.randomUUID()}`;
-    const link = `${box}/e#${encodeURIComponent(name)}`;
-    await k("-d", "sealed note", `${link}/new`);
+    const link = `${box}/.e#${encodeURIComponent(name)}`;
+    await k("-d", "sealed note", `${link}`);
     const space = await openSealedSpace(name);
 
-    await k("-o", "sealed.zip", `${link}/zip`);
+    await k("-o", "sealed.zip", `${link}/.zip`);
     const { manifest, files } = await unpack(new Response(Bun.file(join(workDir, "sealed.zip"))));
     const [item] = defined(manifest.namespaces[0], "the namespace").items;
     expect(item?.kind).toBe("sealed");
@@ -314,7 +314,7 @@ describe("backups", () => {
     const sealedFile = join(extracted, defined(item?.path, "the sealed item path"));
     const secret = encodeURIComponent(name);
     expect(await k(`${sealedFile}#${secret}`)).toBe("sealed note");
-    expect(JSON.parse(await k(`${extracted}#${secret}/ls`))).toMatchObject([
+    expect(JSON.parse(await k(`${extracted}#${secret}/.json`))).toMatchObject([
       { id: item?.id, kind: "text", name: "sealed note", text: "sealed note" },
     ]);
     expect(await k(`${extracted}#${secret}/1`)).toBe("sealed note");
@@ -330,13 +330,13 @@ describe("backups", () => {
     expect(readFileSync(join(workDir, "sealed note.txt"), "utf8")).toBe("sealed note");
 
     // Put back with k.mjs into the same namespace on the other server; readable again there.
-    const elsewhere = `${servers[1]?.server.url.origin}/e#${encodeURIComponent(name)}`;
-    expect(JSON.parse(await k("-T", "sealed.zip", `${elsewhere}/import`))).toMatchObject({
+    const elsewhere = `${servers[1]?.server.url.origin}/.e#${encodeURIComponent(name)}`;
+    expect(JSON.parse(await k("-T", "sealed.zip", `${elsewhere}/.import`))).toMatchObject({
       restored: 1,
     });
     expect(await k(`${elsewhere}/1`)).toBe("sealed note");
-    const other = `${servers[1]?.server.url.origin}/e#${encodeURIComponent(`${name} other`)}`;
-    await expect(k("-T", "sealed.zip", `${other}/import`)).rejects.toThrow(/own namespace/);
+    const other = `${servers[1]?.server.url.origin}/.e#${encodeURIComponent(`${name} other`)}`;
+    await expect(k("-T", "sealed.zip", `${other}/.import`)).rejects.toThrow(/own namespace/);
   });
 
   test("restores past an item it refuses, and backups larger than any one send", async () => {
@@ -356,14 +356,14 @@ describe("backups", () => {
       await from(`/${ns}/large.bin`, { method: "PUT", body: new Uint8Array(5_000).fill(2) });
       await from(`/${ns}/after.bin`, { method: "PUT", body: new Uint8Array(500).fill(3) });
       for (const format of ["zip", "tar"]) {
-        const backup = new Uint8Array(await (await from(`/${ns}/${format}`)).arrayBuffer());
+        const backup = new Uint8Array(await (await from(`/${ns}.${format}`)).arrayBuffer());
         const into = fresh();
         // Three items for a namespace of two: refused whole.
         expect(
-          (await fetch(`${origin}/${into}/import`, { method: "POST", body: backup })).status,
+          (await fetch(`${origin}/${into}.import`, { method: "POST", body: backup })).status,
         ).toBe(413);
         const result = await (
-          await fetch(`${origin}/k/a/import`, { method: "POST", headers: admin, body: backup })
+          await fetch(`${origin}/.admin/import`, { method: "POST", headers: admin, body: backup })
         ).json();
         // The large file is refused; the one after it still comes through whole.
         expect(result).toMatchObject({ rejected: 1 });
@@ -382,10 +382,10 @@ describe("backups", () => {
         }
       }
       const whole = new Uint8Array(
-        await (await from("/k/a/zip", { headers: admin })).arrayBuffer(),
+        await (await from("/.admin/zip", { headers: admin })).arrayBuffer(),
       );
       expect(whole.byteLength).toBeGreaterThan(2 * 1_000);
-      const restored = await fetch(`${origin}/k/a/import`, {
+      const restored = await fetch(`${origin}/.admin/import`, {
         method: "POST",
         headers: admin,
         body: whole,
@@ -416,7 +416,7 @@ describe("backups", () => {
     let after = "";
     let deleted = false;
     for (let round = 0; round < 50; round += 1) {
-      const response = await from(`/k/a/zip?max=1000${after ? `&after=${after}` : ""}`, {
+      const response = await from(`/.admin/zip?max=1000${after ? `&after=${after}` : ""}`, {
         headers: admin,
       });
       expect(response.headers.get("content-disposition")).toContain(`-part${round + 1}.zip`);
@@ -457,14 +457,14 @@ describe("backups", () => {
       const origin = restore.server.url.origin;
       // Last part first: the queue still comes out in order.
       for (const part of [...parts].reverse()) {
-        const response = await fetch(`${origin}/k/a/import`, {
+        const response = await fetch(`${origin}/.admin/import`, {
           method: "POST",
           headers: admin,
           body: part,
         });
         expect(response.status).toBe(200);
       }
-      const restored = (await (await fetch(`${origin}/${first}/ls`)).json()) as Item[];
+      const restored = (await (await fetch(`${origin}/${first}.json`)).json()) as Item[];
       expect(restored.map((item) => item.filename)).toEqual([
         "f4.bin",
         "f3.bin",
@@ -475,19 +475,19 @@ describe("backups", () => {
     } finally {
       await restore.stop();
     }
-    expect((await from(`/${first}/zip?max=none`)).status).toBe(400);
-    expect((await from(`/${first}/zip?max=10&after=garbage`)).status).toBe(400);
+    expect((await from(`/${first}.zip?max=none`)).status).toBe(400);
+    expect((await from(`/${first}.zip?max=10&after=garbage`)).status).toBe(400);
   });
 
   for (const format of ["zip", "tar"] as const) {
     test(`a ${format} part never outgrows max, however small its items`, async () => {
       const ns = fresh();
-      for (let index = 0; index < 10; index += 1) await from(`/${ns}/new`, text(`small ${index}`));
+      for (let index = 0; index < 10; index += 1) await from(`/${ns}`, text(`small ${index}`));
       const max = 5_000;
       const seen: string[] = [];
       let after = "";
       for (let round = 0; round < 20; round += 1) {
-        const response = await from(`/${ns}/${format}?max=${max}${after ? `&after=${after}` : ""}`);
+        const response = await from(`/${ns}.${format}?max=${max}${after ? `&after=${after}` : ""}`);
         const { bytes, manifest } = await unpack(response);
         const items = manifest.namespaces.flatMap((entry) => entry.items);
         expect(bytes.byteLength).toBeLessThanOrEqual(max);
@@ -553,10 +553,10 @@ describe("backups", () => {
       })),
     ]);
     const body = new Uint8Array(await new Response(archive).arrayBuffer());
-    expect((await to(`/${ns}/import`, { method: "POST", body })).status).toBe(200);
-    const listed = (await (await to(`/${ns}/ls`)).json()) as Item[];
+    expect((await to(`/${ns}.import`, { method: "POST", body })).status).toBe(200);
+    const listed = (await (await to(`/${ns}.json`)).json()) as Item[];
     expect(listed.map((item) => item.name)).toEqual(["second", "first"]);
-    const exported = await unpack(await to(`/${ns}/zip`));
+    const exported = await unpack(await to(`/${ns}.zip`));
     expect(exported.manifest.namespaces[0]?.items.map((item) => item.name)).toEqual([
       "first",
       "second",
@@ -581,21 +581,21 @@ describe("backups", () => {
       },
     ]);
     const body = new Uint8Array(await new Response(archive).arrayBuffer());
-    expect((await to(`/${fresh()}/import`, { method: "POST", body })).status).toBe(413);
+    expect((await to(`/${fresh()}.import`, { method: "POST", body })).status).toBe(413);
   });
 
   test("the admin backs up and restores the whole instance", async () => {
     const plain = fresh();
-    await from(`/${plain}/new`, text("everything"));
+    await from(`/${plain}`, text("everything"));
     const name = `whole ${crypto.randomUUID()}`;
     await k(
       "-d",
       "encrypted too",
-      `${servers[0]?.server.url.origin}/e#${encodeURIComponent(name)}/new`,
+      `${servers[0]?.server.url.origin}/.e#${encodeURIComponent(name)}`,
     );
 
-    expect((await from("/k/a/tar")).status).toBe(401);
-    const backup = await from("/k/a/tar", { headers: admin });
+    expect((await from("/.admin/tar")).status).toBe(401);
+    const backup = await from("/.admin/tar", { headers: admin });
     const { bytes, manifest } = await unpack(backup);
     const spaces = new Set(manifest.namespaces.map((ns) => ns.space));
     expect(spaces).toEqual(new Set(["plain", "sealed"]));
@@ -611,11 +611,11 @@ describe("backups", () => {
     try {
       const origin = fresh2.server.url.origin;
       const result = await (
-        await fetch(`${origin}/k/a/import`, { method: "POST", headers: admin, body: bytes })
+        await fetch(`${origin}/.admin/import`, { method: "POST", headers: admin, body: bytes })
       ).json();
       expect(result).toMatchObject({ namespaces: manifest.namespaces.length });
       expect(await (await fetch(`${origin}/${plain}/1`)).text()).toBe("everything");
-      expect(await k(`${origin}/e#${encodeURIComponent(name)}/1`)).toBe("encrypted too");
+      expect(await k(`${origin}/.e#${encodeURIComponent(name)}/1`)).toBe("encrypted too");
     } finally {
       await fresh2.stop();
     }

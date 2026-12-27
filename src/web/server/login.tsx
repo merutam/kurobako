@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { LOGIN_PATH } from "../../domain/routing";
 import type { SiteView } from "./components/layout";
 import { TextPage } from "./components/page";
 
@@ -42,6 +43,6 @@ export const LoginPage = ({
 }) => (
   <TextPage site={site} heading="Log in" locked>
     <p class="intro">This Kurobako is private.</p>
-    <LoginForm action={`${site.basePath}/k/login`} label="Key" next={next} error={error} />
+    <LoginForm action={`${site.basePath}${LOGIN_PATH}`} label="Key" next={next} error={error} />
   </TextPage>
 );

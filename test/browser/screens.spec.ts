@@ -77,20 +77,20 @@ const SCREENS: Screen[] = [
   { name: "box", at: CASA, devices: ALL, looks: EVERY_LOOK },
   { name: "box whole", at: CASA, devices: BOTH, whole: true },
   { name: "box empty", at: `${STILL}/ninguem` },
-  { name: "box encrypted", at: `${STILL}/e#${encodeURIComponent(SECRET)}`, looks: TWO },
-  { name: "box without its name", at: `${STILL}/e` },
+  { name: "box encrypted", at: `${STILL}/.e#${encodeURIComponent(SECRET)}`, looks: TWO },
+  { name: "box without its name", at: `${STILL}/.e` },
   { name: "view", at: ({ view }) => STILL + view },
   { name: "view encrypted", at: ({ secretView }) => STILL + secretView },
-  { name: "log", at: `${CASA}/log`, looks: TWO },
-  { name: "documents clients", at: `${STILL}/k/clients`, whole: true },
-  { name: "documents protocol", at: `${STILL}/k/protocol`, whole: true, looks: TWO },
-  { name: "documents licenses", at: `${STILL}/k/licenses` },
-  { name: "share without anything", at: `${STILL}/k/share` },
+  { name: "log", at: `${CASA}.log`, looks: TWO },
+  { name: "documents clients", at: `${STILL}/.clients`, whole: true },
+  { name: "documents protocol", at: `${STILL}/.protocol`, whole: true, looks: TWO },
+  { name: "documents licenses", at: `${STILL}/.licenses` },
+  { name: "share without anything", at: `${STILL}/.share` },
   { name: "login", at: `${PRIVATE}/casa`, looks: TWO },
-  { name: "admin login", at: `${STILL_ADMIN}/k/a` },
+  { name: "admin login", at: `${STILL_ADMIN}/.admin` },
   {
     name: "admin",
-    at: `${STILL_ADMIN}/k/a`,
+    at: `${STILL_ADMIN}/.admin`,
     whole: true,
     looks: TWO,
     act: async (page) => {
@@ -186,7 +186,7 @@ const SCREENS: Screen[] = [
     name: "writer refused",
     at: CASA,
     act: async (page) => {
-      await page.route(`${CASA}/new`, (route) =>
+      await page.route(`${CASA}`, (route) =>
         route.fulfill({ status: 503, json: { error: "This server is full." } }),
       );
       await write("não vai")(page);

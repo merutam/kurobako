@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// /i/<token>: one item, whose pages and links never reveal its namespace.
+// /.i/<token>: one item, whose pages and links never reveal its namespace.
 import { Hono } from "hono";
 import { createShares } from "../application/shares";
 import { readLimitedItem, sharedItem } from "../domain/model";
+import { SHARED_PATH } from "../domain/routing";
 import { renderPage } from "../web/server/components/layout";
 import { SharedItemPage } from "../web/server/shared-item";
 import type { createContents } from "./contents";
@@ -24,27 +25,15 @@ export const shareRoutes = (api: Api, { serveItem }: ReturnType<typeof createCon
   };
 
   // The page embeds the item, so it needs no second request.
-  app.get("/i/:token/ls", async (c) => {
-    c.header("Cache-Control", "no-store");
-    const limit = c.req.query("limit");
-    if (limit !== undefined && !/^[1-9]\d{0,5}$/.test(limit)) {
-      return jsonError(c, 400, "limit must be a positive whole number.");
-    }
-    const token = c.req.param("token");
-    const stored = await peekShared(c, token);
-    return stored
-      ? c.json([{ id: token, ...sharedItem(stored, c.req.query("summary") !== undefined) }])
-      : jsonError(c, 404, SHARE_GONE);
-  });
-
-  app.get("/i/:token", async (c) => {
+  app.get(`${SHARED_PATH}/:token`, async (c) => {
     const param = c.req.param("token");
     const asJson = param.endsWith(".json");
     const token = asJson ? param.slice(0, -".json".length) : param;
     // The item can expire or be read once.
     c.header("Cache-Control", "no-store");
     const stored = await peekShared(c, token);
-    if (asJson) return stored ? c.json(sharedItem(stored)) : jsonError(c, 404, SHARE_GONE);
+    if (asJson)
+      return stored ? c.json({ id: token, ...sharedItem(stored) }) : jsonError(c, 404, SHARE_GONE);
     countVisitor(c);
     let content: string | null = null;
     if (stored?.kind === "text" && !readLimitedItem(stored)) {
@@ -60,7 +49,7 @@ export const shareRoutes = (api: Api, { serveItem }: ReturnType<typeof createCon
           site={siteView}
           item={stored}
           text={content}
-          url={`${config.basePath}/i/${token}`}
+          url={`${config.basePath}${SHARED_PATH}/${token}`}
         />,
       ),
       stored ? 200 : 404,
@@ -71,11 +60,13 @@ export const shareRoutes = (api: Api, { serveItem }: ReturnType<typeof createCon
     ["c", true],
     ["d", false],
   ] as const) {
-    app.get(`/i/:token/${suffix}`, async (c) => {
+    app.get(`${SHARED_PATH}/:token/${suffix}`, async (c) => {
       const share = await shares.resolve(c.req.param("token"));
       if (!share) return jsonError(c, 404, SHARE_GONE);
       // Named after the token, which the URL already shows, never the item's ID.
-      const response = await serveItem(c, share.ref, share.itemId, inline, () => share.token);
+      const response = await serveItem(c, share.ref, share.itemId, inline, {
+        unnamed: () => share.token,
+      });
       if (response) return response;
       later(c, shares.forget(share.token));
       return jsonError(c, 404, SHARE_GONE);

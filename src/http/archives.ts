@@ -3,10 +3,10 @@
 
 // Backups (the work is in application/backups.ts):
 //
-//   GET  <ns>/zip, <ns>/tar   ?since=<date>, ?max=<bytes>&after=<cursor> for parts
-//   POST <ns>/import          one namespace's backup into this one (PUT too)
-//   GET  /a/zip, /a/tar       every namespace (admin)
-//   POST /a/import            (admin)
+//   GET  <ns>.zip, <ns>.tar   ?since=<date>, ?max=<bytes>&after=<cursor> for parts
+//   POST <ns>.import          one namespace's backup into this one (PUT too)
+//   GET  /.admin/zip, /.admin/tar       every namespace (admin)
+//   POST /.admin/import       (admin)
 import { Hono } from "hono";
 import {
   BACKUP_FORMATS,
@@ -88,7 +88,6 @@ export const archiveRoutes = (api: Api) => {
     return "error" in result ? jsonError(c, result.status, result.error) : c.json(result);
   };
 
-  // Before /:namespace/zip, which would take /a/zip.
   if (config.adminKey) {
     for (const format of BACKUP_FORMATS) {
       app.get(`${ADMIN_PATH}/${format}`, async (c) => {
@@ -107,7 +106,7 @@ export const archiveRoutes = (api: Api) => {
     const { inNamespace } = namespaceOf(space);
     for (const format of BACKUP_FORMATS) {
       app.get(
-        `${space.prefix}/${format}`,
+        space.at(format),
         inNamespace(async (c, ref) => {
           const since = sinceOf(c);
           if (since instanceof Response) return since;
@@ -118,10 +117,10 @@ export const archiveRoutes = (api: Api) => {
         }),
       );
     }
-    // PUT, so `curl -T backup.zip <ns>/import` restores instead of sending a file named import.
+    // PUT, so `curl -T backup.zip <ns>.import` restores.
     app.on(
       ["POST", "PUT"],
-      `${space.prefix}/import`,
+      space.at("import"),
       inNamespace(async (c, ref) => {
         const refused = (await refuseSend(c)) ?? (await refuseWrite(c, ref));
         if (refused) return refused;

@@ -10,14 +10,28 @@ import { readShareToken, tokenSlot } from "./tokens";
 
 /** Fixed, whatever the base path, so clients can find any server. */
 export const WELL_KNOWN_PATH = "/.well-known/kurobako";
-export const PROTOCOL_PATH = "/k/protocol";
-export const CLIENTS_PATH = "/k/clients";
-export const LICENSES_PATH = "/k/licenses";
+/*
+ * Three kinds of address, told apart by their first part: "/.x" is the server's own, "/ns.x" is about
+ * a namespace, whose name never has a dot, and "/ns/x" is always an item.
+ */
+export const PROTOCOL_PATH = "/.protocol";
+export const CLIENTS_PATH = "/.clients";
+export const LICENSES_PATH = "/.licenses";
+export const HOME_TEXT_PATH = "/.home.md";
+/** Encrypted namespaces, by their public ID; shared items; shared views. */
+export const SEALED_PATH = "/.e";
+export const SHARED_PATH = "/.i";
+export const VIEW_PATH = "/.v";
 /** A client of another version cannot open this server's encrypted items (k.mjs: PROTOCOL). */
-export const PROTOCOL_VERSION = 8;
-/** Under /k: the server's own, not part of the protocol. */
-export const ADMIN_PATH = "/k/a";
-export const MCP_PATH = "/k/mcp";
+export const PROTOCOL_VERSION = 9;
+/** These are not part of the protocol. */
+export const ADMIN_PATH = "/.admin";
+export const MCP_PATH = "/.mcp";
+export const LOGIN_PATH = "/.login";
+export const LOGOUT_PATH = "/.logout";
+export const SHARE_PATH = "/.share";
+export const HEALTH_PATH = "/.healthz";
+export const STATS_PATH = "/.stats.json";
 export const CLIENT_PATH = "/k.mjs";
 
 /** The well-known description is answered at the domain's root too. */
@@ -49,18 +63,22 @@ export const slotOfKey = (key: string) => hash32(key) % SLOT_COUNT;
 
 export const slotOf = (ref: NamespaceRef) => slotOfKey(objectName(ref));
 
+/** What can follow a namespace's address (src/http/namespaces.tsx, items.ts, views.tsx, archives.ts). */
+const SUFFIX = /\.(?:json|md|log|log\.json|live|push|views|zip|tar|import)$/;
+
 /** Null when any server can answer it. */
 export const routeOf = (pathname: string): number | null => {
   const [first = "", second = ""] = pathname.split("/").slice(1);
-  if (first === "e") {
-    const name = sealedName(second);
+  const top = `/${first}`;
+  if (top === SEALED_PATH) {
+    const name = sealedName(second.replace(SUFFIX, ""));
     return name ? slotOf({ space: "sealed", name }) : null;
   }
-  if (first === "i" || first === "v") {
+  if (top === SHARED_PATH || top === VIEW_PATH) {
     const token = readShareToken(/^[A-Za-z0-9_-]+/.exec(second)?.[0] ?? "");
     return token ? tokenSlot(token) : null;
   }
-  const name = plainName(decodeURIComponent(first));
+  const name = plainName(decodeURIComponent(first).replace(SUFFIX, ""));
   return name ? slotOf({ space: "plain", name }) : null;
 };
 

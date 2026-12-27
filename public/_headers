@@ -1,12 +1,12 @@
 # Copied into dist/ by ops/build.ts.
 
 # The bundle's files are named by their contents (see src/assets.ts).
-/k/assets/*
+/.assets/*
   Cache-Control: public, max-age=31536000, immutable
 
 # The pages rendered ahead by ops/build.ts: the SECURITY_HEADERS of src/app.ts,
 # which the Worker adds to everything else.
-/k/*
+/.*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// The app inside Claude (dist-claude), over the test server's own connector (/k/mcp).
+// The app inside Claude (dist-claude), over the test server's own connector (/.mcp).
 import { expect, type Page, test } from "@playwright/test";
 import { connector, type Fake, open, SHOWN } from "./claude";
 import { paste } from "./hands";
@@ -16,7 +16,7 @@ const put = async (tool: string, args: Args) =>
 const itemsOf = async (box: string) =>
   (await connector("list_items", { box })).structuredContent.items as Record<string, unknown>[];
 let boxes = 0;
-const fresh = () => `app-${Date.now().toString(36)}-${boxes++}`;
+const fresh = () => `app-${Date.now().toString(36)}-${process.env.TEST_PARALLEL_INDEX}${boxes++}`;
 
 const copied = (page: Page) =>
   page.evaluate(() => (window as unknown as { fake: Fake }).fake.copied);
@@ -205,7 +205,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("img", { name: "QR code of the link" })).toBeVisible();
     await button(page, "Copy link").click();
     const link = (await copied(page))[1] as string;
-    expect(link).toContain(`${SHOWN}/i/`);
+    expect(link).toContain(`${SHOWN}/.i/`);
     expect(await (await fetch(`${link.replace(SHOWN, SITE)}/c`)).text()).toBe(text);
     await button(page, "Delete").click();
     expect(await itemsOf(box)).toHaveLength(1);
@@ -225,7 +225,7 @@ test.describe("on a phone", () => {
     await button(page, "Make a view-only link").click();
     await button(page, "Copy link").click();
     const [link] = await copied(page);
-    const seen = await fetch(`${link?.replace(SHOWN, SITE)}/ls`);
+    const seen = await fetch(`${link?.replace(SHOWN, SITE)}.json`);
     expect(((await seen.json()) as { text: string }[])[0]?.text).toBe("para todos");
   });
 
@@ -238,7 +238,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("dialog").getByText(/\d+ requests?/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Full log" })).toHaveAttribute(
       "href",
-      `${SHOWN}/${box}/log`,
+      `${SHOWN}/${box}.log`,
     );
   });
 
@@ -343,7 +343,7 @@ test("opens an encrypted box in the page: the connector sees neither its name no
   await button(page, "Random name").click();
   const secret = await page.getByLabel("Box name").inputValue();
   await button(page, "Open", true).click();
-  await expect(page.getByRole("heading", { name: `/e#${secret}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `/.e#${secret}` })).toBeVisible();
   await expect(page.getByText("An empty box.")).toBeVisible();
   await button(page, "Write").click();
   await page.keyboard.type("diário secreto");
@@ -363,10 +363,10 @@ test("opens an encrypted box in the page: the connector sees neither its name no
   await expect(button(page, "Copy diário secreto!")).toBeVisible();
   await button(page, "Share this box").click();
   await button(page, "Copy link").click();
-  expect(await copied(page)).toEqual([`${SHOWN}/e#${secret}`]);
+  expect(await copied(page)).toEqual([`${SHOWN}/.e#${secret}`]);
   await button(page, "Close", true).click();
   // The site itself opens what was sent from here.
-  await page.goto(`${SITE}/e#${secret}`);
+  await page.goto(`${SITE}/.e#${secret}`);
   await expect(page.getByRole("button", { name: "Copy diário secreto!" })).toBeVisible();
   expect(calls.length).toBeGreaterThan(3);
   for (const call of calls) {
@@ -412,7 +412,7 @@ test("a reload brings a draft back, but Claude is given nothing of an encrypted 
   await page.getByLabel("Box name").fill("a long secret name of mine");
   await page.getByRole("checkbox", { name: "Encrypted" }).check();
   await button(page, "Open", true).click();
-  await expect(page.getByRole("heading", { name: /^\/e#/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^\/.e#/ })).toBeVisible();
   await expect(button(page, "Write", true)).toBeEnabled();
   await write("a sealed draft");
   await expect.poll(kept).toEqual({ box: null, text: "" });
@@ -440,7 +440,7 @@ test("an encrypted box's view-only link is made here, and shows what comes next"
   await button(page, "Make a view-only link").click();
   await button(page, "Copy link").click();
   const [link = ""] = await copied(page);
-  expect(link).toMatch(/\/v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
+  expect(link).toMatch(/\/\.v\/[0-9a-z]{5}(-[0-9a-z]{5}){2}#[\w-]{22}$/);
   await button(page, "Close", true).click();
   await write("depois");
 

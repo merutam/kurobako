@@ -1,7 +1,7 @@
 # Ideas
 
 Planned for later, not started. Both change the protocol, so they also need
-`src/sdk/k.mjs`, `/k/protocol` and the other clients to follow, and a look at
+`src/sdk/k.mjs`, `/.protocol` and the other clients to follow, and a look at
 whether `PROTOCOL_VERSION` (`src/domain/routing.ts`) goes up.
 
 ## Store a text's name only when someone chose it

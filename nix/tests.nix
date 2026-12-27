@@ -30,7 +30,7 @@ in
     testScript = ''
       machine.wait_for_unit("kurobako.service")
       machine.wait_for_open_port(3000)
-      machine.wait_until_succeeds("curl -sf http://127.0.0.1:3000/k/healthz")
+      machine.wait_until_succeeds("curl -sf http://127.0.0.1:3000/.healthz")
       machine.wait_until_succeeds("garage bucket info kurobako")
       ${sendAndRead "machine" "first"}
 
@@ -40,10 +40,10 @@ in
       # Through Caddy, over HTTPS: links name the domain, and the client's
       # address is the one Caddy saw, never one the client claims.
       machine.wait_for_unit("caddy.service")
-      machine.wait_until_succeeds("curl -skf https://box.test/k/healthz")
+      machine.wait_until_succeeds("curl -skf https://box.test/.healthz")
       machine.succeed("curl -skf https://box.test/first/1 | cmp - /tmp/first.bin")
-      machine.succeed("curl -skf https://box.test/first/1/s | grep -q '^https://box.test/i/'")
-      machine.succeed("curl -skf -H 'X-Forwarded-For: 203.0.113.9' https://box.test/k/healthz")
+      machine.succeed("curl -skf https://box.test/first/1/s | grep -q '^https://box.test/.i/'")
+      machine.succeed("curl -skf -H 'X-Forwarded-For: 203.0.113.9' https://box.test/.healthz")
       machine.fail("journalctl -u kurobako | grep -q 203.0.113.9")
 
       # Not readable by anyone else.
@@ -105,7 +105,7 @@ in
       box.succeed(". /etc/kurobako.env; garage key import --yes -n kurobako $S3_ACCESS_KEY_ID $S3_SECRET_ACCESS_KEY")
       box.succeed(". /etc/kurobako.env; garage bucket allow --read --write kurobako --key $S3_ACCESS_KEY_ID")
 
-      box.wait_until_succeeds("curl -sf http://127.0.0.1:3000/k/healthz")
+      box.wait_until_succeeds("curl -sf http://127.0.0.1:3000/.healthz")
       ${sendAndRead "box" "before"}
 
       # One storage node down: what was sent reads, and sending still works.

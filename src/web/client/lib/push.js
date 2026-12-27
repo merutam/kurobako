@@ -9,7 +9,7 @@ import { fromBase64Url, toBase64Url } from "../../../domain/encoding";
 import { request, SITE } from "./common.js";
 
 const PUSH_CACHE = "kurobako-push";
-const recordAddress = (key) => `${window.location.origin}${SITE}/k/push/${key}`;
+const recordAddress = (key) => `${window.location.origin}${SITE}/.push/${key}`;
 
 export const pushAvailable = (config) =>
   Boolean(
@@ -67,7 +67,7 @@ export const follow = async ({ key, basePath, url, title, publicKey }) => {
     userVisibleOnly: true,
     applicationServerKey: serverKey,
   });
-  await request(`${basePath}/push`, {
+  await request(`${basePath}.push`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(current.toJSON()),
@@ -80,7 +80,7 @@ export const follow = async ({ key, basePath, url, title, publicKey }) => {
 export const unfollow = async ({ key, basePath }) => {
   const current = await subscription();
   if (current) {
-    await request(`${basePath}/push?off`, {
+    await request(`${basePath}.push?off`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ endpoint: current.endpoint }),

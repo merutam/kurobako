@@ -1,14 +1,14 @@
 # ksync
 
 Keeps your desktop clipboard and a Kurobako namespace in step: what you copy
-is sent to the namespace, and the newest text there is put on your
+is sent to the namespace, and the newest item there is put on your
 clipboard. Copy on your phone in the browser, paste on your computer, and
 the other way around.
 
-- **Texts only.** Files and images in the namespace are left alone, and
-  so are items deleted once read: reading one would use it up for everyone.
+- **Texts and images.** Other files are left alone, and so are items with
+  limited reads: reading one would use it up for everyone.
 - **Encrypted by default.** The first run picks a random encrypted
-  namespace (`e#…`); the name never leaves your computer, and the server
+  namespace (`.e#…`); the name never leaves your computer, and the server
   only sees ciphertext.
 - **Runs until stopped.** A dropped connection or a failed request is
   logged and retried; nothing is kept on disk but the configuration.
@@ -31,7 +31,7 @@ The first run writes `~/.config/ksync/config.toml` (under
 
 ```toml
 server = "https://k.mugens.org"
-namespace = "e#ab3d-9xyz-qw2k-mn8p"   # a random one, made on the first run
+namespace = ".e#k7m2p-x9qr4-tn3wd"   # a random one, made on the first run
 
 [clipboard]
 selection = "clipboard"   # or "primary", the middle-click selection
@@ -42,9 +42,9 @@ send_initial = false      # true: on start, send the clipboard instead of
                           # taking the namespace's newest text
 ```
 
-- **namespace:** `e#<name>` is an encrypted namespace; a name without `e#`
+- **namespace:** `.e#<name>` is an encrypted namespace; a name without `.e#`
   is a plain one. Open the same one in a browser to see it:
-  `https://k.mugens.org/e#<name>` (the part after `#` stays in the
+  `https://k.mugens.org/.e#<name>` (the part after `#` stays in the
   browser).
 - **server:** any Kurobako instance; ksync checks that it speaks the same
   protocol before it starts.

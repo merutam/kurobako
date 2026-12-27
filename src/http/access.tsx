@@ -9,8 +9,14 @@ import { createMiddleware } from "hono/factory";
 import {
   ADMIN_PATH,
   CLIENTS_PATH,
+  HEALTH_PATH,
   LICENSES_PATH,
+  LOGIN_PATH,
+  LOGOUT_PATH,
   PROTOCOL_PATH,
+  SHARED_PATH,
+  STATS_PATH,
+  VIEW_PATH,
   WELL_KNOWN_PATH,
 } from "../domain/routing";
 import { renderPage } from "../web/server/components/layout";
@@ -26,7 +32,6 @@ import {
 } from "./session";
 
 const SESSION_COOKIE = "kurobako_access";
-const LOGIN_PATH = "/k/login";
 const DAY_MS = 86_400_000;
 
 const accessSession = (api: Api, key: string) => {
@@ -46,19 +51,25 @@ export const accessGuard = (api: Api, key: string) => {
   const { sessions } = accessSession(api, key);
 
   const isOpen = (path: string) =>
-    path === "/k/internal/stats" ||
     path === LOGIN_PATH ||
     path === WELL_KNOWN_PATH ||
     path === PROTOCOL_PATH ||
     path === CLIENTS_PATH ||
     path === LICENSES_PATH ||
-    path === "/k/healthz" ||
+    [PROTOCOL_PATH, CLIENTS_PATH, LICENSES_PATH].some((page) => path === `${page}.md`) ||
+    path === HEALTH_PATH ||
     path === ADMIN_PATH ||
     path.startsWith(`${ADMIN_PATH}/`) ||
-    (config.publicShares && (path.startsWith("/i/") || path.startsWith("/v/")));
+    (config.publicShares &&
+      [SHARED_PATH, VIEW_PATH].some((shared) => path.startsWith(`${shared}/`)));
 
   const allowed = (c: AppContext) =>
-    sessions.valid(getCookie(c, SESSION_COOKIE)) || hasBearer(c, key);
+    sessions.valid(getCookie(c, SESSION_COOKIE)) ||
+    hasBearer(c, key) ||
+    // The router's, which adds up every server's (infrastructure/bun/router.ts).
+    (c.req.path === STATS_PATH &&
+      config.internalStatsKey !== null &&
+      hasBearer(c, config.internalStatsKey));
 
   return createMiddleware<AppEnv>(async (c, next) => {
     if (isOpen(c.req.path) || allowed(c)) return next();
@@ -92,6 +103,6 @@ export const accessRoutes = (api: Api, key: string) => {
       next: (next) => `${config.basePath}${next}`,
     }),
   );
-  app.post("/k/logout", logoutOf(cookie, `${config.basePath}${LOGIN_PATH}`));
+  app.post(LOGOUT_PATH, logoutOf(cookie, `${config.basePath}${LOGIN_PATH}`));
   return app;
 };

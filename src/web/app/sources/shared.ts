@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// What a link opens for reading only: a view of a box (/v/<token>) or one item (/i/<token>). Of an
+// What a link opens for reading only: a view of a box (/.v/<token>) or one item (/.i/<token>). Of an
 // encrypted box, the key is the part after the #, which the server never sees.
 import { openSharedItem, openViewEntry } from "../../../sdk/k.mjs";
 import { request } from "../../client/lib/common.js";

@@ -52,7 +52,7 @@ describe("bun server", () => {
       "photo.png",
     );
 
-    expect((await json<Item[]>(`/${ns}/ls`)).map((item) => item.kind)).toEqual(["image", "text"]);
+    expect((await json<Item[]>(`/${ns}.json`)).map((item) => item.kind)).toEqual(["image", "text"]);
     expect((await call(`/${ns}/1`, { method: "DELETE" })).status).toBe(200);
     expect(blobs.objects.size).toBe(0);
     expect((await call("/")).status).toBe(200);
@@ -75,10 +75,10 @@ describe("bun server", () => {
     await start();
     try {
       const ns = fresh();
-      await call(`/${ns}/ls`);
-      const styles = `/k/assets/${defined((await bundle()).manifest.files[stylesOf("home")], "styles").file}`;
+      await call(`/${ns}.json`);
+      const styles = `/.assets/${defined((await bundle()).manifest.files[stylesOf("home")], "styles").file}`;
       expect((await call(styles)).status).toBe(200);
-      expect(lines.some((line) => line.includes(`GET /${ns}/ls 200 `))).toBe(true);
+      expect(lines.some((line) => line.includes(`GET /${ns}.json 200 `))).toBe(true);
       // Static files are left out, as on Cloudflare.
       expect(lines.some((line) => line.includes(styles))).toBe(false);
     } finally {
@@ -92,7 +92,7 @@ describe("bun server", () => {
   test("gives each item its own time, in the queue's order, however fast they come", async () => {
     const ns = fresh();
     for (let index = 0; index < 3; index += 1) await typed(ns, `quick ${index}`);
-    const times = (await json<Item[]>(`/${ns}/ls`)).map((item) => Date.parse(item.createdAt));
+    const times = (await json<Item[]>(`/${ns}.json`)).map((item) => Date.parse(item.createdAt));
     // Newest first: strictly decreasing.
     expect(times.every((time, index) => index === 0 || time < (times[index - 1] as number))).toBe(
       true,
@@ -103,7 +103,7 @@ describe("bun server", () => {
     const ns = fresh();
     const item = await typed(ns, "once", { burn: "1" });
     expect(item.text).toBeUndefined();
-    expect(await (await call(`/${ns}/${item.id}`)).text()).toBe("once");
+    expect(await (await call(`/${ns}/${item.id}/c`)).text()).toBe("once");
     expect((await call(`/${ns}/${item.id}`)).status).toBe(404);
   });
 
@@ -114,7 +114,7 @@ describe("bun server", () => {
       title: "sealed",
       size: 6,
     });
-    const item = await json<Item>(`/e/${space.id}/new`, {
+    const item = await json<Item>(`/.e/${space.id}`, {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
@@ -126,7 +126,7 @@ describe("bun server", () => {
     const url = new URL(
       (
         await (
-          await call(`/e/${space.id}/${item.id}/s`, {
+          await call(`/.e/${space.id}/${item.id}/s`, {
             headers: { "write-key": space.writeKey },
           })
         ).text()
@@ -143,7 +143,7 @@ describe("bun server", () => {
   test("k.mjs speaks curl, for encrypted and plain namespaces alike", async () => {
     const workDir = mkdtempSync(join(tmpdir(), "kurobako-cli-"));
     const script = join(import.meta.dir, "..", "..", "public", "k.mjs");
-    const link = `${base}/e#${encodeURIComponent(`cli ${crypto.randomUUID()}`)}`;
+    const link = `${base}/.e#${encodeURIComponent(`cli ${crypto.randomUUID()}`)}`;
     const run = async (args: string[], stdin?: string) => {
       const child = Bun.spawn(["bun", script, ...args], {
         cwd: workDir,
@@ -166,11 +166,11 @@ describe("bun server", () => {
 
     // Sending takes curl's -d and -T; a stray argument sends nothing.
     expect((await run([link, "oops"])).code).toBe(1);
-    expect(JSON.parse(await k("-d", "first text", `${link}/new`))).toMatchObject({ kind: "text" });
-    await run(["-H", "burn:1", "-d", "@-", `${link}/new`], "second text");
+    expect(JSON.parse(await k("-d", "first text", `${link}`))).toMatchObject({ kind: "text" });
+    await run(["-H", "burn:1", "-d", "@-", `${link}`], "second text");
 
-    // /ls is the plain API's JSON, decrypted; the bare link is a table.
-    const listed = JSON.parse(await k(`${link}/ls`));
+    // .json is the plain API's JSON, decrypted; the bare link is a table.
+    const listed = JSON.parse(await k(`${link}/.json`));
     expect(listed).toMatchObject([
       { kind: "text", burn: true },
       { kind: "text", name: "first text", text: "first text" },
@@ -184,7 +184,7 @@ describe("bun server", () => {
     expect(await k(`${link}/0`)).toBe("first text");
     expect(await k(`${link}/2/c`)).toBe("first text");
     expect(await k(`${link}/1`)).toBe("second text");
-    expect(JSON.parse(await k(`${link}/ls`))).toHaveLength(1);
+    expect(JSON.parse(await k(`${link}/.json`))).toHaveLength(1);
 
     // /e edits a text under the same item, using the version k.mjs just read.
     const encryptedEdit = JSON.parse(await k("-d", "first text, edited", `${link}/1/e`));
@@ -215,16 +215,16 @@ describe("bun server", () => {
     const described = JSON.parse(await k(`${link}/1.json`));
     expect(described).toMatchObject({ kind: "image", position: 1, filename: "picture.png" });
     expect(described.shareUrl).toMatch(
-      /\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#.+/,
+      /\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#.+/,
     );
     expect((await run([described.shareUrl])).out).toEqual(png);
 
     // A share link carries the item's key and works on its own.
     const url = (await k(`${link}/1/s`)).trim();
     expect((await k("-X", "POST", `${link}/1/s`)).trim()).toBe(url);
-    expect(url).toMatch(/\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#/);
+    expect(url).toMatch(/\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#/);
     expect((await run([url])).out).toEqual(png);
-    expect(JSON.parse(await k(`${url}/ls`))).toMatchObject([{ kind: "image" }]);
+    expect(JSON.parse(await k(`${url}/.json`))).toMatchObject({ kind: "image" });
 
     const viewSpace = await openSealedSpace(`cli view ${crypto.randomUUID()}`);
     const sealedViewItem = await viewSpace.sealItem(new TextEncoder().encode("view text"), {
@@ -232,7 +232,7 @@ describe("bun server", () => {
       title: "view text",
       size: 9,
     });
-    const viewItem = await json<Item>(`/e/${viewSpace.id}/new`, {
+    const viewItem = await json<Item>(`/.e/${viewSpace.id}`, {
       method: "POST",
       headers: {
         "x-sealed-metadata": sealedViewItem.header,
@@ -241,7 +241,7 @@ describe("bun server", () => {
       body: sealedViewItem.body,
     });
     const viewId = newViewId();
-    const view = await json<{ url: string }>(`/e/${viewSpace.id}/views`, {
+    const view = await json<{ url: string }>(`/.e/${viewSpace.id}.views`, {
       method: "POST",
       headers: { "write-key": viewSpace.writeKey },
       body: JSON.stringify({
@@ -256,10 +256,10 @@ describe("bun server", () => {
       }),
     });
     const viewLink = `${base}${view.url}#${await viewSpace.viewKey(viewId)}`;
-    expect(JSON.parse(await k(`${viewLink}/ls`))).toMatchObject([
+    expect(JSON.parse(await k(viewLink.replace("#", ".json#")))).toMatchObject([
       { kind: "text", name: "view text", text: "view text" },
     ]);
-    expect(JSON.parse(await k(`${viewLink}/ls?summary`))).toHaveLength(1);
+    expect(JSON.parse(await k(`${viewLink}/.json?summary`))).toHaveLength(1);
     expect(await k(viewLink)).toContain("view text");
 
     // -O on the bare link saves every item; DELETE removes one.
@@ -267,13 +267,13 @@ describe("bun server", () => {
     const saveAll = Bun.spawn(["bun", script, "-O", link], { cwd: all, stdout: "pipe" });
     await saveAll.exited;
     // As with curl: -d @file drops line breaks, --data-binary @file keeps them.
-    const lines = `${base}/e#${encodeURIComponent(`lines ${crypto.randomUUID()}`)}`;
+    const lines = `${base}/.e#${encodeURIComponent(`lines ${crypto.randomUUID()}`)}`;
     writeFileSync(join(workDir, "lines.txt"), "one\ntwo\r\n");
-    expect(JSON.parse(await k("-d", "@lines.txt", `${lines}/new`)).text).toBe("onetwo");
-    expect(JSON.parse(await k("--data-binary", "@lines.txt", `${lines}/new`)).text).toBe(
+    expect(JSON.parse(await k("-d", "@lines.txt", `${lines}`)).text).toBe("onetwo");
+    expect(JSON.parse(await k("--data-binary", "@lines.txt", `${lines}`)).text).toBe(
       "one\ntwo\r\n",
     );
-    expect(JSON.parse(await k("--data-raw", "@lines.txt", `${lines}/new`)).text).toBe("@lines.txt");
+    expect(JSON.parse(await k("--data-raw", "@lines.txt", `${lines}`)).text).toBe("@lines.txt");
 
     // Texts under their name, as the server names plain downloads.
     expect(readdirSync(all).sort()).toEqual(["first text- edited.txt", "picture.png"]);
@@ -306,20 +306,20 @@ describe("bun server", () => {
     expect(printed.out.slice(0, 4)).toEqual(png.slice(0, 4));
     expect(existsSync(join(workDir, "-"))).toBe(false);
     expect(JSON.parse(await k("-X", "DELETE", `${link}/1`))).toEqual({ ok: true });
-    expect(JSON.parse(await k(`${link}/ls`))).toHaveLength(1);
+    expect(JSON.parse(await k(`${link}/.json`))).toHaveLength(1);
 
     // Plain links pass through as curl would send them; errors go to standard error.
     const ns = fresh();
-    expect(await k(`${link}/ls`)).toContain('\n  {\n    "id"');
-    expect(await k("-d", "plain text", `${base}/${ns}/new`)).toContain('\n  "id": ');
-    expect(await k(`${base}/${ns}/ls`)).toContain('\n  {\n    "id"');
+    expect(await k(`${link}/.json`)).toContain('\n  {\n    "id"');
+    expect(await k("-d", "plain text", `${base}/${ns}`)).toContain('\n  "id": ');
+    expect(await k(`${base}/${ns}.json`)).toContain('\n  {\n    "id"');
     const missing = await run([`${base}/${ns}/9`]);
     expect(missing).toMatchObject({ code: 1, error: "Item not found.\n" });
     expect(missing.out).toHaveLength(0);
     expect(await k(`${base}/${ns}/1`)).toBe("plain text");
     expect(await k(`${base}/${ns}`)).toContain("plain text");
     expect((await k(`${base}/${ns}/1/s`)).trim()).toMatch(
-      /\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/,
+      /\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}$/,
     );
     expect(JSON.parse(await k(`${base}/${ns}/1.json`))).toMatchObject({
       text: "plain text",
@@ -339,7 +339,7 @@ describe("bun server", () => {
       mime: "text/plain",
       size: png.byteLength,
     });
-    await call(`/e/${space.id}/new`, {
+    await call(`/.e/${space.id}`, {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
@@ -377,7 +377,7 @@ describe("bun server", () => {
       title: "answer.js",
       size: source.byteLength,
     });
-    await call(`/e/${space.id}/new`, {
+    await call(`/.e/${space.id}`, {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
@@ -390,7 +390,7 @@ describe("bun server", () => {
     expect(readFileSync(join(workDir, "answer.js"), "utf8")).toBe("export const answer = 42;\n");
 
     // A link without its site, and a site that is no Kurobako server, say so.
-    expect((await run(["/e#name"])).error).toContain("has no site in front");
+    expect((await run(["/.e#name"])).error).toContain("has no site in front");
     const other = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",
@@ -401,7 +401,7 @@ describe("bun server", () => {
         }),
     });
     try {
-      for (const target of [`${other.url.origin}/e#name`, `${other.url.origin}/ns/1`]) {
+      for (const target of [`${other.url.origin}/.e#name`, `${other.url.origin}/ns/1`]) {
         expect((await run([target])).error).toContain("does not look like a Kurobako server");
       }
     } finally {
@@ -425,14 +425,14 @@ describe("bun server", () => {
     });
     let protocol = () => K_PROTOCOL;
     try {
-      for (const target of [`${newer.url.origin}/e#name/1`, `${newer.url.origin}/ns/1`]) {
+      for (const target of [`${newer.url.origin}/.e#name/1`, `${newer.url.origin}/ns/1`]) {
         const { error } = await run([target]);
         expect(error).toContain("Item not found.");
         expect(error).toContain("the server is 99.0.0");
       }
       // Another protocol: encrypted items are refused before anything is read.
       protocol = () => K_PROTOCOL + 1;
-      const { error } = await run([`${newer.url.origin}/e#name/1`]);
+      const { error } = await run([`${newer.url.origin}/.e#name/1`]);
       expect(error).toContain(
         `speaks the Kurobako protocol ${K_PROTOCOL} and the server ${K_PROTOCOL + 1}`,
       );
@@ -442,7 +442,7 @@ describe("bun server", () => {
     }
 
     // "/" ends the secret name, so a name cannot contain one.
-    expect((await run([`${base}/e#${encodeURIComponent("a/b")}`])).error).toContain(
+    expect((await run([`${base}/.e#${encodeURIComponent("a/b")}`])).error).toContain(
       'cannot contain "/"',
     );
     rmSync(workDir, { recursive: true });
@@ -451,7 +451,7 @@ describe("bun server", () => {
 
   test("pushes changes to live viewers", async () => {
     const ns = fresh();
-    const socket = new WebSocket(`${base.replace("http", "ws")}/${ns}/live`);
+    const socket = new WebSocket(`${base.replace("http", "ws")}/${ns}.live`);
     expect((await nextMessage(socket, "ready")).type).toBe("ready");
     const update = nextMessage(socket, "change");
     await typed(ns, "live");
@@ -467,7 +467,7 @@ describe("bun server", () => {
 
   test("k.mjs rotates encrypted views and keeps new sends in the active one", async () => {
     const script = join(import.meta.dir, "..", "..", "public", "k.mjs");
-    const link = `${base}/e#${encodeURIComponent(`views ${crypto.randomUUID()}`)}`;
+    const link = `${base}/.e#${encodeURIComponent(`views ${crypto.randomUUID()}`)}`;
     const k = async (...args: string[]) => {
       const child = Bun.spawn(["bun", script, ...args], { stdout: "pipe", stderr: "pipe" });
       const [out, error, code] = await Promise.all([
@@ -478,24 +478,22 @@ describe("bun server", () => {
       if (code !== 0) throw new Error(error);
       return JSON.parse(out);
     };
-    await k("-d", "one", `${link}/new`);
-    const first = await k("-X", "POST", `${link}/views`);
+    await k("-d", "one", `${link}`);
+    const first = await k("-X", "POST", `${link}/.views`);
     expect(first.url).toMatch(
-      /\/v\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#[A-Za-z0-9_-]{22}$/,
+      /\/\.v\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#[A-Za-z0-9_-]{22}$/,
     );
     const viewJsonUrl = new URL(first.url);
     viewJsonUrl.pathname += ".json";
-    expect((await k(viewJsonUrl.toString())).items).toHaveLength(1);
-    await k("-d", "two", `${link}/new`);
+    expect(await k(viewJsonUrl.toString())).toHaveLength(1);
+    await k("-d", "two", `${link}`);
     const firstPath = new URL(first.url).pathname;
-    expect((await json<{ entries: unknown[] }>(`${firstPath}.json`)).entries).toHaveLength(2);
-    const second = await k("-X", "POST", `${link}/views`);
-    await k("-d", "three", `${link}/new`);
-    expect((await json<{ entries: unknown[] }>(`${firstPath}.json`)).entries).toHaveLength(2);
-    expect(
-      (await json<{ entries: unknown[] }>(`${new URL(second.url).pathname}.json`)).entries,
-    ).toHaveLength(3);
-    expect((await k(`${link}/views`)).views).toHaveLength(2);
+    expect(await json<unknown[]>(`${firstPath}.json`)).toHaveLength(2);
+    const second = await k("-X", "POST", `${link}/.views`);
+    await k("-d", "three", `${link}`);
+    expect(await json<unknown[]>(`${firstPath}.json`)).toHaveLength(2);
+    expect(await json<unknown[]>(`${new URL(second.url).pathname}.json`)).toHaveLength(3);
+    expect((await k(`${link}/.views`)).views).toHaveLength(2);
 
     // Its items are found as a namespace's, decrypted with the view's key.
     const raw = async (...args: string[]) => {
@@ -513,7 +511,7 @@ describe("bun server", () => {
     const details = await k(`${second.url}/2.json`);
     expect(details).toMatchObject({ position: 2, text: "two" });
     expect(details.shareUrl).toMatch(
-      /\/i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#[A-Za-z0-9_-]{22}$/,
+      /\/\.i\/[0-9a-hjkmnp-tv-z]{5}(?:-[0-9a-hjkmnp-tv-z]{5}){2}#[A-Za-z0-9_-]{22}$/,
     );
     const shared = (await raw(`${second.url}/2/s`)).out.trim();
     expect(shared).toBe(details.shareUrl);
@@ -524,7 +522,7 @@ describe("bun server", () => {
   test("keeps items across a restart and deletes a namespace once it is empty", async () => {
     const ns = fresh();
     const item = await typed(ns, "kept");
-    const view = await json<{ url: string }>(`/${ns}/views`, {
+    const view = await json<{ url: string }>(`/${ns}.views`, {
       method: "POST",
       body: JSON.stringify({
         viewId: newViewId(),
@@ -542,7 +540,7 @@ describe("bun server", () => {
     await call(`/${ns}/${item.id}`, { method: "DELETE" });
     await Bun.sleep(config.emptyNamespaceTtlMs + 300);
     expect(existsSync(file)).toBe(false);
-    expect(await json<Item[]>(`/${ns}/ls`)).toEqual([]);
+    expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
     expect((await call(`${view.url}.json`)).status).toBe(404);
   });
 
@@ -566,7 +564,7 @@ describe("bun server", () => {
     const ns = fresh();
     const statuses = [];
     for (let index = 0; index <= config.sendsPerMinute; index += 1)
-      statuses.push((await call(`/${ns}/new`, { method: "POST", body: "x" })).status);
+      statuses.push((await call(`/${ns}`, { method: "POST", body: "x" })).status);
     expect(statuses.at(-1)).toBe(429);
   }, 60_000);
 
@@ -590,7 +588,10 @@ describe("bun server", () => {
     const k = (...args: string[]) =>
       Bun.spawn(["bun", script, ...args], { stdout: "pipe", stderr: "pipe" }).exited;
     const follow = (link: string) => {
-      const child = Bun.spawn(["bun", script, `${link}/live`], { stdout: "pipe", stderr: "pipe" });
+      const child = Bun.spawn(
+        ["bun", script, link.includes("#") ? `${link}/.live` : `${link}.live`],
+        { stdout: "pipe", stderr: "pipe" },
+      );
       const lines: string[] = [];
       let wake = () => {};
       void (async () => {
@@ -618,13 +619,13 @@ describe("bun server", () => {
     try {
       for (const link of [
         `${own.server.url.origin}/${fresh()}`,
-        `${own.server.url.origin}/e#${encodeURIComponent(`live ${crypto.randomUUID()}`)}`,
+        `${own.server.url.origin}/.e#${encodeURIComponent(`live ${crypto.randomUUID()}`)}`,
       ]) {
-        await k("-d", "already there", `${link}/new`);
+        await k("-d", "already there", `${link}`);
         const live = follow(link);
         // The queue it starts from prints nothing; changes do, decrypted.
         await new Promise((resolve) => setTimeout(resolve, 1_500));
-        await k("-d", "hello live", `${link}/new`);
+        await k("-d", "hello live", `${link}`);
         expect(await live.next()).toMatch(/^new [a-z]{6} hello live$/);
         await k("-d", "renamed now", `${link}/1/n`);
         expect(await live.next()).toMatch(/^changed [a-z]{6} renamed now$/);
@@ -638,7 +639,7 @@ describe("bun server", () => {
       const file = join(mkdtempSync(join(tmpdir(), "kurobako-live-file-")), "photo.png");
       writeFileSync(file, png);
       await k("-T", file, `${link}/`);
-      await k("-d", "on top", `${link}/new`);
+      await k("-d", "on top", `${link}`);
       const live = follow(link);
       await new Promise((resolve) => setTimeout(resolve, 1_500));
       await k("-T", file, `${link}/`);
@@ -661,7 +662,7 @@ describe("bun server", () => {
     });
     const script = join(import.meta.dir, "..", "..", "public", "k.mjs");
     const workDir = mkdtempSync(join(tmpdir(), "kurobako-play-"));
-    const link = `${own.server.url.origin}/e#${encodeURIComponent(`play ${crypto.randomUUID()}`)}`;
+    const link = `${own.server.url.origin}/.e#${encodeURIComponent(`play ${crypto.randomUUID()}`)}`;
     // Four segments, the last one short.
     const media = new Uint8Array(3 * 65_536 + 1_000).map(
       (_, index) => (index * 31 + (index >> 9)) & 255,
@@ -740,7 +741,7 @@ describe("bun server", () => {
     expect(new Uint8Array(readFileSync(join(workDir, "played.bin")))).toEqual(media);
 
     // An item of an encrypted view plays the same, by its position in the view.
-    const created = await run("-X", "POST", `${link}/views`);
+    const created = await run("-X", "POST", `${link}/.views`);
     const view = JSON.parse(new TextDecoder().decode(created.out)) as { url: string };
     const fromView = await run(
       "play",
@@ -755,7 +756,7 @@ describe("bun server", () => {
     expect(new Uint8Array(readFileSync(join(workDir, "from-view.bin")))).toEqual(media);
 
     // A player reads many times: an item deleted once read is refused, and kept.
-    expect((await run("-H", "burn:1", "-d", "once", `${link}/new`)).code).toBe(0);
+    expect((await run("-H", "burn:1", "-d", "once", `${link}`)).code).toBe(0);
     const refused = await run("play", "--player", "bun", `${link}/1`);
     expect(refused.code).toBe(1);
     expect(refused.error).toContain("deleted once read");
@@ -929,13 +930,13 @@ describe("bun server", () => {
       expect(pushed).toHaveLength(count);
     };
     const subscribe = (ns: string, body: unknown, query = "") =>
-      realFetch(`${site}/${ns}/push${query}`, {
+      realFetch(`${site}/${ns}.push${query}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
     const send = (ns: string, text: string, headers: Record<string, string> = {}) =>
-      realFetch(`${site}/${ns}/new`, {
+      realFetch(`${site}/${ns}`, {
         method: "POST",
         body: text,
         headers: { "content-type": "text/plain", ...headers },
@@ -1031,47 +1032,6 @@ describe("bun server", () => {
       spy.mockRestore();
       await own.stop();
     }
-  });
-
-  test("k.mjs reports that namespace locks are retired", async () => {
-    const script = join(import.meta.dir, "..", "..", "public", "k.mjs");
-    const k = async (args: string[], env: Record<string, string> = {}) => {
-      const child = Bun.spawn(["bun", script, ...args], {
-        env: { ...process.env, ...env },
-        stdout: "pipe",
-        stderr: "pipe",
-      });
-      const [out, error, code] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-        child.exited,
-      ]);
-      return { out, error, code };
-    };
-    // A server of its own: the sends of the tests before have used up this address's.
-    const own = await startServer({
-      config: { ...config, sendsPerMinute: 1_000 },
-      dataDir: mkdtempSync(join(tmpdir(), "kurobako-lock-")),
-      blobs: memoryStore().store,
-      port: 0,
-      hostname: "127.0.0.1",
-      logRequests: false,
-    });
-    const ns = `${own.server.url.origin}/${fresh()}`;
-    const plainLock = await k(["-X", "POST", `${ns}/lock`]);
-    expect(plainLock.code).toBe(1);
-    expect(plainLock.error).toContain("Namespace locks are not part of this protocol.");
-    expect((await k(["-d", "hello", `${ns}/new`])).code).toBe(0);
-    expect((await k([`${ns}/1`])).out).toBe("hello");
-
-    const sealed = `${own.server.url.origin}/e#${encodeURIComponent(`wall ${crypto.randomUUID()}`)}`;
-    expect((await k(["-d", "first", `${sealed}/new`])).code).toBe(0);
-    const sealedLock = await k(["-X", "POST", `${sealed}/lock`]);
-    expect(sealedLock.code).toBe(1);
-    expect(sealedLock.error).toContain("Namespace locks are not part of this protocol.");
-    expect((await k(["-d", "second", `${sealed}/new`])).code).toBe(0);
-    expect((await k([`${sealed}/1`])).out).toBe("second");
-    await own.stop();
   });
 });
 

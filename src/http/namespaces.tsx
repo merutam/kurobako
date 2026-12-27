@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// Plain at /<name>, encrypted at /e/<id>, with the same short suffixes so both can be typed.
+// Plain at /<name>, encrypted at /.e/<id>. What is about the namespace is a suffix of its address
+// (/ns.json, /ns.log), so that anything under it (/ns/log) is an item.
 
 import type { Next } from "hono";
 import { Hono } from "hono";
@@ -15,10 +16,12 @@ import {
   sealedName,
   summaryItem,
 } from "../domain/model";
+import { SEALED_PATH } from "../domain/routing";
 import { BoxPage, type ListedItem } from "../web/server/box";
 import { renderPage } from "../web/server/components/layout";
 import { LogPage } from "../web/server/log";
 import { type Api, type AppContext, type AppEnv, jsonError, readLimited } from "./context";
+import { itemsMarkdown } from "./items-markdown";
 
 const MAX_PUSH_BODY_BYTES = 4_000;
 
@@ -26,14 +29,20 @@ import { type createUploads, decodeFilename } from "./uploads";
 
 export type Space = {
   kind: SpaceKind;
+  /** Its address: a name with a dot is never one. */
   prefix: string;
+  /** Its address with a suffix: at("json") is /ns.json. */
+  at: (suffix: string) => string;
   validName: (raw: string) => string | null;
 };
 
-/** Encrypted first: the literal /e prefix must win over /:namespace. */
+const spaceAt = (root: string) => ({
+  prefix: `${root}/:namespace{[^/.]+}`,
+  at: (suffix: string) => `${root}/:namespace{[^/.]+\\.${suffix.replaceAll(".", "\\.")}}`,
+});
 export const SPACES: Space[] = [
-  { kind: "sealed", prefix: "/e/:namespace", validName: sealedName },
-  { kind: "plain", prefix: "/:namespace", validName: plainName },
+  { kind: "sealed", ...spaceAt(SEALED_PATH), validName: sealedName },
+  { kind: "plain", ...spaceAt(""), validName: plainName },
 ];
 
 type NamespaceHandler = (
@@ -44,7 +53,7 @@ type NamespaceHandler = (
 
 export const namespaceOf = (space: Space) => {
   const resolve = (c: AppContext): NamespaceRef | null => {
-    const name = space.validName(c.req.param("namespace") ?? "");
+    const name = space.validName((c.req.param("namespace") ?? "").replace(/\..*$/, ""));
     return name ? { space: space.kind, name } : null;
   };
   /** Namespace answers change with every send, so none is cached. */
@@ -69,6 +78,7 @@ export const namespaceRoutes = (
     visit,
     page,
     pageView,
+    markdown,
     platform,
     refuseSend,
     refuseWrite,
@@ -80,7 +90,7 @@ export const namespaceRoutes = (
   const declaredSize = (c: AppContext) => Number(c.req.header("content-length")) || 0;
 
   for (const space of SPACES) {
-    const { prefix } = space;
+    const { prefix, at } = space;
     const { resolve, inNamespace } = namespaceOf(space);
 
     if (space.kind === "plain") {
@@ -94,6 +104,7 @@ export const namespaceRoutes = (
           renderPage(
             <BoxPage
               site={siteView}
+              text={`${namespacePath(config.basePath, ref)}.md`}
               title={`/${ref.name} · Kurobako`}
               queue={{ items: shown, revision }}
             />,
@@ -103,7 +114,7 @@ export const namespaceRoutes = (
     }
 
     app.get(
-      `${prefix}/ls`,
+      at("json"),
       inNamespace(async (c, ref) => {
         const { items, revision } = await namespace(ref).listState(visit(c));
         c.header("X-Queue-Revision", String(revision));
@@ -119,8 +130,25 @@ export const namespaceRoutes = (
       }),
     );
 
+    // An encrypted one's would say nothing: only who has its name can read it.
+    if (space.kind === "plain") {
+      app.get(
+        at("md"),
+        inNamespace(async (c, ref) => {
+          const { items } = await namespace(ref).listState(visit(c));
+          if (!items.length) c.set("miss", true);
+          const url = `${platform.origin(c)}${namespacePath(config.basePath, ref)}`;
+          const listed = items.map((item) => publicItem(item));
+          return markdown(
+            c,
+            itemsMarkdown(`/${ref.name}`, listed, (id) => `${url}/${id}`),
+          );
+        }),
+      );
+    }
+
     app.post(
-      `${prefix}/new`,
+      prefix,
       inNamespace(async (c, ref) => {
         const refused = (await refuseSend(c)) ?? (await refuseWrite(c, ref));
         if (refused) return refused;
@@ -130,9 +158,8 @@ export const namespaceRoutes = (
       }),
     );
 
-    /** POST only: GET and DELETE on /push are an item named so. */
     app.post(
-      `${prefix}/push`,
+      at("push"),
       inNamespace(async (c, ref) => {
         if (!config.push) return jsonError(c, 404, "This server sends no notifications.");
         const bytes = await readLimited(c, MAX_PUSH_BODY_BYTES);
@@ -168,19 +195,8 @@ export const namespaceRoutes = (
       }),
     );
 
-    // Kept so older clients get a clear answer instead of an item named lock.
-    app.post(
-      `${prefix}/lock`,
-      inNamespace((c) => jsonError(c, 503, "Namespace locks are not part of this protocol.")),
-    );
-
-    app.delete(
-      `${prefix}/lock`,
-      inNamespace((c) => jsonError(c, 503, "Namespace locks are not part of this protocol.")),
-    );
-
     app.get(
-      `${prefix}/log`,
+      at("log"),
       inNamespace(async (c, ref) =>
         page(
           c,
@@ -188,7 +204,7 @@ export const namespaceRoutes = (
             <LogPage
               site={siteView}
               name={space.kind === "sealed" ? null : ref.name}
-              jsonHref={`${namespacePath(config.basePath, ref)}/log.json`}
+              jsonHref={`${namespacePath(config.basePath, ref)}.log.json`}
               entries={await namespace(ref).accessLog(visit(c))}
             />,
           ),
@@ -197,12 +213,12 @@ export const namespaceRoutes = (
     );
 
     app.get(
-      `${prefix}/log.json`,
+      at("log.json"),
       inNamespace(async (c, ref) => c.json(await namespace(ref).accessLog(visit(c)))),
     );
 
     // A WebSocket upgrade answer cannot carry headers, so no inNamespace.
-    app.get(`${prefix}/live`, async (c) => {
+    app.get(at("live"), async (c) => {
       const ref = resolve(c);
       if (!ref) return jsonError(c, 404, "Invalid namespace.");
       if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
@@ -215,8 +231,8 @@ export const namespaceRoutes = (
   }
 
   // `curl -T photo.jpg <ns>/` names it photo.jpg; without the slash, curl sends no name.
-  app.put("/:namespace/:filename?", async (c) => {
-    const name = plainName(c.req.param("namespace"));
+  const put = async (c: AppContext) => {
+    const name = plainName(c.req.param("namespace") ?? "");
     if (!name) return jsonError(c, 404, "Invalid namespace.");
     c.header("Cache-Control", "no-store");
     const ref = { space: "plain", name } as const;
@@ -226,6 +242,8 @@ export const namespaceRoutes = (
     if (full) return full;
     const filename = c.req.param("filename") ?? c.req.header("x-filename");
     return uploadFile(c, ref, decodeFilename(filename));
-  });
+  };
+  app.put("/:namespace{[^/.]+}", put);
+  app.put("/:namespace{[^/.]+}/:filename", put);
   return app;
 };

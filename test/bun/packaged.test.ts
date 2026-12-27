@@ -52,10 +52,10 @@ describe("the packaged server", () => {
         if (!home) await Bun.sleep(25);
       }
       const { manifest, files } = await bundle();
-      expect(await home?.text()).toContain(`/k/assets/${manifest.files.home?.file}`);
+      expect(await home?.text()).toContain(`/.assets/${manifest.files.home?.file}`);
       expect((await fetch(`${SITE}/a-box`)).status).toBe(200);
       for (const [name, { body, type }] of files) {
-        const response = await fetch(`${SITE}/k/assets/${name}`);
+        const response = await fetch(`${SITE}/.assets/${name}`);
         expect(response.headers.get("content-type"), name).toBe(type);
         expect(Buffer.from(await response.arrayBuffer()).equals(Buffer.from(body)), name).toBe(
           true,

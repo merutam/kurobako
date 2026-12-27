@@ -9,7 +9,7 @@ const SITE = "http://127.0.0.1:33110";
 const PHONE = { width: 390, height: 780 };
 const DESKTOP = { width: 1280, height: 800 };
 let boxes = 0;
-const fresh = () => `home-${Date.now().toString(36)}-${boxes++}`;
+const fresh = () => `home-${Date.now().toString(36)}-${process.env.TEST_PARALLEL_INDEX}${boxes++}`;
 const shot = async (page: Page, name: string) => {
   const { SHOTS } = process.env;
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -72,7 +72,7 @@ test.describe("without a service worker", () => {
         buffer: Buffer.from(name),
       })),
     );
-    await page.route(`${SITE}/${box}/**`, (route) => route.abort(), { times: 1 });
+    await page.route(`${SITE}/${box}`, (route) => route.abort(), { times: 1 });
     const ask = page.getByRole("dialog", { name: "Send to which box?" });
     for (const refused of [true, false]) {
       await page.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
@@ -96,7 +96,7 @@ test("an encrypted box takes what home sends, and is never remembered", async ({
   await button(page, "Random name").click();
   const secret = await page.getByLabel("Box name").inputValue();
   await button(page, "Send").click();
-  await expect(page).toHaveURL(`${SITE}/e#${secret}`);
+  await expect(page).toHaveURL(`${SITE}/.e#${secret}`);
   await expect(page.getByRole("button", { name: "Copy um segredo" })).toBeVisible();
   for (const request of sent) {
     expect(request.replace(/#.*? /, " ")).not.toContain(secret);
@@ -160,7 +160,7 @@ test("home opens a box without sending, and has the app's themes", async ({ page
 });
 
 test("home sends nobody to an address that is not a box of this site", async ({ page }) => {
-  await page.goto(`${SITE}/k/licenses`);
+  await page.goto(`${SITE}/.licenses`);
   for (const url of ["https://elsewhere.example/box", "javascript:alert(1)", `${SITE}/`, "?"]) {
     await page.evaluate((address) => {
       localStorage.setItem("kurobako-recent", JSON.stringify([{ url: address, title: "/x" }]));
@@ -173,7 +173,7 @@ test("home sends nobody to an address that is not a box of this site", async ({ 
 
 test("a box, home and the documents have the same side, in the same place", async ({ page }) => {
   const box = fresh();
-  const sent = await page.request.post(`${SITE}/${box}/new`, { data: "words" });
+  const sent = await page.request.post(`${SITE}/${box}`, { data: "words" });
   const { id } = await sent.json();
   const link = (await (await page.request.post(`${SITE}/${box}/${id}/s`)).text()).trim();
   const item = new URL(link).pathname;
@@ -182,8 +182,8 @@ test("a box, home and the documents have the same side, in the same place", asyn
   for (const width of [900, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     const places = [];
-    const documents = ["/k/clients", "/k/protocol", "/k/licenses"];
-    const others = [`/${box}/log`, item, "/k/a", "/k/share", "/a/b/c/d"];
+    const documents = ["/.clients", "/.protocol", "/.licenses"];
+    const others = [`/${box}/log`, item, "/.admin", "/.share", "/a/b/c/d"];
     for (const path of [`/${box}`, "/#about", ...documents, ...others]) {
       await page.goto(`${SITE}${path}`);
       const side = page.locator(".side");
@@ -233,7 +233,7 @@ test("a box, home and the documents have the same side, in the same place", asyn
 
 test("a document has the app's bar and menu on a phone, and can send", async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await page.goto(`${SITE}/k/protocol`);
+  await page.goto(`${SITE}/.protocol`);
   await ready(page);
   expect((await button(page, "Paste").boundingBox())?.y).toBeGreaterThan(PHONE.height - 110);
   await shot(page, "protocol-phone");
@@ -273,9 +273,9 @@ test("a row picked by mouse has no ring after its panel; by keyboard, one of its
 
 test("what is on the page says where one is, and takes one there", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
-  await page.goto(`${SITE}/k/protocol`);
+  await page.goto(`${SITE}/.protocol`);
   const toc = page.getByRole("navigation", { name: "On this page" });
-  for (const name of ["Sending", "Backup archives", "Encrypted links"]) {
+  for (const name of ["Sending", "Backups", "Encrypted links"]) {
     const link = toc.getByRole("link", { name, exact: true });
     await link.click();
     await expect(page.getByRole("heading", { name, exact: true })).toBeInViewport();
@@ -284,7 +284,7 @@ test("what is on the page says where one is, and takes one there", async ({ page
   }
   await shot(page, "protocol-toc");
   // A title right above another, and those too near the end to reach the top.
-  await page.goto(`${SITE}/k/clients`);
+  await page.goto(`${SITE}/.clients`);
   await expect(toc.getByRole("link", { name: "Namespaces", exact: true })).toHaveAttribute(
     "aria-current",
     "true",
@@ -297,7 +297,7 @@ test("what is on the page says where one is, and takes one there", async ({ page
 
 test("a section's link leaves its title in sight", async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await page.goto(`${SITE}/k/clients`);
+  await page.goto(`${SITE}/.clients`);
   await page.locator(".page-parts a").last().click();
   await expect(page.locator(".prose h2").last()).toBeInViewport();
 });

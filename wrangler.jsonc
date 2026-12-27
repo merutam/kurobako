@@ -6,6 +6,8 @@
   "account_id": "e78e21c9934eecfbbd91fced877e9153",
   "compatibility_date": "2026-10-03",
   "compatibility_flags": ["nodejs_compat"],
+  // The documents (src/web/server/documents), imported as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
   // Less to load on a cold start; the source maps keep error logs readable.
   "minify": true,
   "upload_source_maps": true,
@@ -78,13 +80,13 @@
   },
 
   // What is in dist/ is served straight from Workers Static Assets, which costs
-  // no Worker request or CPU: the bundled scripts and styles (/k/assets/, named
+  // no Worker request or CPU: the bundled scripts and styles (/.assets/, named
   // by their contents), sw.js, k.mjs, the icons and the documents (protocol, clients, licenses).
   // Everything else, pages with data included, goes to the Worker.
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // /k/protocol is dist/k/protocol.html.
+    // /.protocol is dist/.protocol.html, and /.protocol.md its Markdown.
     "html_handling": "drop-trailing-slash"
   }
 }

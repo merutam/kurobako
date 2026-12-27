@@ -2,16 +2,17 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // Encrypted boxes for a page that reaches the site only through the connector. The page does the
-// cryptography: what goes through here is what its own requests to /e/<id> would carry, so neither
+// cryptography: what goes through here is what its own requests to /.e/<id> would carry, so neither
 // the connector nor the server learns the secret name or the contents.
 import { sealedName } from "../domain/model";
+import { SEALED_PATH } from "../domain/routing";
 import type { AppContext } from "./context";
 
-/** The routes of /e/<id> a page uses (namespaces.tsx, items.ts, views.tsx). */
+/** What follows /.e/<id> in the requests a page makes (namespaces.tsx, items.ts, views.tsx). */
 const ROUTES: Record<string, RegExp> = {
   // A backup has no size told beforehand, and goes by its own link.
-  GET: /^\/(ls|views|log\.json|(?!(?:zip|tar|live)$)[A-Za-z0-9_-]+)$/,
-  POST: /^\/(new|views|[A-Za-z0-9_-]+\/[ens])$/,
+  GET: /^(\.json|\.views|\.log\.json|\/[A-Za-z0-9_-]+\/c)$/,
+  POST: /^(|\.views|\/[A-Za-z0-9_-]+\/[ens])$/,
   DELETE: /^\/[A-Za-z0-9_-]+$/,
 };
 const HEADERS = [
@@ -36,7 +37,10 @@ export const ENCRYPTED_TOOL = {
     properties: {
       id: { type: "string", description: "The box's public ID, derived from its secret name." },
       method: { type: "string", enum: Object.keys(ROUTES) },
-      path: { type: "string", description: 'Under the box\'s address: "/ls", "/new".' },
+      path: {
+        type: "string",
+        description: 'After the box\'s address: ".json" lists it, "/<item>/c" opens one, "" sends.',
+      },
       headers: { type: "object", additionalProperties: { type: "string" } },
       body: { type: "string", description: "In base64." },
     },
@@ -70,7 +74,11 @@ export const encryptedRequest = (
     if (HEADERS.includes(name.toLowerCase()) && typeof value === "string") sent.set(name, value);
   }
   if (body) sent.set("content-length", String(body.byteLength));
-  const request = new Request(`${site}/e/${id}${path}`, { method, headers: sent, body });
+  const request = new Request(`${site}${SEALED_PATH}/${id}${path}`, {
+    method,
+    headers: sent,
+    body,
+  });
   const { cf } = c.req.raw as { cf?: unknown };
   if (cf) Object.defineProperty(request, "cf", { value: cf });
   return request;

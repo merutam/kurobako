@@ -75,7 +75,7 @@ export const siteSource = async (
       restore: async (file) => {
         const headers: Record<string, string> = mode.writeKey ? { "Write-Key": mode.writeKey } : {};
         const options = { method: "POST", headers, body: file };
-        return restoredMessage(await (await request(`${mode.basePath}/import`, options)).json());
+        return restoredMessage(await (await request(`${mode.basePath}.import`, options)).json());
       },
       ...(notifications ? { follow: notifications } : {}),
       ...(mode.encrypted

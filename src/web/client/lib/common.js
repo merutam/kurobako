@@ -19,7 +19,7 @@ export const element = (selector) => {
   return found;
 };
 
-/** From <html data-base>: scripts live under /k/assets/, so their own address cannot tell. */
+/** From <html data-base>: scripts live under /.assets/, so their own address cannot tell. */
 export const SITE = globalThis.document?.documentElement.dataset.base ?? "";
 
 export const setBusy = (form, busy) => {

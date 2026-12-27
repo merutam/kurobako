@@ -4,9 +4,11 @@
 import { Hono } from "hono";
 import { createViews, parseViewRequest } from "../application/views";
 import { publicItem } from "../domain/model";
+import { SHARED_PATH, VIEW_PATH } from "../domain/routing";
 import { BoxPage } from "../web/server/box";
 import { renderPage } from "../web/server/components/layout";
 import { ErrorPage } from "../web/server/error";
+import { LimitedPage } from "../web/server/limited";
 import type { createContents } from "./contents";
 import {
   type Api,
@@ -16,6 +18,7 @@ import {
   readLimited,
   writeVerifier,
 } from "./context";
+import { itemsMarkdown } from "./items-markdown";
 import { namespaceOf, SPACES } from "./namespaces";
 
 const MAX_VIEW_BODY = 100_000;
@@ -23,12 +26,13 @@ const ENTRY_GONE = "Not in this view.";
 
 export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createContents>) => {
   const app = new Hono<AppEnv>();
-  const { namespace, refuseWrite, config, visit, siteView, pageView, platform } = api;
+  const { namespace, refuseWrite, config, visit, siteView, page, pageView, markdown, platform } =
+    api;
   const views = createViews(api);
   for (const space of SPACES) {
     const { inNamespace } = namespaceOf(space);
     app.get(
-      `${space.prefix}/views`,
+      space.at("views"),
       inNamespace(async (c, ref) => {
         const refused = await refuseWrite(c, ref);
         if (refused) return refused;
@@ -37,13 +41,13 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
           items: status.items.map(publicItem),
           views: status.views.map((view) => ({
             ...view,
-            url: `${config.basePath}/v/${view.token}`,
+            url: `${config.basePath}${VIEW_PATH}/${view.token}`,
           })),
         });
       }),
     );
     app.post(
-      `${space.prefix}/views`,
+      space.at("views"),
       inNamespace(async (c, ref) => {
         const refused = await refuseWrite(c, ref);
         if (refused) return refused;
@@ -64,7 +68,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
           request.previousToken,
           await writeVerifier(c),
         );
-        return c.json({ ...view, url: `${config.basePath}/v/${view.token}` }, 201);
+        return c.json({ ...view, url: `${config.basePath}${VIEW_PATH}/${view.token}` }, 201);
       }),
     );
   }
@@ -78,22 +82,34 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
       ...(extra.envelope ? { viewId: view.viewId } : {}),
     }));
 
-  // Same shape as /ls, so clients read both alike.
-  app.get("/v/:token/ls", async (c) => {
+  /** The same shape as a namespace's, so clients read both alike. */
+  app.get(`${VIEW_PATH}/:token{[^/.]+\\.json}`, async (c) => {
     c.header("Cache-Control", "no-store");
     const limit = c.req.query("limit");
     if (limit !== undefined && !/^[1-9]\d{0,5}$/.test(limit)) {
       return jsonError(c, 400, "limit must be a positive whole number.");
     }
-    const view = await views.describe(c.req.param("token"), visit(c), {
+    const view = await views.describe(c.req.param("token").slice(0, -".json".length), visit(c), {
       summary: c.req.query("summary") !== undefined,
       limit: limit === undefined ? undefined : Number(limit),
     });
     if (!view) return jsonError(c, 404, "Shared view not found.");
+    c.header("X-View-Active", String(view.active));
     return c.json(listed(view));
   });
 
-  // As in a namespace: /v/<token>/<item>, its /c, /d, .json and /s, <item>
+  app.get(`${VIEW_PATH}/:token{[^/.]+\\.md}`, async (c) => {
+    c.header("Cache-Control", "no-store");
+    const view = await views.describe(c.req.param("token").slice(0, -".md".length), visit(c));
+    if (!view) return jsonError(c, 404, "Shared view not found.");
+    const site = `${platform.origin(c)}${config.basePath}`;
+    return markdown(
+      c,
+      itemsMarkdown("Shared view", listed(view), (id) => `${site}${SHARED_PATH}/${id}`),
+    );
+  });
+
+  // As in a namespace: /.v/<token>/<item>, its /c, /d, .json and /s, <item>
   // being a position or the entry's own token.
   const entryOf = (c: AppContext) =>
     views.entry(
@@ -102,7 +118,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
       (c.req.param("item") ?? "").replace(/\.json$/, ""),
     );
 
-  app.get("/v/:token/:item{.+\\.json}", async (c) => {
+  app.get(`${VIEW_PATH}/:token{[^/.]+}/:item{.+\\.json}`, async (c) => {
     c.header("Cache-Control", "no-store");
     const found = await entryOf(c);
     if (!found) return jsonError(c, 404, ENTRY_GONE);
@@ -110,7 +126,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
       id: found.shareToken,
       ...found.item,
       position: found.position,
-      shareUrl: `${platform.origin(c)}${config.basePath}/i/${found.shareToken}`,
+      shareUrl: `${platform.origin(c)}${config.basePath}${SHARED_PATH}/${found.shareToken}`,
       envelope: found.envelope,
       viewId: found.envelope ? found.viewId : undefined,
     });
@@ -121,27 +137,30 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
     ["/c", true],
     ["/d", false],
   ] as const) {
-    app.get(`/v/:token/:item${suffix}`, async (c) => {
+    app.get(`${VIEW_PATH}/:token{[^/.]+}/:item${suffix}`, async (c) => {
       const found = await entryOf(c);
       if (!found) return jsonError(c, 404, ENTRY_GONE);
       // Named after the entry's token, as on its share link.
-      const response = await serveItem(c, found.ref, found.itemId, inline, () => found.shareToken);
+      const response = await serveItem(c, found.ref, found.itemId, inline, {
+        unnamed: () => found.shareToken,
+        closed: suffix
+          ? undefined
+          : (item) => {
+              const url = `${config.basePath}${VIEW_PATH}/${c.req.param("token")}/${found.shareToken}`;
+              return page(c, renderPage(<LimitedPage site={siteView} item={item} url={url} />));
+            },
+      });
       return response ?? jsonError(c, 404, ENTRY_GONE);
     });
   }
 
-  app.on(["GET", "POST"], "/v/:token/:item/s", async (c) => {
+  app.on(["GET", "POST"], `${VIEW_PATH}/:token{[^/.]+}/:item/s`, async (c) => {
     const found = await entryOf(c);
     if (!found) return jsonError(c, 404, ENTRY_GONE);
-    return c.text(`${platform.origin(c)}${config.basePath}/i/${found.shareToken}\n`);
+    return c.text(`${platform.origin(c)}${config.basePath}${SHARED_PATH}/${found.shareToken}\n`);
   });
 
-  app.get("/v/:token{.+\\.json}", async (c) => {
-    c.header("Cache-Control", "no-store");
-    const view = await views.describe(c.req.param("token").slice(0, -5), visit(c));
-    return view ? c.json(view) : jsonError(c, 404, "Shared view not found.");
-  });
-  app.get("/v/:token", async (c) => {
+  app.get(`${VIEW_PATH}/:token{[^/.]+}`, async (c) => {
     c.header("Cache-Control", "no-store");
     const view = await views.describe(c.req.param("token"), visit(c));
     // A browser gets a page, as a gone share link does.
