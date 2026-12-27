@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { useCallback, useState } from "preact/hooks";
+import { render } from "preact";
+import { useCallback, useEffect, useState } from "preact/hooks";
+import { Arriving } from "./components/arriving";
 import { BoxPanel } from "./components/box-panel";
 import { KnownBoxes } from "./components/known-boxes";
 import { LookPicker } from "./components/look-picker";
@@ -13,6 +15,7 @@ import { useKeys } from "./hooks/use-keys";
 import { useNarrow } from "./hooks/use-narrow";
 import { useSending } from "./hooks/use-sending";
 import { useUnnamed } from "./hooks/use-unnamed";
+import { useWay } from "./hooks/use-way";
 import { sitePlaces } from "./lib/site-places";
 
 const go = (box: string) => sitePlaces.go?.(box);
@@ -29,7 +32,21 @@ export const Home = ({
 }) => {
   const narrow = useNarrow();
   const { limits, asking, actions, sentTo } = useUnnamed(locked);
-  const [over, setOver] = useState<SitePanel | "writer" | null>(null);
+  const [asked, setOver] = useState<SitePanel | "writer" | null>(null);
+  const next = useWay();
+  const over = next ? null : asked;
+  useEffect(() => {
+    if (!next) return;
+    // The page's own words are the server's, outside of what is drawn here: they wait, hidden.
+    const place = document.createElement("div");
+    place.className = "arriving";
+    document.querySelector(".shell")?.append(place);
+    render(<Arriving box={next} />, place);
+    return () => {
+      render(null, place);
+      place.remove();
+    };
+  }, [next]);
   const arrive = useCallback(async () => {
     const box = await sentTo();
     if (box) go(box);
@@ -82,7 +99,7 @@ export const Home = ({
           onClose={close}
         />
       )}
-      {asking && (
+      {asking && !next && (
         <BoxPanel
           label="Send to which box?"
           action="Send"

@@ -527,6 +527,8 @@ test.describe("with a service worker", () => {
       [`${SITE}/.e#${encodeURIComponent(secret)}`, true],
     ] as const) {
       await page.goto(box);
+      // An encrypted box shows before it is open: a person cannot press it until then.
+      await expect(page.getByLabel("Photo", { exact: true })).toBeEnabled();
       await page.getByLabel("Photo", { exact: true }).setInputFiles(files);
       await button(page, "Send", true).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -827,7 +829,7 @@ test("a photo fills the screen and a video plays in it, on both kinds of screen"
     await shot(page, `${device}-photo`);
     await page.keyboard.press("Escape");
     await button(page, "Open onda.webm").click();
-    const film = page.locator("dialog video");
+    const film = page.locator("dialog:not(.leaving) video");
     await expect
       .poll(() => film.evaluate((node: HTMLVideoElement) => node.currentTime))
       .toBeGreaterThan(0);

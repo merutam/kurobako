@@ -186,7 +186,8 @@ MAX_STORAGE_BYTES=50000000000
 ACCESS_KEY=...
 ```
 
-Scripts send the key as `Authorization: Bearer <key>`.
+Scripts send the key as `Authorization: Bearer <key>`. Logging in from a browser, here
+and on `/.admin`, needs HTTPS: the cookie is not kept without it, but on `localhost`.
 
 ### Backups
 

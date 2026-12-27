@@ -21,6 +21,11 @@ export const LoginForm = ({
 }) => (
   <form id="login-form" class="form" method="post" action={action} hidden={hidden || undefined}>
     {next === undefined ? null : <input type="hidden" name="next" value={next} />}
+    {/* client/head/parts/login.js */}
+    <p id="needs-https" class="error" hidden>
+      This page did not come over HTTPS, so your browser will not keep the login. Open this site by
+      its https:// address.
+    </p>
     <label for="key">{label}</label>
     <input id="key" name="key" type="password" autocomplete="current-password" required />
     <p class={error ? "status error" : "status"} role="status" aria-live="polite">

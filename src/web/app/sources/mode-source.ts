@@ -133,6 +133,8 @@ export const modeSource = async ({
   /** As each was seen, so an edit is made on that version. */
   const raws = new Map<string, Raw>();
   const texts = new Map<string, Promise<string | null>>();
+  /** Those of `texts` that are here. */
+  const opened = new Map<string, string | null>();
   const rawOf = (item: Item) => {
     const raw = raws.get(versionOf(item));
     if (!raw) throw new Problem("This item is no longer in the box.", true);
@@ -151,10 +153,12 @@ export const modeSource = async ({
       return null;
     });
     texts.set(key, loading);
+    void loading.then((text) => opened.set(key, text));
     return loading;
   };
 
-  const itemOf = async (raw: Raw): Promise<Item> => {
+  /** `waits`: for its text; otherwise it goes by its name until that is here. */
+  const itemOf = async (raw: Raw, waits = true): Promise<Item> => {
     raws.set(versionOf(raw), raw);
     const url = `${origin}${addressOf(raw.id)}`;
     if (!mode.encrypted) return { ...raw, url };
@@ -163,7 +167,8 @@ export const modeSource = async ({
     const info = await mode.describe(raw);
     const size = info.size ?? raw.size;
     if (info.kind === "text") {
-      const text = size <= MAX_LISTED_TEXT_BYTES ? await listedText(raw) : null;
+      const coming = size <= MAX_LISTED_TEXT_BYTES ? listedText(raw) : null;
+      const text = waits ? await coming : (opened.get(versionOf(raw)) ?? null);
       return {
         ...rest,
         url,
@@ -178,8 +183,12 @@ export const modeSource = async ({
     const { mime, thumbhash } = info;
     return { ...rest, url, kind, size, mime, filename, ...(thumbhash ? { thumbhash } : {}) };
   };
-  const listingOf = async (items: Raw[], status: string | null): Promise<Listing> => ({
-    items: await Promise.all(items.map(itemOf)),
+  const listingOf = async (
+    items: Raw[],
+    status: string | null,
+    waits = true,
+  ): Promise<Listing> => ({
+    items: await Promise.all(items.map((raw) => itemOf(raw, waits))),
     url: mode.shareUrl,
     limits: { ...limits, fileBytes: mode.fileLimit(limits.fileBytes) },
     links: {
@@ -247,10 +256,16 @@ export const modeSource = async ({
         latest += 1;
         const mine = latest;
         // Opening encrypted items takes a while: an older list must not come after a newer one.
-        listingOf(items, status).then(
-          (listing) => !gone && mine === latest && onList(listing),
-          (error) => !gone && onProblem(problemOf(error)),
-        );
+        const tell = async (): Promise<void> => {
+          const missing = items.filter((raw) => !opened.has(versionOf(raw)));
+          const listing = await listingOf(items, status, false);
+          if (gone || mine !== latest) return;
+          onList(listing);
+          // The texts it began to load: each comes as it is here, and none holds up the others.
+          const coming = missing.flatMap((raw) => texts.get(versionOf(raw)) ?? []);
+          if (coming.length) await Promise.race(coming).then(tell);
+        };
+        tell().catch((error) => !gone && onProblem(problemOf(error)));
       }, onProblem);
       return () => {
         gone = true;

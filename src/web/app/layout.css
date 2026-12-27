@@ -25,6 +25,44 @@
   padding: 8px 12px max(14px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
 }
+/* A box on its way takes the place of the page's words (app/home.tsx). */
+.arriving {
+  display: contents;
+}
+.shell:has(> .arriving) > :not(.side, .arriving) {
+  display: none;
+}
+/* While another page is on its way (lib/way-line.ts). */
+.way-line {
+  position: fixed;
+  z-index: 2;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 3px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--acc);
+    transform-origin: left;
+    /* Ever slower: how long it takes is not known. */
+    animation: go 12s cubic-bezier(0.05, 0.75, 0.2, 1) both;
+  }
+}
+@keyframes go {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
 .wall {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

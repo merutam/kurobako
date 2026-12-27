@@ -65,6 +65,22 @@ test("the admin sees the boxes, and restores a backup dropped on its field", asy
   expect(errors).toEqual([]);
 });
 
+test("without HTTPS, the login says that it will not be kept", async ({ page }) => {
+  const notice = page.getByText("your browser will not keep the login");
+  for (const path of [`${PRIVATE}/casa`, `${SITE}/.admin`]) {
+    await page.goto(path);
+    await expect(notice).toBeHidden();
+  }
+  // As at an address of one's own network.
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "isSecureContext", { get: () => false }),
+  );
+  for (const path of [`${PRIVATE}/casa`, `${SITE}/.admin`]) {
+    await page.goto(path);
+    await expect(notice).toBeVisible();
+  }
+});
+
 test("the log of an encrypted box has its name and the way back", async ({ page }) => {
   const secret = `correct horse battery log ${Date.now()}`;
   const hash = `#${encodeURIComponent(secret)}`;
