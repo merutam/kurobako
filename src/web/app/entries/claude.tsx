@@ -6,12 +6,13 @@ import { render } from "preact";
 import "../tokens.css";
 import "../layout.css";
 import { App, type Kept } from "../app";
-import { applyLook, currentLook } from "../lib/look";
+import { applyLook, currentLook, followDay } from "../lib/look";
 import { devicePlaces } from "../lib/places";
 import { claudeSource } from "../sources/claude";
 import type { Source } from "../sources/source";
 
 applyLook(currentLook());
+followDay();
 const root = document.getElementById("app") as HTMLElement;
 let kept: Kept | null = null;
 

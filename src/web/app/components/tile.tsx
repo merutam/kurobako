@@ -3,6 +3,7 @@
 
 import { formatAge } from "../../client/shared/format.js";
 import type { Reader } from "../hooks/use-box";
+import { useHold } from "../hooks/use-hold";
 import { isFile, show } from "../lib/item";
 import { isMarkdown } from "../lib/markdown";
 import { openLink } from "../lib/new-tab";
@@ -26,6 +27,8 @@ export const Tile = ({
   said,
   read,
   near,
+  chosen,
+  onChoose,
   onCopy,
   onOpen,
   onMore,
@@ -36,6 +39,9 @@ export const Tile = ({
   read: Reader | null;
   /** Whether a tap may wait for a long text. */
   near: boolean;
+  /** Whether it is one of those chosen; null while none are being. */
+  chosen: boolean | null;
+  onChoose: ((item: Item) => void) | null;
   /** null: the text is not all here yet. */
   onCopy: (item: Item, text: string | null) => void;
   onOpen: (item: Item) => void;
@@ -48,6 +54,7 @@ export const Tile = ({
   const name = label.slice(0, 80);
   const beginning = label.trimStart().slice(0, MAX_PREVIEW);
   const fits = item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES);
+  const { held, on } = useHold(onChoose && chosen === null ? () => onChoose(item) : null);
   /** The address under the pointer; of a link, all of its tile. */
   const addressAt = (target: EventTarget | null) => {
     if (kind === "link") return label.trim();
@@ -56,18 +63,22 @@ export const Tile = ({
     return address && (copy !== null || !label.endsWith(address)) ? address : null;
   };
   return (
-    <li class={`${css.tile} ${css[kind]}`}>
+    <li class={`${css.tile} ${css[kind]} ${chosen ? css.chosen : ""}`}>
       {kind === "image" && <Photo item={item} read={fits ? read : null} />}
       <button
         type="button"
         class={css.act}
-        aria-label={`${copies ? "Copy" : "Open"} ${name}`}
+        {...on}
+        aria-pressed={chosen ?? undefined}
+        aria-label={`${chosen !== null ? "Select" : copies ? "Copy" : "Open"} ${name}`}
         title={
           /^(text|link)$/.test(kind) && /https?:\/\/\S/.test(beginning)
             ? `${MOD} click opens the link`
             : undefined
         }
         onClick={(event) => {
+          if (held()) return;
+          if (chosen !== null) return onChoose?.(item);
           const address = event.ctrlKey || event.metaKey ? addressAt(event.target) : null;
           if (address) openLink(address);
           else if (copies) onCopy(item, copy);
@@ -95,14 +106,18 @@ export const Tile = ({
         {said ??
           `${formatAge(item.updatedAt ?? item.createdAt)}${!file && extension ? ` · ${extension}` : ""}`}
       </span>
-      <button
-        type="button"
-        class={css.more}
-        aria-label={`More about ${name}`}
-        onClick={() => onMore(item)}
-      >
-        <Icon name="more" />
-      </button>
+      {chosen === null ? (
+        <button
+          type="button"
+          class={css.more}
+          aria-label={`More about ${name}`}
+          onClick={() => onMore(item)}
+        >
+          <Icon name="more" />
+        </button>
+      ) : (
+        <span class={css.choice}>{chosen && <Icon name="task" size={16} />}</span>
+      )}
     </li>
   );
 };

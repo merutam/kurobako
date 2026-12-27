@@ -235,7 +235,7 @@ test("a random name opens an encrypted box, whose name and contents stay here", 
   await page.getByRole("checkbox", { name: "Encrypted" }).check();
   await button(page, "Random name").click();
   const secret = await page.getByLabel("Box name").inputValue();
-  expect(secret).toMatch(/^\w{4}(-\w{4}){3}$/);
+  expect(secret).toMatch(/^\w{5}(-\w{5}){2}$/);
   await expect(page.getByText("Strong name.")).toBeVisible();
   await shot(page, "another-encrypted");
   await button(page, "Open", true).click();
@@ -1057,4 +1057,179 @@ test("dots, keys and a finger go from one picture to the next, in the wall's ord
   await button(page, "Open one.png").click();
   await showing("one.png");
   await expect(page.getByRole("button", { name: /^\d of / })).toHaveCount(0);
+});
+
+/** Sends of this page wait until they are let go, one by one. */
+const holdSends = async (page: Page) => {
+  const waiting: (() => void)[] = [];
+  await page.route("**/new", async (route) => {
+    await new Promise<void>((go) => waiting.push(go));
+    await route.continue();
+  });
+  return async () => {
+    await expect.poll(() => waiting.length).toBeGreaterThan(0);
+    waiting.shift()?.();
+  };
+};
+const pictures = (...names: string[]) =>
+  names.map((name, index) => ({
+    name,
+    mimeType: "image/png",
+    buffer: Buffer.concat([png, Buffer.from([index + 40])]),
+  }));
+
+test("a send counts its text, goes on once the writer is closed, and the bar tells", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  await page.goto(`${SITE}/${box}`);
+  const go = await holdSends(page);
+  await page.getByLabel("Photo", { exact: true }).setInputFiles(pictures("a.png", "b.png"));
+  await page.getByLabel("Text to send").fill("com texto");
+  await button(page, "Send", true).click();
+  await expect(button(page, "Sending 1 of 3")).toBeVisible();
+  await button(page, "Close", true).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(button(page, "Sending 1 of 3")).toBeVisible();
+  await go();
+  await expect(button(page, "Sending 2 of 3")).toBeVisible();
+  await shot(page, "sending-bar");
+  // What is open when it ends stays open.
+  await button(page, "Box", true).click();
+  await go();
+  await go();
+  await expect.poll(async () => (await itemsOf(box)).length).toBe(3);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await button(page, "Close", true).click();
+  await expect(button(page, "Sending")).toHaveCount(0);
+  await button(page, "Write").click();
+  await expect(page.getByLabel("Text to send")).toHaveValue("");
+});
+
+test("what is written during a send stays, and one that failed says so in the bar", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  await page.goto(`${SITE}/${box}`);
+  const go = await holdSends(page);
+  const field = page.getByLabel("Text to send");
+  await button(page, "Write").click();
+  await field.fill("primeiro");
+  await button(page, "Send", true).click();
+  await field.fill("segundo");
+  await go();
+  await expect(button(page, "Send", true)).toBeEnabled();
+  await expect(field).toHaveValue("segundo");
+  await page.unroute("**/new");
+  await page.route("**/new", (route) => route.abort());
+  await button(page, "Send", true).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await button(page, "Close", true).click();
+  await button(page, "Not sent").click();
+  await expect(field).toHaveValue("segundo");
+  expect((await itemsOf(box)).map(({ text }) => text)).toEqual(["primeiro"]);
+});
+
+test("the writer says how many bytes are left, and does not send too many", async ({ page }) => {
+  await page.goto(`${SITE}/${fresh()}`);
+  await button(page, "Write").click();
+  const field = page.getByLabel("Text to send");
+  await field.fill("é".repeat(100_000));
+  await expect(page.getByText("800,000 bytes left")).toBeVisible();
+  await field.fill("é".repeat(550_000));
+  await expect(page.getByText("100,000 bytes too long")).toBeVisible();
+  await expect(button(page, "Send", true)).toBeDisabled();
+});
+
+test("holding an item chooses it, and all of them go at once", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  for (const text of ["um", "dois", "tres"]) await put(box, text);
+  await page.goto(`${SITE}/${box}`);
+  await button(page, "Copy dois").click({ delay: 700 });
+  await expect(page.getByText("1 selected")).toBeVisible();
+  await expect(page.getByText("Copied")).toHaveCount(0);
+  await expect(button(page, "Select dois")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Select um").click();
+  await shot(page, "selection");
+  await button(page, "Select dois").click();
+  await button(page, "Delete", true).click();
+  await button(page, "Delete 1?").click();
+  await expect(button(page, "Copy um")).toHaveCount(0);
+  await expect(button(page, "Copy dois")).toBeVisible();
+  // From the menu, for who does not hold.
+  await button(page, "Box", true).click();
+  await button(page, "Select items").click();
+  await button(page, "Select all").click();
+  await expect(page.getByText("2 selected")).toBeVisible();
+  await button(page, "Delete", true).click();
+  await button(page, "Delete 2?").click();
+  await expect(page.getByText("An empty box.")).toBeVisible();
+  expect(await itemsOf(box)).toEqual([]);
+});
+
+test("a phone's bars have the color of the theme, day and night, and on the next page", async ({
+  page,
+}) => {
+  const bars = () => page.locator('meta[name="theme-color"]').getAttribute("content");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(`${SITE}/${fresh()}`);
+  await expect.poll(bars).toBe("rgb(242, 240, 235)");
+  await button(page, "Theme").click();
+  await button(page, "Sakura").click();
+  await expect.poll(bars).toBe("rgb(255, 255, 255)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(bars).toBe("rgb(11, 17, 50)");
+  await page.goto(`${SITE}/k/protocol`);
+  await expect.poll(bars).toBe("rgb(11, 17, 50)");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);
+});
+
+test("on a phone the name scrolls with the items; the documents have Koma by their title", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  await page.goto(`${SITE}/${box}`);
+  const title = page.getByRole("heading", { level: 1 });
+  // With few items, at the top.
+  expect((await title.boundingBox())?.y).toBeLessThan(60);
+  for (let index = 0; index < 18; index += 1) await put(box, `item ${index}`);
+  await page.reload();
+  await expect(title).not.toBeInViewport();
+  await page.locator("main").evaluate((main) => main.scrollTo(0, -main.scrollHeight));
+  await expect(title).toBeInViewport();
+  await shot(page, "title-scrolled");
+  await page.goto(`${SITE}/k/clients`);
+  const mark = await page.locator(".titled .mark").boundingBox();
+  expect(mark?.x).toBeLessThan((await title.boundingBox())?.x ?? 0);
+  await shot(page, "clients-phone");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".titled .mark")).toBeHidden();
+});
+
+test("what is pressed stays under the finger when an item comes, and still answers", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const box = fresh();
+  await put(box, "um");
+  await page.goto(`${SITE}/${box}`);
+  const more = button(page, "More about um");
+  const place = await more.boundingBox();
+  if (!place) throw new Error("It is not on the page.");
+  await page.mouse.move(place.x + place.width / 2, place.y + place.height / 2);
+  await page.mouse.down();
+  await put(box, "dois");
+  await expect(button(page, "Copy dois")).toBeAttached();
+  // Longer than the way to its new place takes.
+  await page.waitForTimeout(400);
+  expect((await more.boundingBox())?.x).toBeCloseTo(place.x, 0);
+  await page.mouse.up();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Edit" })).toBeVisible();
+  await button(page, "Close", true).click();
+  // Then it goes where it belongs.
+  await expect.poll(async () => (await more.boundingBox())?.x).toBeGreaterThan(place.x + 100);
 });

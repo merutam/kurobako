@@ -52,7 +52,7 @@ export const siteRoutes = (api: Api) => {
         id: `${base}/`,
         name: "Kurobako",
         short_name: "Kurobako",
-        description: "A web clipboard with short queues kept apart by namespace.",
+        description: "An online clipboard to move text, photos and files between devices.",
         start_url: `${base}/`,
         scope: `${base}/`,
         display: "standalone",

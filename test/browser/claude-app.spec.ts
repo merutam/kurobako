@@ -125,8 +125,9 @@ test.describe("on a phone", () => {
     expect(await top("Close")).toBeGreaterThan(reach);
     // What only Claude has is together, above Theme: the rest is in the site's order.
     const menu = page.getByRole("dialog").locator("button, a");
-    expect((await menu.allInnerTexts()).slice(0, 7)).toEqual([
+    expect((await menu.allInnerTexts()).slice(0, 8)).toEqual([
       expect.stringContaining("Share this box"),
+      "Select items",
       "Access log",
       "Send settings",
       "Backup, JSON",

@@ -53,6 +53,9 @@ test("a view shows its box's items, for reading only", async ({ page }) => {
     /\/v\/[^/]+\/ls$/,
   );
   await shot(page, "view-desktop");
+  // Held, nothing is chosen: there is nothing to do with several.
+  await page.locator("main").getByRole("button", { name: /^Copy/ }).first().click({ delay: 700 });
+  await expect(page.getByText(/\d selected/)).toHaveCount(0);
   await page
     .getByRole("button", { name: "More about notes.md" })
     .or(page.getByRole("button", { name: "More about # Notes" }))

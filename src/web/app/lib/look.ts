@@ -35,6 +35,25 @@ export const currentLook = (): Look => {
   };
 };
 
+/** For the page's first moment, before its styles (client/head/parts/theme.js). */
+const GROUND_KEY = "kurobako-ground";
+/** Android paints its status bar, and Chrome its own, in the color of the page's ground. */
+const paintBars = () => {
+  const ground = getComputedStyle(document.body).backgroundColor;
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.append(meta);
+  }
+  meta.content = remember(GROUND_KEY, ground);
+};
+/** With "auto", day and night come by themselves. */
+export const followDay = () => {
+  paintBars();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintBars);
+};
+
 export const applyLook = (look: Look) => {
   const { dataset } = document.documentElement;
   dataset.look = remember(KEY, look.theme);
@@ -43,5 +62,6 @@ export const applyLook = (look: Look) => {
     if (look.mode === "auto") localStorage.removeItem(MODE_KEY);
     else localStorage.setItem(MODE_KEY, look.mode);
   } catch {}
+  paintBars();
   return look;
 };

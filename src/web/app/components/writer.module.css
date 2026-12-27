@@ -60,6 +60,20 @@
     color: var(--bg);
   }
 }
+.picture {
+  background: var(--fill);
+}
+.room {
+  flex: none;
+  margin: -4px 0 12px;
+  color: var(--mute);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.over {
+  color: var(--danger);
+}
 .error {
   margin-bottom: 12px;
   color: var(--danger);

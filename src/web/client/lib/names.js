@@ -2,16 +2,10 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // Names nobody guesses, and how far a typed one is from that.
-const RANDOM_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+import { CODE_PATTERN, randomCode } from "../../../domain/tokens";
 
-const RANDOM_NAME_CHARACTERS = 16;
-/** 80 bits: far beyond guessing. */
-export const randomName = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(RANDOM_NAME_CHARACTERS));
-  const characters = [...bytes].map((byte) => RANDOM_ALPHABET[byte % RANDOM_ALPHABET.length]);
-  return [0, 4, 8, 12].map((start) => characters.slice(start, start + 4).join("")).join("-");
-};
-const RANDOM_NAME_PATTERN = new RegExp(`^[${RANDOM_ALPHABET}]{4}(?:-[${RANDOM_ALPHABET}]{4}){3}$`);
+/** As a share link's: 75 bits, far beyond guessing. */
+export const randomName = randomCode;
 
 /**
  * Estimated on the safe side: typed names are far less random than they look,
@@ -28,8 +22,8 @@ const STRENGTH = [
   { level: "strong", below: Number.POSITIVE_INFINITY, text: "Strong name." },
 ];
 const estimateBits = (name) => {
-  if (RANDOM_NAME_PATTERN.test(name) && new Set(name.replaceAll("-", "")).size >= 8) {
-    return RANDOM_NAME_CHARACTERS * Math.log2(RANDOM_ALPHABET.length);
+  if (CODE_PATTERN.test(name) && new Set(name.replaceAll("-", "")).size >= 8) {
+    return Number.POSITIVE_INFINITY;
   }
   const characters = [...name];
   const varied = characters.filter(
@@ -40,5 +34,5 @@ const estimateBits = (name) => {
 
 export const strengthOf = (name) => {
   const bits = estimateBits(name);
-  return STRENGTH.find((step) => bits < step.below);
+  return STRENGTH.find((step) => bits < step.below) ?? STRENGTH.at(-1);
 };

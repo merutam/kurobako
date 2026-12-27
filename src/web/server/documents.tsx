@@ -5,7 +5,7 @@
 import { raw } from "hono/html";
 import type { StaticPage } from "../../assets";
 import { renderPage, type SiteView } from "./components/layout";
-import { DocumentPage, type Section } from "./components/page";
+import { DocumentPage, type Section, Titled } from "./components/page";
 import clientsHtml from "./documents/clients.html" with { type: "text" };
 import licensesHtml from "./documents/licenses.html" with { type: "text" };
 import protocolHtml from "./documents/protocol.html" with { type: "text" };
@@ -53,6 +53,9 @@ const Document = ({ site, title, source }: { site: SiteView; title: string; sour
   const { html, sections } = sectionsOf(source);
   return (
     <DocumentPage site={site} title={`${title} · Kurobako`} sections={sections}>
+      <Titled>
+        <h1>{title}</h1>
+      </Titled>
       <div class="prose">{body(site, html)}</div>
     </DocumentPage>
   );

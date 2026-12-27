@@ -15,6 +15,8 @@ import { ItemSheet } from "./components/item-sheet";
 import { LookPicker } from "./components/look-picker";
 import { MediaView } from "./components/media-view";
 import { PlayerBar } from "./components/player";
+import { Selection } from "./components/selection";
+import { SendingBar } from "./components/sending-bar";
 import { ShareBox } from "./components/share-box";
 import { Side } from "./components/side";
 import { Title } from "./components/title";
@@ -81,16 +83,23 @@ export const App = ({
   );
   const limits = listing?.limits ?? null;
   const writes = Boolean(listing && actions && !listing.readOnly);
-  const { draft, setDraft, dock } = useSending({
+  /** The IDs of the items being chosen; null while none are. */
+  const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
+  const { draft, setDraft, send, sending, dock } = useSending({
     box: box ?? "",
     actions,
     limits,
     first: start,
     ready: writes,
-    listens: !over,
+    listens: !over && !chosen,
     onWriter: useCallback(() => setOver("writer"), []),
+    // Whatever else was opened meanwhile stays.
+    onSent: useCallback((written: boolean) => {
+      if (written) setOver((now) => (now === "writer" ? null : now));
+    }, []),
   });
-  useKeys({ o: () => setOver("another") }, Boolean(box) && !over);
+  useKeys({ o: () => setOver("another") }, Boolean(box) && !over && !chosen);
+  const stopChoosing = useCallback(() => setChosen(null), []);
   useEffect(() => {
     // Of an encrypted box, not even what is being written: the reload would open another box.
     onKeep?.(box && isEncrypted(box) ? { box: null, text: "" } : { box, text: draft?.text ?? "" });
@@ -119,6 +128,7 @@ export const App = ({
     places.remember(name);
     setBox(name);
     setOver(null);
+    setChosen(null);
   };
 
   if (!box) {
@@ -136,6 +146,14 @@ export const App = ({
   const close = () => setOver(null);
   /** On a phone these come from the menu. */
   const back = () => setOver(narrow ? "menu" : null);
+  const items = listing?.items ?? [];
+  const chooses = writes && Boolean(limits);
+  const choose = (item: Item) =>
+    setChosen((before) => {
+      const after = new Set(before);
+      if (!after.delete(item.id)) after.add(item.id);
+      return after;
+    });
   const tools = {
     box,
     listing,
@@ -147,6 +165,13 @@ export const App = ({
       close();
       void refresh();
     },
+    onSelect:
+      chooses && items.length
+        ? () => {
+            close();
+            setChosen(new Set());
+          }
+        : null,
   };
   // As it is now; one that is gone stays as it was until it is closed.
   const seen = over && typeof over === "object" && "item" in over ? over.item : null;
@@ -156,6 +181,11 @@ export const App = ({
   /** A picture, or a video that can play here. One that opens once asks first, in the sheet. */
   const fills = (item: Item) =>
     show(item).kind === "image" || (abilities.opens && show(item).kind === "video");
+  const heading = (
+    <div class="top">
+      <Title name={name} locked={isEncrypted(box)} listing={listing} />
+    </div>
+  );
   return (
     <div class="shell">
       <div class="side">
@@ -164,22 +194,46 @@ export const App = ({
           dock={dock}
           writes={!listing?.readOnly}
           onMenu={() => setOver("menu")}
-          player={<PlayerBar player={player} onOpen={(item) => setOver({ item })} />}
+          player={
+            <>
+              <PlayerBar player={player} onOpen={(item) => setOver({ item })} />
+              {over !== "writer" && (
+                <SendingBar
+                  sending={sending}
+                  error={draft?.error}
+                  onOpen={() => setOver("writer")}
+                />
+              )}
+            </>
+          }
+          instead={
+            chosen && chooses && actions ? (
+              <Selection
+                items={items}
+                chosen={items.filter(({ id }) => chosen.has(id))}
+                remove={actions.remove}
+                onChoose={(some) => setChosen(new Set(some.map(({ id }) => id)))}
+                onClose={stopChoosing}
+              />
+            ) : undefined
+          }
         >
           <BoxTools key={box} {...tools} />
         </Side>
       </div>
-      <div class="top">
-        <Title name={name} locked={isEncrypted(box)} listing={listing} />
-      </div>
+      {!narrow && heading}
       <main class={`main ${css.items}`}>
         <div>
+          {/* A phone scrolls it with the items. */}
+          {narrow && heading}
           {listing ? (
             <Wall
               items={listing.items}
               copied={copied}
               read={limits && actions ? actions.read : null}
               near={abilities.near}
+              chosen={chooses ? chosen : null}
+              onChoose={chooses ? choose : null}
               onCopy={copy}
               onOpen={(item) => setOver({ item })}
               onMore={(item) => setOver({ item, asSheet: true })}
@@ -261,7 +315,8 @@ export const App = ({
         <Writer
           draft={draft}
           limits={limits}
-          actions={actions}
+          sending={sending}
+          onSend={send}
           onChange={(next) => {
             setDraft(next);
             if (!next) close();

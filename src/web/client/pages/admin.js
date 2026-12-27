@@ -103,7 +103,7 @@ const renderOverview = (overview) => {
 
   const sent = (counts) => counts.sentText + counts.sentFile + counts.sentEncrypted;
   systemStats.replaceChildren(
-    statRow("Version ID", h("code", {}, overview.versionId || "—")),
+    statRow("Version ID", overview.versionId ? h("code", {}, overview.versionId) : "—"),
     statRow(
       "Stored",
       overview.maxStorageBytes

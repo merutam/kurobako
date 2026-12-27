@@ -9,7 +9,7 @@ import type { SiteView } from "./components/layout";
 import { Page } from "./components/page";
 
 const ABOUT =
-  "A box for text, photos and files between your devices. Open the same name on the phone and on the computer.";
+  "Move text, photos and files between devices. Open the same name on both, in the browser or with curl. Items are temporary.";
 
 /**
  * A box still without a name: the app's screen, ready to paste, write or send files
@@ -20,7 +20,13 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
   const { basePath } = site;
   const ttl = config.itemTtlMs / 1000;
   return (
-    <Page site={site} title="Kurobako" description={ABOUT} className="home" config>
+    <Page
+      site={site}
+      title="Kurobako · Online clipboard for text and files"
+      description={`An online clipboard. ${ABOUT}`}
+      className="home"
+      config
+    >
       <header class="top">
         {raw(mark(44))}
         <h1>Kurobako</h1>
@@ -35,7 +41,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
         <ul class="wall">
           <li class="wide">
             <p>
-              <strong>Put something in</strong>
+              <strong>Online clipboard</strong>
               {ABOUT}
             </p>
           </li>
@@ -60,7 +66,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
           <li class="link">
             <a href={`${basePath}/k/clients`}>
               <strong>Clients</strong>
-              Use it from curl, a terminal or the desktop.
+              Works with curl alone. Also a command-line client, desktop sync and MCP.
             </a>
           </li>
           <li class="link">

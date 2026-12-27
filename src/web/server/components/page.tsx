@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import { stylesOf, TEXT_STYLES } from "../../../assets";
+import { mark } from "../../client/shared/mark.js";
 import { assetUrl, entryOf, Head, ScriptData, Scripts, type SiteView } from "./layout";
 
 /**
@@ -62,6 +64,14 @@ export const Page = ({
   </html>
 );
 
+/** Koma beside a page's title, on a phone: a desktop has it in the side (app/text.css). */
+export const Titled = ({ children }: { children: Child }) => (
+  <div class="titled">
+    {raw(mark(44))}
+    {children}
+  </div>
+);
+
 /** A page of words and forms. */
 export const TextPage = ({
   heading,
@@ -70,7 +80,9 @@ export const TextPage = ({
 }: Omit<Parameters<typeof Page>[0], "title"> & { heading: string; title?: string }) => (
   <Page title={`${heading} · Kurobako`} noIndex text {...page}>
     <main class="main text">
-      <h1>{heading}</h1>
+      <Titled>
+        <h1>{heading}</h1>
+      </Titled>
       {children}
     </main>
   </Page>

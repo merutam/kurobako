@@ -22,5 +22,13 @@
   try {
     const look = JSON.parse(localStorage.getItem("kurobako-look"));
     if (typeof look === "string") document.documentElement.dataset.look = look;
+    // The ground of the page before this one, so that a phone's bars do not blink between them.
+    const ground = JSON.parse(localStorage.getItem("kurobako-ground"));
+    if (typeof ground === "string") {
+      const meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.content = ground;
+      document.head.append(meta);
+    }
   } catch {}
 })();

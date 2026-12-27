@@ -29,6 +29,13 @@ export const newShareToken = (slot: number): string => {
   return grouped(symbols);
 };
 
+/** 75 random bits in the same form: a name for a box (client/lib/names.js). */
+export const randomCode = (): string => {
+  const [slot = 0] = crypto.getRandomValues(new Uint16Array(1));
+  return newShareToken(slot & 0xfff);
+};
+export const CODE_PATTERN = new RegExp(`^[${ALPHABET}]{5}(?:-[${ALPHABET}]{5}){2}$`);
+
 /** As it is kept, from what someone may have typed; null when it is no token. */
 export const readShareToken = (text: string): string | null => {
   // Case matters in the former ones, whose length no new one has.

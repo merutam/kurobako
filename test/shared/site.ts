@@ -45,8 +45,8 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       const home = await (await call("/")).text();
       // Whole without a script, for bots: only the actions come later.
       expect(home).toContain("<h1>Kurobako</h1>");
-      expect(home).toContain('<meta name="description" content="A box for text');
-      expect(home).toContain("Put something in");
+      expect(home).toContain('<meta name="description" content="An online clipboard.');
+      expect(home).toContain("Online clipboard");
       expect(home).toContain('<div class="side" id="side"></div>');
       expect(home).toMatch(
         /src="\/k\/assets\/site-[0-9a-z]+\.js"[\s\S]*href="\/k\/assets\/home-styles-[0-9a-f]+\.css"/,

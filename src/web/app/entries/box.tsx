@@ -11,7 +11,7 @@ import { readConfig, SITE } from "../../client/lib/common.js";
 import { dropShare, readShare } from "../../client/lib/shares.js";
 import { App, type Start } from "../app";
 import { backCloses } from "../lib/back";
-import { applyLook, currentLook } from "../lib/look";
+import { applyLook, currentLook, followDay } from "../lib/look";
 import { boxFrom, encryptedBox, isEncrypted } from "../lib/places";
 import { sitePlaces as places } from "../lib/site-places";
 import type { Raw } from "../sources/mode-source";
@@ -60,6 +60,7 @@ const draw = (source: Source | null | undefined, box: string | null, absent = ""
   render(<App source={source} absent={absent} places={places} start={{ ...start, box }} />, root);
 
 applyLook(currentLook());
+followDay();
 backCloses();
 window.addEventListener("hashchange", () => window.location.reload());
 

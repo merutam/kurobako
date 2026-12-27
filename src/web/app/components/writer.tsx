@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Actions } from "../hooks/use-box";
+import { numberFormatter } from "../../client/shared/format.js";
 import { extensionOf, kindOf } from "../lib/item";
 import type { SendSettings } from "../lib/send-settings";
 import type { Limits } from "../sources/source";
@@ -35,11 +35,14 @@ const Attached = ({ file, onRemove }: { file: File; onRemove: () => void }) => {
     },
     [picture],
   );
+  const [broken, setBroken] = useState(false);
+  const shown = picture && !broken;
   return (
-    // The color it will have in the box.
-    <li class={tile[kindOf(file)]}>
-      {picture ? (
-        <img src={picture} alt={file.name} />
+    // The color it will have in the box; not under a picture, where it would flash until it is drawn.
+    <li class={shown ? css.picture : tile[kindOf(file)]}>
+      {shown ? (
+        // Some kinds, as a phone's HEIC, no browser may draw: then its name.
+        <img src={picture} alt={file.name} onError={() => setBroken(true)} />
       ) : (
         <span>
           <b>{extensionOf(file.name) || "file"}</b>
@@ -53,6 +56,17 @@ const Attached = ({ file, onRemove }: { file: File; onRemove: () => void }) => {
   );
 };
 
+const encoder = new TextEncoder();
+/** Only native code goes over the text: some 2 ms for the longest one, far less for any other. */
+const bytesOf = (text: string) => encoder.encode(text).byteLength;
+
+/** What still fits in a text. The limit is in bytes, and an accent or an emoji takes several. */
+const Room = ({ left }: { left: number }) => (
+  <p class={left < 0 ? `${css.room} ${css.over}` : css.room}>
+    {numberFormatter.format(Math.abs(left))} bytes {left < 0 ? "too long" : "left"}
+  </p>
+);
+
 /**
  * Where a send is put together. `pasting` is for a page that may not read the
  * clipboard: the person's own paste sends at once.
@@ -60,20 +74,23 @@ const Attached = ({ file, onRemove }: { file: File; onRemove: () => void }) => {
 export const Writer = ({
   draft,
   limits,
-  actions,
+  sending,
+  onSend,
   onChange,
   onClose,
 }: {
   draft: Draft;
   limits: Limits | null;
-  actions: Pick<Actions, "sendText" | "sendFile">;
+  /** How far the send is, "Sending 1 of 3"; it goes on once this is closed (hooks/use-sending.ts). */
+  sending: string | null;
+  onSend: (text: string) => void;
   onChange: (draft: Draft | null) => void;
   /** Closes and keeps the draft. */
   onClose: () => void;
 }) => {
   const { text, files, settings, pasting, error } = draft;
   const field = useRef<HTMLTextAreaElement>(null);
-  const [sending, setSending] = useState<string | null>(null);
+  const left = useMemo(() => (limits ? limits.textBytes - bytesOf(text) : 0), [text, limits]);
   // Photos come from their own button: no keyboard then.
   useLayoutEffect(() => {
     if (!files.length) field.current?.focus();
@@ -83,27 +100,7 @@ export const Writer = ({
   }, []);
   const change = (part: Partial<Draft>) => onChange({ ...draft, error: undefined, ...part });
 
-  const send = async (contents: string) => {
-    if (sending || !(contents.trim() || files.length)) return;
-    if (limits && files.length > limits.items) {
-      return change({ error: `A box holds ${limits.items} items: choose fewer files.` });
-    }
-    let left = { ...draft, text: contents, pasting: false };
-    try {
-      for (const [index, file] of files.entries()) {
-        setSending(files.length > 1 ? `Sending ${index + 1} of ${files.length}` : "Sending");
-        await actions.sendFile(file, settings);
-        // What went does not go again.
-        left = { ...left, files: left.files.filter((other) => other !== file) };
-      }
-      setSending("Sending");
-      if (contents.trim()) await actions.sendText(contents, settings);
-      onChange(null);
-    } catch (problem) {
-      onChange({ ...left, error: (problem as Error).message });
-      setSending(null);
-    }
-  };
+  const ready = !sending && left >= 0 && Boolean(text.trim() || files.length);
   const attach = (more: File[]) => change({ files: [...files, ...more], pasting: false });
 
   return (
@@ -127,11 +124,7 @@ export const Writer = ({
             <Icon name="file" />
             File
           </FileButton>
-          <Button
-            main
-            disabled={Boolean(sending) || !(text.trim() || files.length)}
-            onClick={() => send(text)}
-          >
+          <Button main disabled={!ready} onClick={() => onSend(text)}>
             {sending ?? "Send"}
             {!sending && <Keys mod>↵</Keys>}
           </Button>
@@ -157,13 +150,14 @@ export const Writer = ({
               attach(pictures);
             } else if (pasting && !text && pasted) {
               event.preventDefault();
-              send(pasted);
+              onSend(pasted);
             }
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) send(text);
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && ready) onSend(text);
           }}
         />
+        {limits && text && <Room left={left} />}
         {files.length > 0 && (
           <ul class={css.files}>
             {files.map((file, index) => (

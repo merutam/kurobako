@@ -16,6 +16,7 @@ export const BoxTools = ({
   abilities,
   onPage,
   onRefresh,
+  onSelect,
   ...site
 }: Omit<ComponentProps<typeof SiteTools>, "onPage" | "children"> & {
   /** null until it is known. */
@@ -23,6 +24,8 @@ export const BoxTools = ({
   abilities: Abilities;
   onPage: (page: Page) => void;
   onRefresh: () => void;
+  /** Several items at once; null where nothing can be done with them. */
+  onSelect: (() => void) | null;
 }) => {
   /** Whether the server does all that is offered here. */
   const current = Boolean(listing?.limits);
@@ -35,6 +38,11 @@ export const BoxTools = ({
       {abilities.clone && (
         <Row icon="copy" disabled={!listing} onClick={() => onPage("clone")}>
           Copy to a new box
+        </Row>
+      )}
+      {onSelect && (
+        <Row icon="task" onClick={onSelect}>
+          Select items
         </Row>
       )}
       {!shared && (

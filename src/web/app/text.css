@@ -20,6 +20,9 @@
   .text {
     padding-top: 28px;
   }
+  .titled > .mark {
+    display: none;
+  }
 }
 @media (min-width: 1100px) {
   .docs {
@@ -70,6 +73,12 @@
 }
 
 /* Words. */
+.titled {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
 .text :where(h1) {
   font-size: var(--t-name);
   font-weight: 700;
@@ -97,8 +106,8 @@ hgroup {
 .heading-jp {
   display: none;
 }
-.text > h1 + .intro {
-  margin: 4px 0 24px;
+.text > .titled + .intro {
+  margin: -8px 0 24px;
 }
 .page-parts {
   display: flex;
@@ -236,6 +245,33 @@ hgroup {
   border: 0;
   border-radius: 999px;
   background: var(--fill);
+}
+/* Its arrow is inside, as in the app's own (components/send-options.module.css). */
+.text :where(select) {
+  padding-right: 40px;
+  appearance: none;
+  background:
+    var(--fill)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 16px;
+  cursor: pointer;
+}
+.text :where(option) {
+  background: var(--bg);
+  color: var(--ink);
+}
+/* A button and how it goes by itself: one thing, in two parts. */
+.text .joined {
+  display: inline-flex;
+  gap: 2px;
+
+  & > :first-child {
+    border-radius: 999px 0 0 999px;
+  }
+  & > :last-child {
+    padding-left: 14px;
+    border-radius: 0 999px 999px 0;
+  }
 }
 .text :where(input[type="file"]) {
   display: block;

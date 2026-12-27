@@ -41,17 +41,18 @@ export const AdminPage = ({
           Server
         </label>
         <select id="server" hidden />
-        <label for="refresh-interval">Auto-refresh</label>
-        <select id="refresh-interval">
-          <option value="0">Off</option>
-          <option value="5" selected>
-            5 s
-          </option>
-          <option value="30">30 s</option>
-        </select>
-        <button id="refresh" type="button">
-          Refresh
-        </button>
+        <span class="joined">
+          <button id="refresh" type="button">
+            Refresh
+          </button>
+          <select id="refresh-interval" aria-label="Auto-refresh">
+            <option value="0">by hand</option>
+            <option value="5" selected>
+              every 5 s
+            </option>
+            <option value="30">every 30 s</option>
+          </select>
+        </span>
         <button id="logout" type="submit" form="logout-form">
           Log out
         </button>

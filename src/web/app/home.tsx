@@ -5,6 +5,7 @@ import { useCallback, useState } from "preact/hooks";
 import { BoxPanel } from "./components/box-panel";
 import { KnownBoxes } from "./components/known-boxes";
 import { LookPicker } from "./components/look-picker";
+import { SendingBar } from "./components/sending-bar";
 import { Side } from "./components/side";
 import { type SitePanel, SiteTools } from "./components/site-tools";
 import { Writer } from "./components/writer";
@@ -33,7 +34,7 @@ export const Home = ({
     const box = await sentTo();
     if (box) go(box);
   }, [sentTo]);
-  const { draft, setDraft, dock } = useSending({
+  const { draft, setDraft, send, sending, dock } = useSending({
     box: "",
     actions,
     limits,
@@ -47,7 +48,16 @@ export const Home = ({
   const tools = { places: sitePlaces, onPage: setOver, onOpen: go };
   return (
     <>
-      <Side home={sitePlaces.home} dock={locked ? null : dock} onMenu={() => setOver("another")}>
+      <Side
+        home={sitePlaces.home}
+        dock={locked ? null : dock}
+        onMenu={() => setOver("another")}
+        player={
+          over !== "writer" && (
+            <SendingBar sending={sending} error={draft?.error} onOpen={() => setOver("writer")} />
+          )
+        }
+      >
         <SiteTools {...tools} />
       </Side>
       {over === "another" && (
@@ -60,12 +70,13 @@ export const Home = ({
         <Writer
           draft={draft}
           limits={limits}
-          actions={actions}
+          sending={sending}
+          onSend={send}
           onChange={(next) => {
             setDraft(next);
             if (next) return;
             close();
-            // Sent, or given up: only a send has a box.
+            // Given up; some of it may have been sent, to a box.
             void arrive();
           }}
           onClose={close}

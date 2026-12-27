@@ -8,7 +8,17 @@
     flex-direction: column-reverse;
 
     & > div {
+      display: flex;
       flex: none;
+      flex-direction: column;
+      min-height: 100%;
+    }
+    /* Few items stay by the thumb, and the name at the top. */
+    & > div > :nth-child(2) {
+      margin-top: auto;
+    }
+    & :global(.top) {
+      padding: 10px 0;
     }
   }
 }
