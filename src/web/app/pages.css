@@ -18,7 +18,7 @@ html {
 .intro {
   color: var(--mute);
 }
-/* What a document ends with. */
+/* What a document and the home page end with. */
 .version {
   margin-top: 48px;
   color: var(--mute);
@@ -55,6 +55,10 @@ html {
 .home .main {
   display: flex;
   flex-direction: column;
+
+  & .version {
+    margin-top: 20px;
+  }
 }
 .wall {
   /* Down by the thumb, when there is room to spare. */

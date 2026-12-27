@@ -188,6 +188,14 @@ test("a letter opens Write, the files or another box, and the buttons say which"
   }
 });
 
+test("home ends with the version, as the documents do", async ({ page }) => {
+  await page.goto(`${SITE}/.protocol`);
+  const version = await page.locator(".version").textContent();
+  expect(version).toMatch(/^Kurobako \S+/);
+  await page.goto(`${SITE}/#about`);
+  await expect(page.locator("main > :last-child")).toHaveText(version ?? "");
+});
+
 test("home opens a box without sending, and has the app's themes", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto(`${SITE}/`);

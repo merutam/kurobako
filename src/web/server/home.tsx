@@ -133,6 +133,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
             );
           })}
         </ul>
+        <p class="version">Kurobako {site.appVersion}</p>
       </main>
     </Page>
   );

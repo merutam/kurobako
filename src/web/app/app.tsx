@@ -183,7 +183,12 @@ export const App = ({
     show(item).kind === "image" || (abilities.opens && show(item).kind === "video");
   const heading = (
     <div class="top">
-      <Title name={name} locked={isEncrypted(box)} listing={listing} coming={source !== null} />
+      <Title
+        name={name}
+        locked={isEncrypted(box)}
+        listing={listing}
+        coming={source !== null && !problem}
+      />
     </div>
   );
   return (
