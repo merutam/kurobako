@@ -215,6 +215,8 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
 
       expect(await (await call(`${created.url}/1`)).text()).toBe("two");
       expect(await (await call(`${created.url}/2/c`)).text()).toBe("one");
+      expect(await (await call(`${created.url}/0`)).text()).toBe("one");
+      expect(await json<Item>(`${created.url}/0.json`)).toMatchObject({ id: oldest, position: 2 });
       expect(await (await call(`${created.url}/${newest}`)).text()).toBe("two");
       const download = await call(`${created.url}/2/d`);
       expect(download.headers.get("content-disposition")).toMatch(/^attachment/);

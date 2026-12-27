@@ -37,7 +37,8 @@ export type SaveInput = (
 };
 
 /**
- * A number is a position (1 is the newest); a string an ID, else the newest item with that name.
+ * A number is a position (1 is the newest, 0 the oldest); a string an ID, else the newest item
+ * with that name.
  */
 export type ItemRef = string | number;
 
@@ -62,10 +63,13 @@ export class Queue {
 
   find(ref: ItemRef): StoredItem | null {
     if (typeof ref === "number") {
-      const rows = this.sql().exec<{ data: string }>(
-        "SELECT data FROM items ORDER BY seq DESC LIMIT 1 OFFSET ?",
-        ref - 1,
-      );
+      const rows =
+        ref === 0
+          ? this.sql().exec<{ data: string }>("SELECT data FROM items ORDER BY seq LIMIT 1")
+          : this.sql().exec<{ data: string }>(
+              "SELECT data FROM items ORDER BY seq DESC LIMIT 1 OFFSET ?",
+              ref - 1,
+            );
       return parse(rows)[0] ?? null;
     }
     const byId = this.sql().exec<{ data: string }>("SELECT data FROM items WHERE id = ?", ref);

@@ -17,7 +17,7 @@
 // Each item has its own random key, wrapped by the namespace key (AES-KW), so
 // a share link's item key reveals that one item and nothing else.
 //
-// Sections (search for "SECTION 04" to reach one):
+// Sections (search for "SECTION XX" to reach one):
 //
 //   01  Protocol parameters and shared primitives
 //   02  Encodings and common utilities
@@ -242,7 +242,10 @@ export const openSegments = async (key, bytes, first = 0, last = true) => {
   try {
     for (let index = 0; index < count; index += 1) {
       const opened = await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: segmentNonce(first + index, last && index === count - 1) },
+        {
+          name: "AES-GCM",
+          iv: segmentNonce(first + index, last && index === count - 1),
+        },
         key,
         sealed.subarray(index * step, (index + 1) * step),
       );
@@ -290,7 +293,11 @@ const openWith = async (key, label, sealed) => {
   try {
     return new Uint8Array(
       await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv: bytes.subarray(0, IV_BYTES), additionalData: label },
+        {
+          name: "AES-GCM",
+          iv: bytes.subarray(0, IV_BYTES),
+          additionalData: label,
+        },
         key,
         bytes.subarray(IV_BYTES),
       ),
@@ -359,7 +366,12 @@ const hkdf = async (secret, info, bytes) => {
   const key = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveBits"]);
   return new Uint8Array(
     await crypto.subtle.deriveBits(
-      { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: encoder.encode(info) },
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: new Uint8Array(),
+        info: encoder.encode(info),
+      },
       key,
       bytes * 8,
     ),
@@ -467,7 +479,10 @@ const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret) => {
           `${wrappedKey}.${await opened.sealMetadata({ ...opened.metadata, ...changes })}`,
         withContents: async (bytes, changes = {}) => {
           const changed = await opened.sealContents(bytes, changes);
-          return { ...changed, header: `${wrappedKey}.${changed.sealedMetadata}` };
+          return {
+            ...changed,
+            header: `${wrappedKey}.${changed.sealedMetadata}`,
+          };
         },
       };
     },
@@ -577,7 +592,7 @@ const HELP_SECTIONS = [
     [
       ["<site>/e#<name>", "the items, one per line"],
       ["<site>/e#<name>/ls", "the items as JSON"],
-      ["<site>/e#<name>/1", "an item's contents (1 is the newest)"],
+      ["<site>/e#<name>/1", "an item's contents (1 is the newest, 0 the oldest)"],
       ["<site>/e#<name>/1.json", "its details and a share link"],
       ["-OJ <site>/e#<name>/1/d", "saved under its own name"],
       ["-O <site>/e#<name>", "every item into this folder (overwrites)"],
@@ -682,7 +697,7 @@ const renderHelp = (stream, intro = HELP_INTRO, helpSections = HELP_SECTIONS) =>
 const TEXT_MIME = "text/plain; charset=utf-8";
 /** As on the server. */
 export const TEXT_PREVIEW_CHARS = 280;
-const ITEM_PATTERN = /^(?:[1-9][0-9]{0,3}|[a-z]{6})$/;
+const ITEM_PATTERN = /^(?:0|[1-9][0-9]{0,3}|[a-z]{6})$/;
 const BURN_VALUES = new Set(["1", "true", "yes"]);
 const FIXED_PATHS = new Set([
   "",
@@ -1243,9 +1258,12 @@ const openList = async (space, site) => {
   );
 };
 
+/** By position: 1 is the first, 0 the last. */
+const entryAt = (entries, position) => entries[(Number(position) || entries.length) - 1];
+
 /** The server cannot look up encrypted names, so the list is decrypted here. */
 const lookUpIn = (entries, selector) => {
-  if (/^\d+$/.test(selector)) return entries[Number(selector) - 1] ?? null;
+  if (/^\d+$/.test(selector)) return entryAt(entries, selector) ?? null;
   // An exact name first; else a prefix, ignoring case, newest first.
   const nameOf = ({ opened }) => opened?.metadata.filename ?? opened?.metadata.title ?? null;
   const start = selector.toLowerCase();
@@ -1383,7 +1401,10 @@ export const formatBytes = (bytes) => {
   }
   return `${unit ? Number(value.toFixed(value < 10 ? 1 : 0)) : value} ${units[unit]}`;
 };
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "short",
+  timeStyle: "short",
+});
 const formatTime = (time) => timeFormat.format(new Date(time));
 const LIST_TITLE_CHARS = 40;
 
@@ -1760,7 +1781,9 @@ const send = async (space, site, options, filename) => {
 const describeEntry = async (entry, base) => {
   const described = await (await call(`${base}/${entry.item.id}.json`)).json();
   return {
-    ...(await entryJson(entry, { inlineLimit: await inlineLimitOf(`${base}/ls`) })),
+    ...(await entryJson(entry, {
+      inlineLimit: await inlineLimitOf(`${base}/ls`),
+    })),
     position: described.position,
     shareUrl: `${described.shareUrl}#${entry.opened.keyText}`,
   };
@@ -1791,7 +1814,10 @@ const rename = async (space, site, selector, given) => {
   const renamed = {
     ...entry,
     item,
-    opened: { ...entry.opened, metadata: { ...entry.opened.metadata, ...changes } },
+    opened: {
+      ...entry.opened,
+      metadata: { ...entry.opened.metadata, ...changes },
+    },
   };
   printJson(
     await entryJson(renamed, {
@@ -1874,7 +1900,10 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     const entries = await Promise.all(
       status.items.map(async (item) => {
         const opened = await space.openItem(item.metadata, item.size);
-        return { id: item.id, envelope: await space.sealViewEntry(viewId, opened.keyText) };
+        return {
+          id: item.id,
+          envelope: await space.sealViewEntry(viewId, opened.keyText),
+        };
       }),
     );
     const created = await (
@@ -2043,10 +2072,10 @@ const openView = async (base, keyText) => {
   return { view, entries };
 };
 
-/** As in a namespace: a position (1 is the first) or the entry's own token. */
+/** As in a namespace: a position (1 is the first, 0 the last) or the entry's own token. */
 const viewEntry = (entries, selector) => {
-  const entry = /^[1-9][0-9]*$/.test(selector)
-    ? entries[Number(selector) - 1]
+  const entry = /^(?:0|[1-9][0-9]*)$/.test(selector)
+    ? entryAt(entries, selector)
     : entries.find(({ item }) => item.id === selector);
   if (!entry) throw new Error(`No item "${selector}" in this view.`);
   return entry;
@@ -2088,7 +2117,9 @@ const viewRequest = async ({ base, suffix, keyText }, options) => {
   const entry = viewEntry(entries, selector);
   if (rest === ".json") {
     return printJson({
-      ...(await entryJson(entry, { inlineLimit: await inlineLimitOf(`${base}/ls`) })),
+      ...(await entryJson(entry, {
+        inlineLimit: await inlineLimitOf(`${base}/ls`),
+      })),
       position: entry.number,
       shareUrl: viewEntryLink(entry),
     });
@@ -2285,7 +2316,11 @@ const plainRequest = async ({ url }, options) => {
       target = `${target.replace(/\/$/, "")}/${encodeURIComponent(safeName(options.upload, "file"))}`;
     }
   }
-  const response = await reach(target, { method: options.method, headers, body });
+  const response = await reach(target, {
+    method: options.method,
+    headers,
+    body,
+  });
   const type = response.headers.get("content-type") ?? "";
   if (!response.ok) {
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -2527,11 +2562,17 @@ const serveMedia = async (media, port = 0) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", resolve);
   });
-  return { server, address: `http://127.0.0.1:${server.address().port}${path}` };
+  return {
+    server,
+    address: `http://127.0.0.1:${server.address().port}${path}`,
+  };
 };
 
 const parseMediaArgs = (args) => {
-  const options = { port: 0, player: globalThis.process?.env?.KUROBAKO_PLAYER || "mpv" };
+  const options = {
+    port: 0,
+    player: globalThis.process?.env?.KUROBAKO_PLAYER || "mpv",
+  };
   let link = null;
   let rest = [];
   for (let index = 0; index < args.length; index += 1) {
@@ -2570,7 +2611,9 @@ const mediaCommand = async (command, args) => {
     return;
   }
   const { spawn } = await import("node:child_process");
-  const player = spawn(options.player, [...rest, address], { stdio: "inherit" });
+  const player = spawn(options.player, [...rest, address], {
+    stdio: "inherit",
+  });
   await new Promise((resolve) => {
     player.once("error", (error) => {
       console.error(

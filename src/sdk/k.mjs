@@ -54,13 +54,9 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 /** Each segment has its own tag, so part of a body can be read and checked alone. */
 export const SEGMENT_BYTES = 65_536;
-export const sealedSize = (size) =>
-  size + TAG_BYTES * Math.ceil(size / SEGMENT_BYTES);
+export const sealedSize = (size) => size + TAG_BYTES * Math.ceil(size / SEGMENT_BYTES);
 export const contentSize = (sealed) =>
-  Math.max(
-    0,
-    sealed - TAG_BYTES * Math.ceil(sealed / (SEGMENT_BYTES + TAG_BYTES)),
-  );
+  Math.max(0, sealed - TAG_BYTES * Math.ceil(sealed / (SEGMENT_BYTES + TAG_BYTES)));
 /**
  * One PBKDF2 block: a second would double the cost of opening a namespace
  * without costing a guesser anything, since the ID alone checks a guess.
@@ -86,10 +82,7 @@ const isLimited = (item) => Boolean(item.burn || item.readsLeft !== undefined);
 const toBase64Url = (bytes) => {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 };
 
 const fromBase64Url = (text) => {
@@ -103,10 +96,7 @@ const importKey = (raw) =>
 
 /** Only wraps item keys (AES-KW, RFC 3394), so it never touches contents. */
 const importWrappingKey = (raw) =>
-  crypto.subtle.importKey("raw", raw, "AES-KW", false, [
-    "wrapKey",
-    "unwrapKey",
-  ]);
+  crypto.subtle.importKey("raw", raw, "AES-KW", false, ["wrapKey", "unwrapKey"]);
 
 // ============================================================================
 // SECTION 03 - Item metadata validation and serialization
@@ -116,15 +106,7 @@ const importWrappingKey = (raw) =>
  * Only what cannot be told otherwise: the size comes from the body. Each
  * replacement gets a random `bodyId` so concurrent edits never share a body key.
  */
-const packMetadata = ({
-  kind,
-  title,
-  filename,
-  mime,
-  thumbhash,
-  rev,
-  bodyId,
-}) => ({
+const packMetadata = ({ kind, title, filename, mime, thumbhash, rev, bodyId }) => ({
   ...(kind === "file"
     ? {
         filename,
@@ -139,8 +121,7 @@ const packMetadata = ({
 });
 
 const validBodyId = (bodyId) => {
-  if (typeof bodyId !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(bodyId))
-    return false;
+  if (typeof bodyId !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(bodyId)) return false;
   const bytes = fromBase64Url(bodyId);
   return bytes.byteLength === 16 && toBase64Url(bytes) === bodyId;
 };
@@ -164,9 +145,7 @@ const unpackMetadata = (packed, bodySize) => {
         title: packed.filename,
         filename: packed.filename,
         mime: packed.mime ?? OCTET_STREAM,
-        ...(typeof packed.thumbhash === "string"
-          ? { thumbhash: packed.thumbhash }
-          : {}),
+        ...(typeof packed.thumbhash === "string" ? { thumbhash: packed.thumbhash } : {}),
         size,
         rev,
         ...(rev ? { bodyId: packed.bodyId } : {}),
@@ -194,11 +173,7 @@ const BODY_INFO = "kurobako/v4/body/";
 const sealWith = async (key, label, bytes) => {
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
   const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv, additionalData: label },
-      key,
-      bytes,
-    ),
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: label }, key, bytes),
   );
   const sealed = new Uint8Array(IV_BYTES + ciphertext.byteLength);
   sealed.set(iv);
@@ -228,11 +203,7 @@ export const bodyKey = async (itemKeyBytes, rev = 0, bodyId) => {
   }
   return crypto.subtle.importKey(
     "raw",
-    await hkdf(
-      itemKeyBytes,
-      `${BODY_INFO}${rev}${rev ? `/${bodyId}` : ""}`,
-      ITEM_KEY_BYTES,
-    ),
+    await hkdf(itemKeyBytes, `${BODY_INFO}${rev}${rev ? `/${bodyId}` : ""}`, ITEM_KEY_BYTES),
     "AES-GCM",
     false,
     ["encrypt", "decrypt"],
@@ -244,10 +215,7 @@ const sealBody = async (key, bytes) => {
   const count = Math.ceil(bytes.byteLength / SEGMENT_BYTES);
   const body = new Uint8Array(sealedSize(bytes.byteLength));
   for (let index = 0; index < count; index += 1) {
-    const piece = bytes.subarray(
-      index * SEGMENT_BYTES,
-      (index + 1) * SEGMENT_BYTES,
-    );
+    const piece = bytes.subarray(index * SEGMENT_BYTES, (index + 1) * SEGMENT_BYTES);
     const sealed = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv: segmentNonce(index, index === count - 1) },
       key,
@@ -270,9 +238,7 @@ export const openSegments = async (key, bytes, first = 0, last = true) => {
     throw new Error("This item could not be decrypted.");
   }
   const count = Math.ceil(sealed.byteLength / step);
-  const contents = new Uint8Array(
-    Math.max(0, sealed.byteLength - TAG_BYTES * count),
-  );
+  const contents = new Uint8Array(Math.max(0, sealed.byteLength - TAG_BYTES * count));
   try {
     for (let index = 0; index < count; index += 1) {
       const opened = await crypto.subtle.decrypt(
@@ -295,18 +261,12 @@ export const openSegments = async (key, bytes, first = 0, last = true) => {
 export async function* openStream(
   key,
   chunks,
-  {
-    sealedSize,
-    first = 0,
-    start = first * SEGMENT_BYTES,
-    end = contentSize(sealedSize) - 1,
-  },
+  { sealedSize, first = 0, start = first * SEGMENT_BYTES, end = contentSize(sealedSize) - 1 },
 ) {
   const step = SEGMENT_BYTES + TAG_BYTES;
   const count = Math.ceil(sealedSize / step);
   const lastWanted = Math.floor(end / SEGMENT_BYTES);
-  const sizeOf = (index) =>
-    index === count - 1 ? sealedSize - index * step : step;
+  const sizeOf = (index) => (index === count - 1 ? sealedSize - index * step : step);
   let index = first;
   let pending = new Uint8Array(0);
   for await (const chunk of chunks) {
@@ -316,19 +276,11 @@ export async function* openStream(
     pending = joined;
     while (index <= lastWanted && pending.length >= sizeOf(index)) {
       const size = sizeOf(index);
-      const opened = await openSegments(
-        key,
-        pending.subarray(0, size),
-        index,
-        index === count - 1,
-      );
+      const opened = await openSegments(key, pending.subarray(0, size), index, index === count - 1);
       pending = pending.subarray(size);
       // Only the bytes asked, of the first and last segments.
       const offset = index * SEGMENT_BYTES;
-      yield opened.subarray(
-        Math.max(0, start - offset),
-        Math.min(opened.length, end - offset + 1),
-      );
+      yield opened.subarray(Math.max(0, start - offset), Math.min(opened.length, end - offset + 1));
       index += 1;
     }
     if (index > lastWanted) return;
@@ -368,8 +320,7 @@ export const NAME_PATH_SEPARATOR = "/";
 export const secretNameProblem = (name, maxLength) => {
   if (!name) return "Enter a name.";
   if (name.includes(NAME_PATH_SEPARATOR)) return 'A name cannot contain "/".';
-  if (maxLength && name.length > maxLength)
-    return `Name too long. Max ${maxLength} characters.`;
+  if (maxLength && name.length > maxLength) return `Name too long. Max ${maxLength} characters.`;
   return null;
 };
 
@@ -387,19 +338,14 @@ export const defaultTextName = (text) => {
   if (end === flat.length) return flat;
   const cut = flat.slice(0, end);
   const space = cut.lastIndexOf(" ");
-  return (space > 0 ? cut.slice(0, space) : cut).replace(
-    /[\s,.;:!?–—-]+$/u,
-    "",
-  );
+  return (space > 0 ? cut.slice(0, space) : cut).replace(/[\s,.;:!?–—-]+$/u, "");
 };
 
 /** "name/path". */
 export const splitFragment = (fragment) => {
   if (fragment.startsWith(NAME_PATH_SEPARATOR)) {
     // Once a link with the namespace's own key, which nothing could take back.
-    throw new Error(
-      "This kind of view-only link no longer opens. Ask for a new one.",
-    );
+    throw new Error("This kind of view-only link no longer opens. Ask for a new one.");
   }
   const cut = fragment.indexOf(NAME_PATH_SEPARATOR);
   const name = cut === -1 ? fragment : fragment.slice(0, cut);
@@ -417,9 +363,7 @@ export const encryptionAvailable = () => Boolean(globalThis.crypto?.subtle);
 
 /** The salt is empty: K is already uniformly random. */
 const hkdf = async (secret, info, bytes) => {
-  const key = await crypto.subtle.importKey("raw", secret, "HKDF", false, [
-    "deriveBits",
-  ]);
+  const key = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveBits"]);
   return new Uint8Array(
     await crypto.subtle.deriveBits(
       {
@@ -460,10 +404,7 @@ export const deriveNamespaceKeys = async (secretName) => {
   const writeKey = await hkdf(secret, WRITE_KEY_INFO, WRITE_KEY_BYTES);
   // The ID is bound to the write key, so the server checks a Write-Key without learning K.
   const id = new Uint8Array(
-    await crypto.subtle.digest(
-      "SHA-256",
-      encoder.encode(toBase64Url(writeKey)),
-    ),
+    await crypto.subtle.digest("SHA-256", encoder.encode(toBase64Url(writeKey))),
   ).subarray(0, ID_BYTES);
   return {
     secret,
@@ -475,12 +416,7 @@ export const deriveNamespaceKeys = async (secretName) => {
 
 export const openSealedSpace = async (secretName) => {
   const keys = await deriveNamespaceKeys(secretName);
-  return spaceOf(
-    keys.id,
-    keys.namespaceKey,
-    toBase64Url(keys.writeKey),
-    keys.secret,
-  );
+  return spaceOf(keys.id, keys.namespaceKey, toBase64Url(keys.writeKey), keys.secret);
 };
 
 const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret) => {
@@ -492,16 +428,11 @@ const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret) => {
 
     /** A fresh view ID derives a distinct read key without disclosing the namespace key. */
     viewKey: async (viewId) => {
-      if (!/^[A-Za-z0-9_-]{22}$/.test(viewId))
-        throw new Error("Invalid view ID.");
+      if (!/^[A-Za-z0-9_-]{22}$/.test(viewId)) throw new Error("Invalid view ID.");
       return toBase64Url(await hkdf(secret, `kurobako/v6/view/${viewId}`, 16));
     },
     sealViewEntry: async (viewId, keyText) => {
-      return sealViewEntry(
-        await hkdf(secret, `kurobako/v6/view/${viewId}`, 16),
-        viewId,
-        keyText,
-      );
+      return sealViewEntry(await hkdf(secret, `kurobako/v6/view/${viewId}`, 16), viewId, keyText);
     },
 
     /** `keyText`, the item key, is what a share link carries. */
@@ -514,11 +445,7 @@ const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret) => {
       const sealedMetadata = await sealWith(
         itemKey,
         METADATA_LABEL,
-        encoder.encode(
-          JSON.stringify(
-            packMetadata({ ...metadata, rev: 0, bodyId: undefined }),
-          ),
-        ),
+        encoder.encode(JSON.stringify(packMetadata({ ...metadata, rev: 0, bodyId: undefined }))),
       );
       return {
         header: `${toBase64Url(wrappedKey)}.${toBase64Url(sealedMetadata)}`,
@@ -544,14 +471,8 @@ const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret) => {
       } catch {
         throw new Error("This item could not be decrypted.");
       }
-      const rawKey = new Uint8Array(
-        await crypto.subtle.exportKey("raw", itemKey),
-      );
-      const opened = await openItemWithKey(
-        toBase64Url(rawKey),
-        sealedMetadata,
-        sealedSize,
-      );
+      const rawKey = new Uint8Array(await crypto.subtle.exportKey("raw", itemKey));
+      const opened = await openItemWithKey(toBase64Url(rawKey), sealedMetadata, sealedSize);
       return {
         ...opened,
         withMetadata: async (changes) =>
@@ -572,20 +493,14 @@ const spaceOf = async (idBytes, namespaceKeyBytes, writeKey, secret) => {
 // SECTION 07 - Read-only views and shared item access
 // ============================================================================
 
-export const newViewId = () =>
-  toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+export const newViewId = () => toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
 
-const viewLabel = (viewId) =>
-  encoder.encode(`kurobako/v6/view-entry/${viewId}`);
+const viewLabel = (viewId) => encoder.encode(`kurobako/v6/view-entry/${viewId}`);
 const sealViewEntry = async (viewKey, viewId, keyText) => {
-  if (!viewKey || !/^[A-Za-z0-9_-]{22}$/.test(viewId))
-    throw new Error("Invalid view ID.");
+  if (!viewKey || !/^[A-Za-z0-9_-]{22}$/.test(viewId)) throw new Error("Invalid view ID.");
   const itemKey = fromBase64Url(keyText);
-  if (itemKey.byteLength !== ITEM_KEY_BYTES)
-    throw new Error("Invalid item key.");
-  return toBase64Url(
-    await sealWith(await importKey(viewKey), viewLabel(viewId), itemKey),
-  );
+  if (itemKey.byteLength !== ITEM_KEY_BYTES) throw new Error("Invalid item key.");
+  return toBase64Url(await sealWith(await importKey(viewKey), viewLabel(viewId), itemKey));
 };
 
 /** A view link's key opens one item key, never the namespace key. */
@@ -599,8 +514,7 @@ export const openViewEntry = async (viewId, viewKeyText, envelope) => {
     viewLabel(viewId),
     fromBase64Url(envelope),
   );
-  if (itemKey.byteLength !== ITEM_KEY_BYTES)
-    throw new Error("Invalid view entry.");
+  if (itemKey.byteLength !== ITEM_KEY_BYTES) throw new Error("Invalid view entry.");
   return toBase64Url(itemKey);
 };
 
@@ -615,9 +529,7 @@ const openItemWithKey = async (keyText, sealedMetadata, sealedSize) => {
   const rawKey = fromBase64Url(keyText);
   const itemKey = await importKey(rawKey);
   const packed = JSON.parse(
-    decoder.decode(
-      await openWith(itemKey, METADATA_LABEL, fromBase64Url(sealedMetadata)),
-    ),
+    decoder.decode(await openWith(itemKey, METADATA_LABEL, fromBase64Url(sealedMetadata))),
   );
   const metadata = unpackMetadata(packed, sealedSize);
   return {
@@ -652,10 +564,7 @@ const openItemWithKey = async (keyText, sealedMetadata, sealedSize) => {
             encoder.encode(JSON.stringify(packMetadata(changed))),
           ),
         ),
-        body: await sealBody(
-          await bodyKey(rawKey, changed.rev, changed.bodyId),
-          bytes,
-        ),
+        body: await sealBody(await bodyKey(rawKey, changed.rev, changed.bodyId), bytes),
       };
     },
   };
@@ -683,7 +592,7 @@ const HELP_SECTIONS = [
     [
       ["<site>/e#<name>", "the items, one per line"],
       ["<site>/e#<name>/ls", "the items as JSON"],
-      ["<site>/e#<name>/1", "an item's contents (1 is the newest)"],
+      ["<site>/e#<name>/1", "an item's contents (1 is the newest, 0 the oldest)"],
       ["<site>/e#<name>/1.json", "its details and a share link"],
       ["-OJ <site>/e#<name>/1/d", "saved under its own name"],
       ["-O <site>/e#<name>", "every item into this folder (overwrites)"],
@@ -696,18 +605,9 @@ const HELP_SECTIONS = [
       ["-d 'hello' <site>/e#<name>/new", "a text (-d @file, -d @- for stdin)"],
       ["-T photo.jpg <site>/e#<name>/", "a file"],
       ["-H burn:1 -d 'once' <site>/e#<name>/new", "deleted by its first read"],
-      [
-        "-H Reads:3 -H Expires-In:3600 -d 'hi' <site>/e#<name>/new",
-        "three reads, one hour",
-      ],
-      [
-        "-d 'changed' <site>/e#<name>/1/e",
-        "edits a text, if unchanged meanwhile",
-      ],
-      [
-        "-d 'new name' <site>/e#<name>/1/n",
-        "renames it (empty: a text's default)",
-      ],
+      ["-H Reads:3 -H Expires-In:3600 -d 'hi' <site>/e#<name>/new", "three reads, one hour"],
+      ["-d 'changed' <site>/e#<name>/1/e", "edits a text, if unchanged meanwhile"],
+      ["-d 'new name' <site>/e#<name>/1/n", "renames it (empty: a text's default)"],
       ["-X DELETE <site>/e#<name>/1", "deletes it"],
     ],
   ],
@@ -718,14 +618,8 @@ const HELP_SECTIONS = [
       ["-X POST <site>/e#<name>/views", "a read-only shared view"],
       ["<site>/e#<name>/views", "its shared views"],
       ["<site>/i/<token>#<key>", "a shared item; /ls for JSON"],
-      [
-        "<site>/v/<token>#<view-key>",
-        "a shared view, one line per item; /ls for JSON",
-      ],
-      [
-        "<site>/v/<token>#<view-key>/2",
-        "one of its items, as in a namespace (/c, /d, .json, /s)",
-      ],
+      ["<site>/v/<token>#<view-key>", "a shared view, one line per item; /ls for JSON"],
+      ["<site>/v/<token>#<view-key>/2", "one of its items, as in a namespace (/c, /d, .json, /s)"],
     ],
   ],
   [
@@ -749,10 +643,7 @@ const HELP_SECTIONS = [
   [
     "Options",
     [
-      [
-        "-d, --data <text>",
-        "sends a text; --data-binary @file keeps line breaks",
-      ],
+      ["-d, --data <text>", "sends a text; --data-binary @file keeps line breaks"],
       ["-T, --upload-file <file>", "sends a file"],
       ["-X, --request <method>", "DELETE, POST, …"],
       ["-H, --header <header>", "Burn, Reads, Expires-In, If-Match, …"],
@@ -767,10 +658,7 @@ const HELP_SECTIONS = [
     "Environment",
     [
       ["KUROBAKO_KEY", "a private instance's key"],
-      [
-        "KUROBAKO_WRITE_KEY",
-        "an encrypted namespace's write key, if not from its name",
-      ],
+      ["KUROBAKO_WRITE_KEY", "an encrypted namespace's write key, if not from its name"],
       ["KUROBAKO_SECRET", "the secret name, for offline encrypted backups"],
       ["KUROBAKO_PLAYER", "the player for play (mpv by default)"],
     ],
@@ -779,28 +667,18 @@ const HELP_SECTIONS = [
 
 /** Only on a terminal, so pipes and files never get escape codes. NO_COLOR wins. */
 const colorsOn = (stream) =>
-  !process.env.NO_COLOR &&
-  (Boolean(process.env.FORCE_COLOR) || Boolean(stream.isTTY));
+  !process.env.NO_COLOR && (Boolean(process.env.FORCE_COLOR) || Boolean(stream.isTTY));
 
 /** Longer commands put their description on the next line instead of widening every row. */
 const HELP_COLUMN = 36;
 
-const renderHelp = (
-  stream,
-  intro = HELP_INTRO,
-  helpSections = HELP_SECTIONS,
-) => {
+const renderHelp = (stream, intro = HELP_INTRO, helpSections = HELP_SECTIONS) => {
   const on = colorsOn(stream);
   const paint = (code, text) => (on ? `\x1b[${code}m${text}\x1b[0m` : text);
   const command = (text) =>
-    text.replace(
-      /(^|\s)(--?[\w-]+)/g,
-      (_, space, flag) => space + paint("36", flag),
-    );
+    text.replace(/(^|\s)(--?[\w-]+)/g, (_, space, flag) => space + paint("36", flag));
   const head = intro.replace(/^Usage:/, paint("1", "Usage:"));
-  const fitting = helpSections.flatMap(([, rows]) =>
-    rows.map(([left]) => left.length),
-  );
+  const fitting = helpSections.flatMap(([, rows]) => rows.map(([left]) => left.length));
   const width = Math.min(
     HELP_COLUMN,
     Math.max(...fitting.filter((length) => length <= HELP_COLUMN)),
@@ -819,7 +697,7 @@ const renderHelp = (
 const TEXT_MIME = "text/plain; charset=utf-8";
 /** As on the server. */
 export const TEXT_PREVIEW_CHARS = 280;
-const ITEM_PATTERN = /^(?:[1-9][0-9]{0,3}|[a-z]{6})$/;
+const ITEM_PATTERN = /^(?:0|[1-9][0-9]{0,3}|[a-z]{6})$/;
 const BURN_VALUES = new Set(["1", "true", "yes"]);
 const FIXED_PATHS = new Set([
   "",
@@ -835,15 +713,11 @@ const FIXED_PATHS = new Set([
 ]);
 
 const runningAsScript = async () => {
-  if (typeof document !== "undefined" || !globalThis.process?.argv?.[1])
-    return false;
+  if (typeof document !== "undefined" || !globalThis.process?.argv?.[1]) return false;
   const { realpathSync } = await import("node:fs");
   const { fileURLToPath } = await import("node:url");
   try {
-    return (
-      realpathSync(process.argv[1]) ===
-      realpathSync(fileURLToPath(import.meta.url))
-    );
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
   } catch {
     return false;
   }
@@ -931,42 +805,31 @@ const parseArgs = (args) => {
       for (let at = 1; at < arg.length; at += 1) {
         const letter = arg[at];
         if (VALUE_OPTIONS[letter]) {
-          set(
-            VALUE_OPTIONS[letter],
-            at + 1 < arg.length ? arg.slice(at + 1) : next(),
-          );
+          set(VALUE_OPTIONS[letter], at + 1 < arg.length ? arg.slice(at + 1) : next());
           break;
         }
         if (FLAG_OPTIONS[letter]) options[FLAG_OPTIONS[letter]] = true;
-        else if (!IGNORED.has(letter))
-          throw new Error(`Unknown option -${letter}.`);
+        else if (!IGNORED.has(letter)) throw new Error(`Unknown option -${letter}.`);
       }
     } else if (link === null) {
       link = arg;
     } else {
-      throw new Error(
-        `Unexpected "${arg}": one link at a time. Texts are sent with -d.`,
-      );
+      throw new Error(`Unexpected "${arg}": one link at a time. Texts are sent with -d.`);
     }
   }
-  if (options.data !== null && options.upload !== null)
-    throw new Error("Use either -d or -T.");
+  if (options.data !== null && options.upload !== null) throw new Error("Use either -d or -T.");
   options.method = (
-    options.method ??
-    (options.upload !== null ? "PUT" : options.data !== null ? "POST" : "GET")
+    options.method ?? (options.upload !== null ? "PUT" : options.data !== null ? "POST" : "GET")
   ).toUpperCase();
   options.burn = options.headers.some((header) => {
     const [name, ...value] = header.split(":");
     return (
-      name.trim().toLowerCase() === "burn" &&
-      BURN_VALUES.has(value.join(":").trim().toLowerCase())
+      name.trim().toLowerCase() === "burn" && BURN_VALUES.has(value.join(":").trim().toLowerCase())
     );
   });
   options.limited =
     options.burn ||
-    options.headers.some(
-      (header) => header.split(":", 1)[0].trim().toLowerCase() === "reads",
-    );
+    options.headers.some((header) => header.split(":", 1)[0].trim().toLowerCase() === "reads");
   return link === null ? null : { link, options };
 };
 
@@ -996,13 +859,10 @@ const parseLink = (text) => {
     if (problem) throw new Error(problem);
     return { kind: "sealed", site, name, path };
   }
-  const shared = /^((?:\/[^/]+)*)\/i\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(
-    url.pathname,
-  );
+  const shared = /^((?:\/[^/]+)*)\/i\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
   if (shared && fragment) {
     const key = splitSharedFragment(fragment);
-    if (shared[3] && key.suffix)
-      throw new Error("Use one path, before or after #.");
+    if (shared[3] && key.suffix) throw new Error("Use one path, before or after #.");
     return {
       kind: "shared",
       base: `${url.origin}${shared[1]}/i/${shared[2]}`,
@@ -1010,13 +870,10 @@ const parseLink = (text) => {
       keyText: key.keyText,
     };
   }
-  const view = /^((?:\/[^/]+)*)\/v\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(
-    url.pathname,
-  );
+  const view = /^((?:\/[^/]+)*)\/v\/([A-Za-z0-9_-]{14,17})(.*)$/.exec(url.pathname);
   if (view) {
     const key = splitSharedFragment(fragment);
-    if (view[3] && key.suffix)
-      throw new Error("Use one path, before or after #.");
+    if (view[3] && key.suffix) throw new Error("Use one path, before or after #.");
     return {
       kind: "view",
       base: `${url.origin}${view[1]}/v/${view[2]}`,
@@ -1044,11 +901,9 @@ let namespaceWriteKey = null;
 /** KUROBAKO_KEY and KUROBAKO_WRITE_KEY go with every request unless the command sends its own. */
 const reach = async (url, init = {}) => {
   const key = globalThis.process?.env?.KUROBAKO_KEY;
-  const writeKey =
-    globalThis.process?.env?.KUROBAKO_WRITE_KEY ?? namespaceWriteKey;
+  const writeKey = globalThis.process?.env?.KUROBAKO_WRITE_KEY ?? namespaceWriteKey;
   const headers = new Headers(init.headers);
-  if (key && !headers.has("authorization"))
-    headers.set("authorization", `Bearer ${key}`);
+  if (key && !headers.has("authorization")) headers.set("authorization", `Bearer ${key}`);
   // Plain routes ignore it.
   if (writeKey && !headers.has("write-key")) headers.set("write-key", writeKey);
   try {
@@ -1066,9 +921,7 @@ const described = new Map();
 const kurobakoConfig = (url) => {
   const { origin, pathname } = new URL(url);
   const parts = pathname.split("/").filter(Boolean).slice(0, -1);
-  const prefixes = parts.map(
-    (_, index) => `/${parts.slice(0, index + 1).join("/")}`,
-  );
+  const prefixes = parts.map((_, index) => `/${parts.slice(0, index + 1).join("/")}`);
   const key = `${origin}${pathname}`;
   if (!described.has(key)) {
     described.set(
@@ -1076,9 +929,7 @@ const kurobakoConfig = (url) => {
       (async () => {
         for (const prefix of ["", ...prefixes]) {
           try {
-            const config = await (
-              await fetch(`${origin}${prefix}${WELL_KNOWN_PATH}`)
-            ).json();
+            const config = await (await fetch(`${origin}${prefix}${WELL_KNOWN_PATH}`)).json();
             if (config?.namespace?.pattern && config?.live?.ping) return config;
           } catch {}
         }
@@ -1119,16 +970,13 @@ const requireProtocol = async (url) => {
 /** An answer without Kurobako's JSON means another kind of site. */
 const call = async (url, init, { page = false } = {}) => {
   const response = await reach(url, init);
-  const isPage = (response.headers.get("content-type") ?? "").startsWith(
-    "text/html",
-  );
+  const isPage = (response.headers.get("content-type") ?? "").startsWith("text/html");
   const body = response.ok ? null : await response.json().catch(() => null);
   if (response.ok && (page || !isPage)) return response;
   const message = body?.error ?? `Server error (${response.status}).`;
   throw new Error(await explainFailure(url, message));
 };
-const fetchBytes = async (url) =>
-  new Uint8Array(await (await call(url)).arrayBuffer());
+const fetchBytes = async (url) => new Uint8Array(await (await call(url)).arrayBuffer());
 
 // ============================================================================
 // SECTION 11 - CLI input, output and downloads
@@ -1146,12 +994,9 @@ const readInput = async (source) => {
 
 /** As curl reads it: @file without its line breaks, which --data-binary keeps. */
 const dataBytes = async ({ data, dataMode }) => {
-  if (dataMode === "dataRaw" || !data.startsWith("@"))
-    return encoder.encode(data);
+  if (dataMode === "dataRaw" || !data.startsWith("@")) return encoder.encode(data);
   const bytes = await readInput(data.slice(1));
-  return dataMode === "dataBinary"
-    ? bytes
-    : bytes.filter((byte) => byte !== 0x0a && byte !== 0x0d);
+  return dataMode === "dataBinary" ? bytes : bytes.filter((byte) => byte !== 0x0a && byte !== 0x0d);
 };
 
 const writeStdout = (bytes) =>
@@ -1170,9 +1015,7 @@ const contentDispositionName = (header) => {
       return decodeURIComponent(encoded);
     } catch {}
   }
-  const quoted = /(?:^|;)\s*filename\s*=\s*"((?:\\.|[^"])*)"/i.exec(
-    header,
-  )?.[1];
+  const quoted = /(?:^|;)\s*filename\s*=\s*"((?:\\.|[^"])*)"/i.exec(header)?.[1];
   if (quoted !== undefined) return quoted.replace(/\\(.)/g, "$1");
   return /(?:^|;)\s*filename\s*=\s*([^;]+)/i.exec(header)?.[1]?.trim() || null;
 };
@@ -1186,8 +1029,7 @@ const deliver = async ({ options, isText, ownName, urlName, load, parts }) => {
   const forced = options.output === "-";
   const toFile = forced
     ? null
-    : (options.output ??
-      (options.remoteName ? (options.headerName ? ownName : urlName) : null));
+    : (options.output ?? (options.remoteName ? (options.headerName ? ownName : urlName) : null));
   if (!toFile && !forced && !isText && process.stdout.isTTY) {
     throw new Error(
       "Binary output can mess up your terminal: use -o <file>, -OJ, > file, or -o - to print it anyway.",
@@ -1213,8 +1055,7 @@ const deliver = async ({ options, isText, ownName, urlName, load, parts }) => {
   }
   const { open, unlink } = await import("node:fs/promises");
   // -OJ protects a server-chosen name unless --clobber is explicit.
-  const exclusive =
-    options.noClobber || (options.headerName && !options.clobber);
+  const exclusive = options.noClobber || (options.headerName && !options.clobber);
   let file;
   try {
     file = await open(toFile, exclusive ? "wx" : "w");
@@ -1262,8 +1103,7 @@ const MP4_BRANDS = [
 
 /** As the server tells plain files, so encrypted ones are typed alike. */
 export const detectMedia = (bytes, name = "") => {
-  const ascii = (start, length) =>
-    String.fromCharCode(...bytes.subarray(start, start + length));
+  const ascii = (start, length) => String.fromCharCode(...bytes.subarray(start, start + length));
   const image = (extension, mime) => ({ kind: "image", extension, mime });
   const video = (extension, mime) => ({ kind: "video", extension, mime });
   const audio = (extension, mime) => ({ kind: "audio", extension, mime });
@@ -1271,18 +1111,10 @@ export const detectMedia = (bytes, name = "") => {
   if (bytes.length >= 8 && PNG.every((byte, index) => bytes[index] === byte)) {
     return image("png", "image/png");
   }
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0xff &&
-    bytes[1] === 0xd8 &&
-    bytes[2] === 0xff
-  ) {
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return image("jpg", "image/jpeg");
   }
-  if (
-    bytes.length >= 6 &&
-    (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a")
-  ) {
+  if (bytes.length >= 6 && (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a")) {
     return image("gif", "image/gif");
   }
   if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP") {
@@ -1291,10 +1123,8 @@ export const detectMedia = (bytes, name = "") => {
   if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WAVE") {
     return audio("wav", "audio/wav");
   }
-  if (bytes.length >= 4 && ascii(0, 4) === "fLaC")
-    return audio("flac", "audio/flac");
-  if (bytes.length >= 3 && ascii(0, 3) === "ID3")
-    return audio("mp3", "audio/mpeg");
+  if (bytes.length >= 4 && ascii(0, 4) === "fLaC") return audio("flac", "audio/flac");
+  if (bytes.length >= 3 && ascii(0, 3) === "ID3") return audio("mp3", "audio/mpeg");
   if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe6) === 0xe2) {
     return audio("mp3", "audio/mpeg");
   }
@@ -1307,18 +1137,14 @@ export const detectMedia = (bytes, name = "") => {
   }
   if (bytes.length >= 12 && ascii(4, 4) === "ftyp") {
     const brand = ascii(8, 4);
-    if (brand === "avif" || brand === "avis")
-      return image("avif", "image/avif");
+    if (brand === "avif" || brand === "avis") return image("avif", "image/avif");
     if (["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand)) {
       return image("heic", "image/heic");
     }
     if (brand === "qt  ") return video("mov", "video/quicktime");
     if (brand === "M4A " || brand === "M4B ") return audio("m4a", "audio/mp4");
     // As the server: only the name says that one of these has no picture.
-    if (
-      /\.m4[ab]$/i.test(name) &&
-      [...MP4_BRANDS, "3gp4", "3gp5", "3gp6"].includes(brand)
-    ) {
+    if (/\.m4[ab]$/i.test(name) && [...MP4_BRANDS, "3gp4", "3gp5", "3gp6"].includes(brand)) {
       return audio("m4a", "audio/mp4");
     }
     if (MP4_BRANDS.includes(brand)) return video("mp4", "video/mp4");
@@ -1402,8 +1228,7 @@ export const safeName = (name, fallback) => {
     .trim()
     .slice(0, 100);
   const named = base || fallback;
-  const safe =
-    WINDOWS_RESERVED.test(named) || named.startsWith("-") ? `_${named}` : named;
+  const safe = WINDOWS_RESERVED.test(named) || named.startsWith("-") ? `_${named}` : named;
   return extension ? `${safe}.${extension}` : safe;
 };
 
@@ -1422,9 +1247,7 @@ const openList = async (space, site) => {
   const items = await (await call(`${site}/e/${space.id}/ls`)).json();
   return Promise.all(
     items.map(async (item, index) => {
-      const opened = await space
-        .openItem(item.metadata, item.size)
-        .catch(() => null);
+      const opened = await space.openItem(item.metadata, item.size).catch(() => null);
       return {
         number: index + 1,
         item,
@@ -1435,12 +1258,14 @@ const openList = async (space, site) => {
   );
 };
 
+/** By position: 1 is the first, 0 the last. */
+const entryAt = (entries, position) => entries[(Number(position) || entries.length) - 1];
+
 /** The server cannot look up encrypted names, so the list is decrypted here. */
 const lookUpIn = (entries, selector) => {
-  if (/^\d+$/.test(selector)) return entries[Number(selector) - 1] ?? null;
+  if (/^\d+$/.test(selector)) return entryAt(entries, selector) ?? null;
   // An exact name first; else a prefix, ignoring case, newest first.
-  const nameOf = ({ opened }) =>
-    opened?.metadata.filename ?? opened?.metadata.title ?? null;
+  const nameOf = ({ opened }) => opened?.metadata.filename ?? opened?.metadata.title ?? null;
   const start = selector.toLowerCase();
   return (
     entries.find(({ item }) => item.id === selector) ??
@@ -1449,8 +1274,7 @@ const lookUpIn = (entries, selector) => {
     null
   );
 };
-const lookUp = async (space, site, selector) =>
-  lookUpIn(await openList(space, site), selector);
+const lookUp = async (space, site, selector) => lookUpIn(await openList(space, site), selector);
 const requireEntryIn = (entries, selector) => {
   const entry = lookUpIn(entries, selector);
   if (!entry) throw new Error("Item not found.");
@@ -1474,31 +1298,17 @@ const itemJson = (item, metadata) => {
     expiresAt: item.expiresAt,
     ...(item.burn ? { burn: true } : {}),
     ...(item.readsLeft !== undefined ? { readsLeft: item.readsLeft } : {}),
-    kind: !metadata
-      ? "unreadable"
-      : metadata.kind === "text"
-        ? "text"
-        : isImage
-          ? "image"
-          : "file",
+    kind: !metadata ? "unreadable" : metadata.kind === "text" ? "text" : isImage ? "image" : "file",
     ...(metadata?.kind === "text" ? { mime: TEXT_MIME } : {}),
     // As in the plain API.
-    ...(metadata?.kind === "text" && !isLimited(item)
-      ? { name: metadata.title }
-      : {}),
-    ...(metadata?.kind === "file"
-      ? { mime: metadata.mime, filename: metadata.filename }
-      : {}),
+    ...(metadata?.kind === "text" && !isLimited(item) ? { name: metadata.title } : {}),
+    ...(metadata?.kind === "file" ? { mime: metadata.mime, filename: metadata.filename } : {}),
     ...(isImage && metadata.thumbhash ? { thumbhash: metadata.thumbhash } : {}),
     size: metadata?.size ?? item.size,
   };
 };
 
-const textJson = (
-  text,
-  size,
-  { burn = false, summary = false, inlineLimit = Infinity } = {},
-) => {
+const textJson = (text, size, { burn = false, summary = false, inlineLimit = Infinity } = {}) => {
   if (burn || text === null) return {};
   if (size > inlineLimit || (summary && text.length > TEXT_PREVIEW_CHARS)) {
     return { preview: text.slice(0, TEXT_PREVIEW_CHARS) };
@@ -1506,8 +1316,7 @@ const textJson = (
   return { text };
 };
 
-const inlineLimitOf = async (url) =>
-  (await kurobakoConfig(url))?.inlineTextBytes ?? Infinity;
+const inlineLimitOf = async (url) => (await kurobakoConfig(url))?.inlineTextBytes ?? Infinity;
 
 /** As the server names plain downloads. */
 const ownName = (entry) => {
@@ -1517,11 +1326,7 @@ const ownName = (entry) => {
 };
 
 const contentsOf = async (entry) =>
-  entry.opened.open(
-    entry.loadBody
-      ? await entry.loadBody()
-      : await fetchBytes(entry.contentUrl),
-  );
+  entry.opened.open(entry.loadBody ? await entry.loadBody() : await fetchBytes(entry.contentUrl));
 
 /** Reading one consumes nothing. */
 const entryText = async (entry, options = {}) => {
@@ -1568,9 +1373,7 @@ const deliverEntry = (entry, options, urlName = ownName(entry)) =>
 const plainEntry = (item, index, source) => ({
   number: index + 1,
   item,
-  ...(typeof source === "string"
-    ? { contentUrl: source }
-    : { loadBody: source }),
+  ...(typeof source === "string" ? { contentUrl: source } : { loadBody: source }),
   opened: {
     metadata: {
       kind: item.kind === "text" ? "text" : "file",
@@ -1614,16 +1417,12 @@ const titleOf = (item, limit = Number.POSITIVE_INFINITY) => {
 };
 
 const columns = (rows, rightAligned = new Set()) => {
-  const widths = rows[0].map((_, column) =>
-    Math.max(...rows.map((row) => row[column].length)),
-  );
+  const widths = rows[0].map((_, column) => Math.max(...rows.map((row) => row[column].length)));
   return rows
     .map((row) =>
       row
         .map((text, column) =>
-          rightAligned.has(column)
-            ? text.padStart(widths[column])
-            : text.padEnd(widths[column]),
+          rightAligned.has(column) ? text.padStart(widths[column]) : text.padEnd(widths[column]),
         )
         .filter((_, column) => widths[column] > 0)
         .join("  ")
@@ -1641,11 +1440,7 @@ const itemsTable = (items) =>
           titleOf(item, LIST_TITLE_CHARS),
           formatBytes(item.size),
           formatTime(item.createdAt),
-          item.burn
-            ? "deletes when opened"
-            : item.readsLeft
-              ? `${item.readsLeft} reads left`
-              : "",
+          item.burn ? "deletes when opened" : item.readsLeft ? `${item.readsLeft} reads left` : "",
           item.id,
         ]),
         new Set([0, 3]),
@@ -1657,9 +1452,7 @@ const printJson = (value) => console.log(JSON.stringify(value, null, 2));
 const tableJson = (entry) => {
   const json = itemJson(entry.item, entry.opened?.metadata);
   const title = entry.opened?.metadata.title;
-  return entry.opened?.metadata.kind === "text" && title
-    ? { ...json, preview: title }
-    : json;
+  return entry.opened?.metadata.kind === "text" && title ? { ...json, preview: title } : json;
 };
 
 // ============================================================================
@@ -1730,26 +1523,18 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
   // A backup cannot recreate the server-owned share URL.
   if (first.endsWith(".json") && second === undefined) {
     const same = lookUpIn(entries, first);
-    const exact =
-      same &&
-      (same.item.id === first || same.opened?.metadata.filename === first);
+    const exact = same && (same.item.id === first || same.opened?.metadata.filename === first);
     if (!exact) {
       const entry = requireEntryIn(entries, first.slice(0, -".json".length));
       printJson({ ...(await entryJson(entry)), position: entry.number });
       return;
     }
   }
-  if (
-    !first ||
-    extra.length ||
-    (second !== undefined && !["c", "d", "s"].includes(second))
-  ) {
+  if (!first || extra.length || (second !== undefined && !["c", "d", "s"].includes(second))) {
     throw new Error(`Unknown local backup path "${path}". See: node k.mjs`);
   }
   if (second === "s") {
-    throw new Error(
-      "A share link needs the server; it is not stored in the backup.",
-    );
+    throw new Error("A share link needs the server; it is not stored in the backup.");
   }
   await deliverEntry(requireEntryIn(entries, first), options, second ?? first);
 };
@@ -1758,11 +1543,9 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
 const localRequest = async (text, options) => {
   const hash = text.indexOf("#");
   const beforeFragment = hash < 0 ? text : text.slice(0, hash);
-  const [rawPath, pathQuery = ""] =
-    hash < 0 ? beforeFragment.split("?", 2) : [beforeFragment, ""];
+  const [rawPath, pathQuery = ""] = hash < 0 ? beforeFragment.split("?", 2) : [beforeFragment, ""];
   const { access, readFile, stat } = await import("node:fs/promises");
-  const { dirname, isAbsolute, join, relative, resolve, sep } =
-    await import("node:path");
+  const { dirname, isAbsolute, join, relative, resolve, sep } = await import("node:path");
   const requested = resolve(rawPath);
   const markedLocal = /^\.\.?[\\/]/.test(rawPath);
   const canClimbToRoot = isAbsolute(rawPath) || markedLocal;
@@ -1811,18 +1594,11 @@ const localRequest = async (text, options) => {
     search = parent;
   }
   if (!manifestPath) {
-    if (!pathExists && markedLocal)
-      throw new Error(`Local path not found: ${rawPath}`);
+    if (!pathExists && markedLocal) throw new Error(`Local path not found: ${rawPath}`);
     if (filePath && !markedLocal) return false;
-    throw new Error(
-      "A local backup item needs the manifest.json from its extracted backup.",
-    );
+    throw new Error("A local backup item needs the manifest.json from its extracted backup.");
   }
-  if (
-    options.method !== "GET" ||
-    options.data !== null ||
-    options.upload !== null
-  ) {
+  if (options.method !== "GET" || options.data !== null || options.upload !== null) {
     throw new Error("A local backup can only be read.");
   }
   const root = dirname(manifestPath);
@@ -1840,11 +1616,7 @@ const localRequest = async (text, options) => {
     if (typeof item?.path !== "string") return null;
     const file = resolve(root, item.path);
     const fromRoot = relative(root, file);
-    if (
-      fromRoot === ".." ||
-      fromRoot.startsWith(`..${sep}`) ||
-      isAbsolute(fromRoot)
-    ) {
+    if (fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
       throw new Error(`Unsafe path in backup manifest: ${item.path}`);
     }
     return file;
@@ -1866,13 +1638,10 @@ const localRequest = async (text, options) => {
     }
     const space = await openSealedSpace(secret);
     const namespace = manifest.namespaces.find(
-      (candidate) =>
-        candidate?.space === "sealed" && candidate.name === space.id,
+      (candidate) => candidate?.space === "sealed" && candidate.name === space.id,
     );
     if (!namespace || !Array.isArray(namespace.items)) {
-      throw new Error(
-        "This backup has no encrypted namespace for that secret name.",
-      );
+      throw new Error("This backup has no encrypted namespace for that secret name.");
     }
     const selected = namespace.items.filter((item) => {
       if (
@@ -1883,15 +1652,9 @@ const localRequest = async (text, options) => {
         return false;
       }
       const file = localFile(item);
-      return (
-        file &&
-        (oneFile
-          ? file === target
-          : !targetStat.isDirectory() || under(target, file))
-      );
+      return file && (oneFile ? file === target : !targetStat.isDirectory() || under(target, file));
     });
-    if (!selected.length && oneFile)
-      throw new Error("That file is not in the backup manifest.");
+    if (!selected.length && oneFile) throw new Error("That file is not in the backup manifest.");
     const entries = await Promise.all(
       [...selected].reverse().map(async (item, index) => ({
         number: index + 1,
@@ -1900,11 +1663,9 @@ const localRequest = async (text, options) => {
         loadBody: async () => new Uint8Array(await readFile(localFile(item))),
       })),
     );
-    const fullPath =
-      fragment?.path ?? `${filePath}${pathQuery ? `?${pathQuery}` : ""}`;
+    const fullPath = fragment?.path ?? `${filePath}${pathQuery ? `?${pathQuery}` : ""}`;
     if (oneFile) {
-      if (fullPath)
-        throw new Error("A local .sealed file does not take a namespace path.");
+      if (fullPath) throw new Error("A local .sealed file does not take a namespace path.");
       await deliverEntry(entries[0], options);
       return true;
     }
@@ -1930,11 +1691,8 @@ const localRequest = async (text, options) => {
     }
     return { namespace, directory };
   });
-  const matching = choices.filter(({ directory }) =>
-    under(directory, requested),
-  );
-  if (matching.length > 1)
-    throw new Error("Ambiguous namespace path in backup manifest.");
+  const matching = choices.filter(({ directory }) => under(directory, requested));
+  if (matching.length > 1) throw new Error("Ambiguous namespace path in backup manifest.");
   if (!matching.length && choices.length > 1) {
     throw new Error(
       "This backup has several plain namespaces; choose one as '<backup>/plain/<namespace>/ls'.",
@@ -1951,11 +1709,7 @@ const localRequest = async (text, options) => {
     const item = selected.find((candidate) => localFile(candidate) === target);
     if (!item) throw new Error("That file is not in the backup manifest.");
     await deliverEntry(
-      plainEntry(
-        item,
-        0,
-        async () => new Uint8Array(await readFile(localFile(item))),
-      ),
+      plainEntry(item, 0, async () => new Uint8Array(await readFile(localFile(item)))),
       options,
     );
     return true;
@@ -1963,20 +1717,12 @@ const localRequest = async (text, options) => {
   const entries = [...selected]
     .reverse()
     .map((item, index) =>
-      plainEntry(
-        item,
-        index,
-        async () => new Uint8Array(await readFile(localFile(item))),
-      ),
+      plainEntry(item, index, async () => new Uint8Array(await readFile(localFile(item)))),
     );
   const path = matching.length
     ? relative(choice.directory, requested).split(sep).join("/")
     : filePath;
-  await localNamespaceRequest(
-    entries,
-    `${path}${pathQuery ? `?${pathQuery}` : ""}`,
-    options,
-  );
+  await localNamespaceRequest(entries, `${path}${pathQuery ? `?${pathQuery}` : ""}`, options);
   return true;
 };
 
@@ -1990,15 +1736,10 @@ const send = async (space, site, options, filename) => {
   let metadata;
   if (options.upload !== null) {
     contents = await readInput(options.upload);
-    metadata = fileMetadata(
-      contents,
-      filename || (options.upload === "-" ? "" : options.upload),
-    );
+    metadata = fileMetadata(contents, filename || (options.upload === "-" ? "" : options.upload));
   } else {
     contents = await dataBytes(options);
-    const title = options.limited
-      ? ""
-      : defaultTextName(decoder.decode(contents));
+    const title = options.limited ? "" : defaultTextName(decoder.decode(contents));
     metadata = { kind: "text", title, size: contents.byteLength };
   }
   const status = await (await call(`${base}/views`)).json();
@@ -2055,9 +1796,7 @@ const rename = async (space, site, selector, given) => {
   const isText = entry.opened.metadata.kind === "text";
   let changes = isText ? { title: name } : { title: name, filename: name };
   if (isText && !name) {
-    const text = isLimited(entry.item)
-      ? ""
-      : decoder.decode(await contentsOf(entry));
+    const text = isLimited(entry.item) ? "" : decoder.decode(await contentsOf(entry));
     changes = { title: defaultTextName(text) };
   } else if (!name) {
     throw new Error("A file needs a name.");
@@ -2068,9 +1807,7 @@ const rename = async (space, site, selector, given) => {
       method: "POST",
       headers: {
         "X-Sealed-Metadata": header,
-        "If-Match": JSON.stringify(
-          entry.item.updatedAt ?? entry.item.createdAt,
-        ),
+        "If-Match": JSON.stringify(entry.item.updatedAt ?? entry.item.createdAt),
       },
     })
   ).json();
@@ -2091,10 +1828,8 @@ const rename = async (space, site, selector, given) => {
 
 const edit = async (space, site, selector, options) => {
   const entry = await findEntry(space, site, selector);
-  if (isLimited(entry.item))
-    throw new Error("An item with limited reads cannot be edited.");
-  if (entry.opened.metadata.kind !== "text")
-    throw new Error("Only texts can be edited.");
+  if (isLimited(entry.item)) throw new Error("An item with limited reads cannot be edited.");
+  if (entry.opened.metadata.kind !== "text") throw new Error("Only texts can be edited.");
   const contents = await dataBytes(options);
   const previous = decoder.decode(await contentsOf(entry));
   const title =
@@ -2107,9 +1842,7 @@ const edit = async (space, site, selector, options) => {
       method: "POST",
       headers: {
         "Content-Type": "application/octet-stream",
-        "If-Match": JSON.stringify(
-          entry.item.updatedAt ?? entry.item.createdAt,
-        ),
+        "If-Match": JSON.stringify(entry.item.updatedAt ?? entry.item.createdAt),
         "X-Sealed-Metadata": replacement.header,
       },
       body: replacement.body,
@@ -2179,8 +1912,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           viewId,
-          previousToken:
-            status.views.find((view) => view.active)?.token ?? null,
+          previousToken: status.views.find((view) => view.active)?.token ?? null,
           entries,
         }),
       })
@@ -2199,10 +1931,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
 
   // Items stay encrypted in backups, so they pass through as they are.
   if (path === "import" && sending && (method === "POST" || method === "PUT")) {
-    const body =
-      options.data !== null
-        ? await dataBytes(options)
-        : await readInput(options.upload);
+    const body = options.data !== null ? await dataBytes(options) : await readInput(options.upload);
     const response = await call(`${base}/import`, { method: "POST", body });
     return printJson(await response.json());
   }
@@ -2222,26 +1951,11 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   if (sending) {
     if (options.data !== null && path === "new" && method === "POST")
       return send(space, site, options);
-    if (
-      options.data !== null &&
-      second === "e" &&
-      !FIXED_PATHS.has(first) &&
-      !extra.length
-    ) {
+    if (options.data !== null && second === "e" && !FIXED_PATHS.has(first) && !extra.length) {
       return edit(space, site, first, options);
     }
-    if (
-      options.data !== null &&
-      second === "n" &&
-      !FIXED_PATHS.has(first) &&
-      !extra.length
-    ) {
-      return rename(
-        space,
-        site,
-        first,
-        decoder.decode(await dataBytes(options)),
-      );
+    if (options.data !== null && second === "n" && !FIXED_PATHS.has(first) && !extra.length) {
+      return rename(space, site, first, decoder.decode(await dataBytes(options)));
     }
     if (
       options.upload !== null &&
@@ -2251,9 +1965,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     ) {
       return send(space, site, options, path === "new" ? "" : first);
     }
-    throw new Error(
-      "Send texts with -d to <link>/new, files with -T to <link>/.",
-    );
+    throw new Error("Send texts with -d to <link>/new, files with -T to <link>/.");
   }
 
   if (path === "" && method === "GET") {
@@ -2273,23 +1985,15 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   if (path === "log" || path === "log.json") {
     return writeStdout(
       new Uint8Array(
-        await (
-          await call(`${base}/${path}`, undefined, { page: true })
-        ).arrayBuffer(),
+        await (await call(`${base}/${path}`, undefined, { page: true })).arrayBuffer(),
       ),
     );
   }
   if (first.endsWith(".json") && second === undefined && method === "GET") {
     const same = await lookUp(space, site, first);
-    const exact =
-      same &&
-      (same.item.id === first || same.opened?.metadata.filename === first);
+    const exact = same && (same.item.id === first || same.opened?.metadata.filename === first);
     if (!exact) {
-      const entry = await findEntry(
-        space,
-        site,
-        first.slice(0, -".json".length),
-      );
+      const entry = await findEntry(space, site, first.slice(0, -".json".length));
       return printJson(await describeEntry(entry, base));
     }
   }
@@ -2304,18 +2008,12 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   if (method === "DELETE" && second === undefined) {
     // The server cannot find an encrypted item by name.
     const entry = await findEntry(space, site, first);
-    return printJson(
-      await (
-        await call(`${base}/${entry.item.id}`, { method: "DELETE" })
-      ).json(),
-    );
+    return printJson(await (await call(`${base}/${entry.item.id}`, { method: "DELETE" })).json());
   }
   if ((method === "GET" || method === "POST") && second === "s") {
     // The item's key goes after the #, which the server never sees.
     const entry = await findEntry(space, site, first);
-    const url = (
-      await (await call(`${base}/${entry.item.id}/s`)).text()
-    ).trim();
+    const url = (await (await call(`${base}/${entry.item.id}/s`)).text()).trim();
     return console.log(`${url}#${entry.opened.keyText}`);
   }
   if (method === "GET" && second !== "s") {
@@ -2330,8 +2028,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
 // ============================================================================
 
 const sharedRequest = async ({ base, suffix, keyText }, options) => {
-  if (options.method !== "GET")
-    throw new Error("A shared item can only be read.");
+  if (options.method !== "GET") throw new Error("A shared item can only be read.");
   await requireProtocol(base);
   const item = await (await call(`${base}.json`)).json();
   const opened = await openSharedItem(keyText, item.metadata, item.size);
@@ -2350,13 +2047,8 @@ const sharedRequest = async ({ base, suffix, keyText }, options) => {
       }),
     );
   }
-  if (!["", "/c", "/d"].includes(suffix))
-    throw new Error(`Unknown path "${suffix}".`);
-  return deliverEntry(
-    entry,
-    options,
-    suffix ? suffix.slice(1) : base.split("/").pop(),
-  );
+  if (!["", "/c", "/d"].includes(suffix)) throw new Error(`Unknown path "${suffix}".`);
+  return deliverEntry(entry, options, suffix ? suffix.slice(1) : base.split("/").pop());
 };
 
 /** Every entry of a view, opened: encrypted ones with the key each envelope holds. */
@@ -2366,12 +2058,8 @@ const openView = async (base, keyText) => {
     view.entries.map(async ({ url, item, envelope }, index) => {
       const contentUrl = `${new URL(base).origin}${url}/c`;
       const id = url.split("/").pop();
-      if (item.kind !== "sealed")
-        return plainEntry({ ...item, id }, index, contentUrl);
-      if (!keyText)
-        throw new Error(
-          "Incomplete shared view link: missing the key after #.",
-        );
+      if (item.kind !== "sealed") return plainEntry({ ...item, id }, index, contentUrl);
+      if (!keyText) throw new Error("Incomplete shared view link: missing the key after #.");
       const itemKey = await openViewEntry(view.viewId, keyText, envelope);
       return {
         number: index + 1,
@@ -2384,10 +2072,10 @@ const openView = async (base, keyText) => {
   return { view, entries };
 };
 
-/** As in a namespace: a position (1 is the first) or the entry's own token. */
+/** As in a namespace: a position (1 is the first, 0 the last) or the entry's own token. */
 const viewEntry = (entries, selector) => {
-  const entry = /^[1-9][0-9]*$/.test(selector)
-    ? entries[Number(selector) - 1]
+  const entry = /^(?:0|[1-9][0-9]*)$/.test(selector)
+    ? entryAt(entries, selector)
     : entries.find(({ item }) => item.id === selector);
   if (!entry) throw new Error(`No item "${selector}" in this view.`);
   return entry;
@@ -2400,8 +2088,7 @@ const viewEntryLink = (entry) => {
 };
 
 const viewRequest = async ({ base, suffix, keyText }, options) => {
-  if (options.method !== "GET")
-    throw new Error("A shared view can only be read.");
+  if (options.method !== "GET") throw new Error("A shared view can only be read.");
   await requireProtocol(base);
   const { view, entries } = await openView(base, keyText);
   const [path, query = ""] = suffix.split("?", 2);
@@ -2479,8 +2166,7 @@ const watchLive = async (base, nameOf) => {
   let pending = [];
   const names = new Map();
   const named = async (item) => {
-    const key =
-      item.metadata ?? `${item.id}/${item.name ?? item.filename ?? ""}`;
+    const key = item.metadata ?? `${item.id}/${item.name ?? item.filename ?? ""}`;
     if (!names.has(key)) names.set(key, (await nameOf(item)) || "-");
     return names.get(key);
   };
@@ -2498,10 +2184,8 @@ const watchLive = async (base, nameOf) => {
       for (const [id, now] of [...seen].reverse()) {
         const before = known.get(id);
         if (!before) print(`new ${id} ${now.name}`);
-        else if (before.createdAt !== now.createdAt)
-          print(`moved ${id} ${now.name}`);
-        else if (before.updatedAt !== now.updatedAt)
-          print(`changed ${id} ${now.name}`);
+        else if (before.createdAt !== now.createdAt) print(`moved ${id} ${now.name}`);
+        else if (before.updatedAt !== now.updatedAt) print(`changed ${id} ${now.name}`);
       }
       for (const id of known.keys()) if (!seen.has(id)) print(`gone ${id}`);
     }
@@ -2533,8 +2217,7 @@ const watchLive = async (base, nameOf) => {
       };
       const before = known.get(id);
       if (!before) print(`new ${id} ${now.name}`);
-      else if (before.createdAt !== now.createdAt)
-        print(`moved ${id} ${now.name}`);
+      else if (before.createdAt !== now.createdAt) print(`moved ${id} ${now.name}`);
       else if (before.updatedAt !== now.updatedAt || before.name !== now.name)
         print(`changed ${id} ${now.name}`);
       known.set(id, now);
@@ -2552,26 +2235,19 @@ const watchLive = async (base, nameOf) => {
     await new Promise((resolve) => {
       const socket = new WebSocket(
         address,
-        accessKey
-          ? { headers: { authorization: `Bearer ${accessKey}` } }
-          : undefined,
+        accessKey ? { headers: { authorization: `Bearer ${accessKey}` } } : undefined,
       );
       let ping = null;
       let handled = Promise.resolve();
       socket.addEventListener("open", () => {
         delay = 1_000;
-        ping = setInterval(
-          () => socket.send(live.ping),
-          live.pingSeconds * 1000,
-        );
+        ping = setInterval(() => socket.send(live.ping), live.pingSeconds * 1000);
       });
       socket.addEventListener("message", (event) => {
         if (event.data === live.pong) return;
         const message = JSON.parse(String(event.data));
         if (message.type === "ready") {
-          handled = handled
-            .then(bootstrap)
-            .catch((error) => console.error(error.message));
+          handled = handled.then(bootstrap).catch((error) => console.error(error.message));
         } else if (message.type === "change") {
           if (revision < 0) pending.push(message);
           else
@@ -2598,11 +2274,7 @@ const watchLive = async (base, nameOf) => {
 
 const plainRequest = async ({ url }, options) => {
   const watched = url.replace(/\/live\/?$/, "");
-  if (
-    options.method === "GET" &&
-    watched !== url &&
-    (await isNamespace(watched))
-  ) {
+  if (options.method === "GET" && watched !== url && (await isNamespace(watched))) {
     return watchLive(watched, (item) => item.name ?? item.filename ?? "");
   }
   // The bare namespace is a page; here it lists the items, like e#<name>.
@@ -2611,9 +2283,7 @@ const plainRequest = async ({ url }, options) => {
     if (options.remoteName) {
       const items = await (await call(`${base}/ls`)).json();
       return saveAll(
-        items.map((item, index) =>
-          plainEntry(item, index, `${base}/${item.id}`),
-        ),
+        items.map((item, index) => plainEntry(item, index, `${base}/${item.id}`)),
         options,
       );
     }
@@ -2658,15 +2328,9 @@ const plainRequest = async ({ url }, options) => {
     try {
       error = JSON.parse(decoder.decode(bytes))?.error ?? null;
     } catch {}
-    throw new Error(
-      await explainFailure(url, error ?? `Server error (${response.status}).`),
-    );
+    throw new Error(await explainFailure(url, error ?? `Server error (${response.status}).`));
   }
-  if (
-    /^application\/json/.test(type) &&
-    options.output === null &&
-    !options.remoteName
-  ) {
+  if (/^application\/json/.test(type) && options.output === null && !options.remoteName) {
     const text = await response.text();
     try {
       return printJson(JSON.parse(text));
@@ -2728,8 +2392,7 @@ const MEDIA_HELP_SECTIONS = [
   ],
 ];
 
-const mediaHelp = (stream) =>
-  renderHelp(stream, MEDIA_HELP_INTRO, MEDIA_HELP_SECTIONS);
+const mediaHelp = (stream) => renderHelp(stream, MEDIA_HELP_INTRO, MEDIA_HELP_SECTIONS);
 
 /** A player reads many times. */
 const refuseLimited = (item) => {
@@ -2748,12 +2411,7 @@ const plainPlayable = (item, contentUrl) => {
     mime: item.mime ?? "application/octet-stream",
     size: item.size,
     fetchParts: (range) =>
-      call(
-        contentUrl,
-        range
-          ? { headers: { Range: `bytes=${range.start}-${range.end}` } }
-          : {},
-      ),
+      call(contentUrl, range ? { headers: { Range: `bytes=${range.start}-${range.end}` } } : {}),
   };
 };
 
@@ -2779,20 +2437,11 @@ const playable = async (link) => {
     opened = await openSharedItem(target.keyText, item.metadata, item.size);
     contentUrl = `${target.base}/c`;
   } else if (target.kind === "view") {
-    const selector = /^\/([^/]+?)(?:\/[cd])?$/.exec(
-      target.suffix.split("?")[0],
-    );
-    if (!selector)
-      throw new Error(
-        "serve and play take one item: <site>/v/<token>#<key>/<item>.",
-      );
+    const selector = /^\/([^/]+?)(?:\/[cd])?$/.exec(target.suffix.split("?")[0]);
+    if (!selector) throw new Error("serve and play take one item: <site>/v/<token>#<key>/<item>.");
     await requireProtocol(target.base);
-    const entry = viewEntry(
-      (await openView(target.base, target.keyText)).entries,
-      selector[1],
-    );
-    if (!entry.opened.bodyKey)
-      return plainPlayable(entry.item, entry.contentUrl);
+    const entry = viewEntry((await openView(target.base, target.keyText)).entries, selector[1]);
+    if (!entry.opened.bodyKey) return plainPlayable(entry.item, entry.contentUrl);
     ({ item, opened, contentUrl } = entry);
   } else {
     await requireProtocol(`${target.site}/e`);
@@ -2803,9 +2452,7 @@ const playable = async (link) => {
       extra.length ||
       !["c", "d", undefined].includes(second)
     ) {
-      throw new Error(
-        "serve and play take one item's link: <site>/e#<name>/<item>.",
-      );
+      throw new Error("serve and play take one item's link: <site>/e#<name>/<item>.");
     }
     const space = await openSealedSpace(target.name);
     const entry = await findEntry(space, target.site, first);
@@ -2846,9 +2493,7 @@ const playRange = (header, size) => {
   if (!match || (!match[1] && !match[2])) return null;
   if (!match[1]) {
     const length = Math.min(Number(match[2]), size);
-    return length > 0
-      ? { start: size - length, end: size - 1 }
-      : "unsatisfiable";
+    return length > 0 ? { start: size - length, end: size - 1 } : "unsatisfiable";
   }
   const start = Number(match[1]);
   const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
@@ -2870,21 +2515,15 @@ const serveMedia = async (media, port = 0) => {
     }
     const range = playRange(request.headers.range, media.size);
     if (range === "unsatisfiable") {
-      response
-        .writeHead(416, { "Content-Range": `bytes */${media.size}` })
-        .end();
+      response.writeHead(416, { "Content-Range": `bytes */${media.size}` }).end();
       return;
     }
     const headers = {
       "Content-Type": media.mime,
-      "Content-Length": String(
-        range ? range.end - range.start + 1 : media.size,
-      ),
+      "Content-Length": String(range ? range.end - range.start + 1 : media.size),
       "Accept-Ranges": "bytes",
       "Cache-Control": "no-store",
-      ...(range
-        ? { "Content-Range": `bytes ${range.start}-${range.end}/${media.size}` }
-        : {}),
+      ...(range ? { "Content-Range": `bytes ${range.start}-${range.end}/${media.size}` } : {}),
     };
     if (request.method === "HEAD") {
       response.writeHead(range ? 206 : 200, headers).end();
@@ -2952,17 +2591,10 @@ const parseMediaArgs = (args) => {
     else if (arg.startsWith("-"))
       throw new Error(`Unknown option ${arg}.\n\n${mediaHelp(process.stderr)}`);
     else if (link === null) link = arg;
-    else
-      throw new Error(
-        `Unexpected "${arg}": one link, then -- before the player's options.`,
-      );
+    else throw new Error(`Unexpected "${arg}": one link, then -- before the player's options.`);
   }
   if (!link) throw new Error(mediaHelp(process.stderr));
-  if (
-    !Number.isInteger(options.port) ||
-    options.port < 0 ||
-    options.port > 65_535
-  ) {
+  if (!Number.isInteger(options.port) || options.port < 0 || options.port > 65_535) {
     throw new Error("--port takes a number from 0 to 65535.");
   }
   return { link, options, rest };
@@ -2975,9 +2607,7 @@ const mediaCommand = async (command, args) => {
   if (command === "serve") {
     // The address alone on standard output, for $(…).
     console.log(address);
-    console.error(
-      `Serving ${media.filename} (${formatBytes(media.size)}); Ctrl+C stops.`,
-    );
+    console.error(`Serving ${media.filename} (${formatBytes(media.size)}); Ctrl+C stops.`);
     return;
   }
   const { spawn } = await import("node:child_process");
@@ -3025,12 +2655,9 @@ const main = async (args) => {
     }
     if (await localRequest(parsed.link, parsed.options)) return;
     const target = parseLink(parsed.link);
-    if (target.kind === "sealed")
-      return await sealedRequest(target, parsed.options);
-    if (target.kind === "shared")
-      return await sharedRequest(target, parsed.options);
-    if (target.kind === "view")
-      return await viewRequest(target, parsed.options);
+    if (target.kind === "sealed") return await sealedRequest(target, parsed.options);
+    if (target.kind === "shared") return await sharedRequest(target, parsed.options);
+    if (target.kind === "view") return await viewRequest(target, parsed.options);
     return await plainRequest(target, parsed.options);
   } catch (error) {
     console.error(error.message);

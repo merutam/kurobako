@@ -622,6 +622,13 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(await (await call(`/${ns}/report.pdf`)).text()).toBe("first pdf");
       expect(await (await call(`/${ns}/${report.id}`)).text()).toBe("first pdf");
       expect(await (await call(`/${ns}/my%20note`)).text()).toBe("a note");
+      // 0 is the oldest, wherever 1 is the newest.
+      expect(await (await call(`/${ns}/1`)).text()).toBe("a note");
+      expect(await (await call(`/${ns}/0`)).text()).toBe("first pdf");
+      expect(await json<FileItem & { position: number }>(`/${ns}/0.json`)).toMatchObject({
+        id: report.id,
+        position: 4,
+      });
       expect((await call(`/${ns}/report.pdf/d`)).headers.get("content-disposition")).toContain(
         "report.pdf",
       );
@@ -638,6 +645,10 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await call(`/${ns}/report.pdf`, { method: "DELETE" })).status).toBe(200);
       expect(await (await call(`/${ns}/report.pdf`)).text()).toBe("first pdf");
       expect((await call(`/${ns}/missing.txt`)).status).toBe(404);
+      expect((await call(`/${ns}/0`, { method: "DELETE" })).status).toBe(200);
+      expect((await call(`/${ns}/${report.id}`)).status).toBe(404);
+      expect(await (await call(`/${ns}/0`)).text()).toBe("{}");
+      expect((await call(`/${fresh()}/0`)).status).toBe(404);
     });
 
     test("names texts by their start, and finds items by the start of a name", async () => {

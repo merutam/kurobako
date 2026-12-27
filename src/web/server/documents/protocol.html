@@ -124,7 +124,7 @@
   <code>&lt;item&gt;</code> is an item, given as any of:
 </p>
 <ul>
-  <li>its position, <code>1</code> being the newest;</li>
+  <li>its position, <code>1</code> being the newest and <code>0</code> the oldest;</li>
   <li>its six-letter ID;</li>
   <li>
     in a plain namespace, its name or the start of it, ignoring case:
@@ -287,9 +287,10 @@
       <tr>
         <td><code>GET /v/&lt;token&gt;/&lt;item&gt;</code></td>
         <td>
-          one entry, by position (<code>1</code> is the first) or share
-          token, with <code>/c</code>, <code>/d</code>, <code>.json</code>
-          and <code>/s</code> as in a namespace
+          one entry, by position (<code>1</code> is the first,
+          <code>0</code> the last) or share token, with <code>/c</code>,
+          <code>/d</code>, <code>.json</code> and <code>/s</code> as in a
+          namespace
         </td>
       </tr>
     </tbody>

@@ -73,8 +73,8 @@ export const createViews = ({
   };
 
   /**
-   * One entry, by position (1 is the first) or by its link's token, as a
-   * namespace finds its items. Only its own share link is made.
+   * One entry, by position (1 is the first, 0 the last) or by its link's token,
+   * as a namespace finds its items. Only its own share link is made.
    */
   const entry = async (text: string, visitor: AccessEvent, selector: string) => {
     const token = readShareToken(text);
@@ -84,8 +84,8 @@ export const createViews = ({
     const view = await namespace(ref).viewContents(token, visitor);
     if (!view) return null;
     const entries = view.entries as { item: StoredItem; envelope?: string }[];
-    const index = /^[1-9]\d{0,5}$/.test(selector)
-      ? Number(selector) - 1
+    const index = /^(?:0|[1-9]\d{0,5})$/.test(selector)
+      ? (Number(selector) || entries.length) - 1
       : await indexOfShare(entries, ref, selector);
     const found = entries[index];
     if (!found) return null;

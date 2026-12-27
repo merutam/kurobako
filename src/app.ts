@@ -17,7 +17,8 @@
 //   GET    /<ns>/live         a WebSocket with every change
 //
 // /k/mcp offers plain namespaces to assistants (http/mcp.ts).
-// Encrypted namespaces live at /e/<id>. <item> is a position (1 is the newest), an ID or a name.
+// Encrypted namespaces live at /e/<id>. <item> is a position (1 is the newest, 0 the
+// oldest), an ID or a name.
 import { Hono } from "hono";
 import type { WebAssets } from "./assets";
 import type { AppConfig } from "./config";

@@ -181,6 +181,7 @@ describe("bun server", () => {
 
     // Items by position: 1 is the newest. Reading a burn-after-reading item consumes it.
     expect(await k(`${link}/2`)).toBe("first text");
+    expect(await k(`${link}/0`)).toBe("first text");
     expect(await k(`${link}/2/c`)).toBe("first text");
     expect(await k(`${link}/1`)).toBe("second text");
     expect(JSON.parse(await k(`${link}/ls`))).toHaveLength(1);
@@ -508,6 +509,7 @@ describe("bun server", () => {
     };
     expect((await raw(`${second.url}/1`)).out).toBe("three");
     expect((await raw(`${second.url}/3/c`)).out).toBe("one");
+    expect((await raw(`${second.url}/0`)).out).toBe("one");
     const details = await k(`${second.url}/2.json`);
     expect(details).toMatchObject({ position: 2, text: "two" });
     expect(details.shareUrl).toMatch(

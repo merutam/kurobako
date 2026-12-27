@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-// <item> is a position (1 is the newest), an ID or a name, tried in that
-// order. Mounted after the namespace's fixed paths (ls, new, log, live) so they always win.
+// <item> is a position (1 is the newest, 0 the oldest), an ID or a name,
+// tried in that order. Mounted after the namespace's fixed paths (ls, new, log,
+// live) so they always win.
 import { Hono } from "hono";
 import { nameOf, publicItem, type StoredItem } from "../domain/model";
 import type { ItemRef } from "../domain/namespace";
