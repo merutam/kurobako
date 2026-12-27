@@ -1243,3 +1243,48 @@ test("what is pressed stays under the finger when an item comes, and still answe
   // Then it goes where it belongs.
   await expect.poll(async () => (await more.boundingBox())?.x).toBeGreaterThan(place.x + 100);
 });
+
+test("holding a card chooses it without the phone's own menu; a picture opened whole keeps it", async ({
+  browser,
+}) => {
+  const phone = await browser.newContext({ viewport: PHONE, hasTouch: true });
+  const page = await phone.newPage();
+  const box = fresh();
+  await fetch(`${SITE}/${box}`, {
+    method: "POST",
+    headers: { "X-Filename": "praia.png" },
+    body: new Uint8Array(png),
+  });
+  await page.goto(`${SITE}/${box}`);
+  await expect(page.locator("li img")).toHaveCount(1);
+  /** What a phone does to what is held: its menu comes a little after the choosing began. */
+  const hold = (selector: string, pointerType: string) =>
+    page.evaluate(
+      async ([selector, pointerType]) => {
+        const target = document.querySelector(selector as string) as Element;
+        const { x, y, width, height } = target.getBoundingClientRect();
+        const at = { clientX: x + width / 2, clientY: y + height / 2, bubbles: true };
+        const pointer = { ...at, pointerId: 7, isPrimary: true, pointerType };
+        target.dispatchEvent(new PointerEvent("pointerdown", pointer));
+        await new Promise((resolve) => setTimeout(resolve, 520));
+        const under = document.querySelector(selector as string) as Element;
+        const menu = new MouseEvent("contextmenu", { ...at, cancelable: true });
+        under.dispatchEvent(menu);
+        under.dispatchEvent(new PointerEvent("pointercancel", pointer));
+        return menu.defaultPrevented ? "none" : "its own";
+      },
+      [selector, pointerType],
+    );
+  expect(await hold("main li button", "touch")).toBe("none");
+  await expect(page.getByText("1 selected")).toBeVisible();
+  // While choosing, too.
+  expect(await hold("main li button", "touch")).toBe("none");
+  await button(page, "Cancel selection").click();
+  await button(page, "Open praia.png").click();
+  await expect(page.getByRole("dialog").getByRole("img")).toBeVisible();
+  expect(await hold("dialog img", "touch")).toBe("its own");
+  await button(page, "Close", true).click();
+  // A mouse's right button.
+  expect(await hold("main li button", "mouse")).toBe("its own");
+  await phone.close();
+});

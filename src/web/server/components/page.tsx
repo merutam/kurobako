@@ -17,6 +17,7 @@ export const Page = ({
   title,
   description,
   markdown,
+  canonical,
   className,
   entry = "home",
   scripts = [],
@@ -32,6 +33,8 @@ export const Page = ({
   description?: string;
   /** Where the same is as Markdown. */
   markdown?: string;
+  /** Its path, for a page search engines list: the site may answer at several addresses. */
+  canonical?: string;
   className?: string;
   /** Of the app: what draws the side, and more on some pages. */
   entry?: string;
@@ -51,6 +54,9 @@ export const Page = ({
     <head>
       <Head site={site} title={title} />
       {description ? <meta name="description" content={description} /> : null}
+      {canonical && site.publicUrl ? (
+        <link rel="canonical" href={`${site.publicUrl}${site.basePath}${canonical}`} />
+      ) : null}
       {markdown ? <link rel="alternate" type="text/markdown" href={markdown} /> : null}
       {noIndex ? <meta name="robots" content="noindex" /> : null}
       {[stylesOf(entry), ...(text ? [TEXT_STYLES] : [])].map((styles) => (
@@ -110,6 +116,7 @@ export type Section = { id: string; title: string; under: boolean };
 export const DocumentPage = ({
   site,
   title,
+  path,
   text,
   heading,
   sections,
@@ -117,13 +124,14 @@ export const DocumentPage = ({
 }: {
   site: SiteView;
   title: string;
+  path: string;
   /** Where the same is as Markdown. */
   text: string;
   heading: string;
   sections: readonly Section[];
   children: Child;
 }) => (
-  <Page site={site} title={title} markdown={text} text>
+  <Page site={site} title={title} markdown={text} canonical={path} text>
     <main class="main text docs">
       <div>
         <Titled title={heading} formats={{ md: text }} />

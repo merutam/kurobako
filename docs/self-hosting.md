@@ -74,7 +74,7 @@ keys in `environmentFile`. The SQLite files are in `/var/lib/kurobako`.
 
 ## Cloudflare Workers
 
-Set `account_id`, `routes` and `bucket_name` in `wrangler.jsonc`, then:
+Set `account_id`, `routes`, `bucket_name` and `PUBLIC_URL` in `wrangler.jsonc`, then:
 
 ```sh
 bunx wrangler secret put ADMIN_KEY   # optional
@@ -167,12 +167,13 @@ beyond a platform's limits are refused at start.
 | `ACCESS_KEY` | unset | makes the instance private; 16 characters or more |
 | `PUBLIC_SHARES` | `true` | in a private instance, whether share links still open |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | unset | push notifications; `bun ops/vapid.ts` makes the pair (keep it) |
+| `PUBLIC_URL` | unset | the site's address, e.g. `https://box.example`: the one search engines show and, self-hosted, share links carry |
 | `BASE_PATH` | unset | e.g. `/k`, to share a domain with another site |
 
 Also: `EMPTY_NAMESPACE_TTL_SECONDS`, `MAX_LIVE_CONNECTIONS`,
 `ADMIN_SESSION_HOURS`, `ACCESS_SESSION_DAYS`, `MAX_PUSH_SUBSCRIPTIONS`,
 `VAPID_SUBJECT`; and, self-hosted only, `DATA_DIR`, `HOST`, `PORT`,
-`PUBLIC_URL`, `SQLITE_MAX_OPEN`, `SQLITE_IDLE_SECONDS` and `CLIENT_DIR` (the pages'
+`SQLITE_MAX_OPEN`, `SQLITE_IDLE_SECONDS` and `CLIENT_DIR` (the pages'
 scripts made ahead, which the container and the Nix package set themselves).
 
 ### A private instance

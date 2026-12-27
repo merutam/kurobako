@@ -3,6 +3,7 @@
 
 .tile {
   position: relative;
+  -webkit-touch-callout: none;
   display: grid;
   grid-template: minmax(0, 1fr) 40px / minmax(0, 1fr) 44px;
   align-items: center;
@@ -51,7 +52,6 @@
   flex-direction: column;
   /* Held, it is chosen, not its words. */
   user-select: none;
-  -webkit-touch-callout: none;
 
   &:active {
     background: rgba(0, 0, 0, 0.08);

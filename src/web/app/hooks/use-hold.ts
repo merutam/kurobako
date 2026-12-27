@@ -47,10 +47,6 @@ export const useHold = (onHold: (() => void) | null) => {
           onPointerUp: cancel,
           onPointerLeave: cancel,
           onPointerCancel: cancel,
-          // A phone's own menu for what is held; a mouse keeps its right button's.
-          onContextMenu: (event: MouseEvent) => {
-            if (from.current || holding.current) event.preventDefault();
-          },
         }
       : {},
   };

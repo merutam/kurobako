@@ -86,6 +86,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
       title="Kurobako · Online clipboard for text and files"
       description={`An online clipboard. ${ABOUT}`}
       markdown={`${basePath}${HOME_TEXT_PATH}`}
+      canonical="/"
       className="home"
       config
     >

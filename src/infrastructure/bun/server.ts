@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { S3Client, type Server } from "bun";
 import { createApp } from "../../app";
 import { ASSETS_PATH, ICON_FILES, isAssetPath, isFixedFile, loadAssets } from "../../assets";
-import { type AppConfig, loadConfig } from "../../config";
+import { type AppConfig, loadConfig, publicUrlOf } from "../../config";
 import type { BlobStore } from "../../domain/host";
 import { sitePath } from "../../domain/routing";
 import { firstValue } from "../../domain/visits";
@@ -197,7 +197,7 @@ if (import.meta.main) {
     port: Number(env.PORT || 3000),
     hostname: env.HOST || "0.0.0.0",
     clientIpHeader: env.CLIENT_IP_HEADER?.toLowerCase() || null,
-    publicUrl: env.PUBLIC_URL ? new URL(env.PUBLIC_URL).origin : null,
+    publicUrl: publicUrlOf(env),
     maxOpenDatabases: positiveInteger("SQLITE_MAX_OPEN", 1000),
     databaseIdleMs: positiveInteger("SQLITE_IDLE_SECONDS", 60) * 1000,
   });

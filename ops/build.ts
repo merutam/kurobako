@@ -17,6 +17,7 @@ import {
   STATIC_PAGES,
   siteViewOf,
 } from "../src/assets";
+import { publicUrlOf } from "../src/config";
 import { bundle, pageSizes } from "../src/web/client/build";
 import { STATIC_PAGE_FILES } from "../src/web/server/documents";
 
@@ -63,13 +64,15 @@ const wrangler = await Bun.file(join(root, "wrangler.jsonc")).text();
 const devVars = Bun.file(join(root, ".dev.vars"));
 const local =
   process.env.WRANGLER_COMMAND === "dev" && (await devVars.exists()) ? await devVars.text() : "";
-const basePath = (/^\s*BASE_PATH\s*=\s*["']?([^"'#\r\n]*)/m.exec(local) ??
-  /"BASE_PATH":\s*"([^"]*)"/.exec(wrangler))?.[1]?.trim();
+const settingOf = (name: string) =>
+  (new RegExp(`^\\s*${name}\\s*=\\s*["']?([^"'#\\r\\n]*)`, "m").exec(local) ??
+    new RegExp(`"${name}":\\s*"([^"]*)"`).exec(wrangler))?.[1]?.trim();
+const basePath = settingOf("BASE_PATH");
 if (basePath) {
   console.log(`BASE_PATH is ${basePath}: the Worker renders the documents.`);
 } else {
   const assets = await loadAssets(async () => JSON.stringify(manifest));
-  const site = siteViewOf(assets, "", null);
+  const site = siteViewOf(assets, "", null, publicUrlOf({ PUBLIC_URL: settingOf("PUBLIC_URL") }));
   for (const page of STATIC_PAGES) {
     for (const [path, body] of Object.entries(STATIC_PAGE_FILES[page](site))) {
       await write(join(dist, path), body);

@@ -61,8 +61,10 @@ export const siteViewOf = (
   assets: WebAssets,
   basePath: string,
   publicConfig: unknown,
+  publicUrl: string | null = null,
 ): SiteView => ({
   basePath,
+  publicUrl,
   manifest: assets.manifest,
   version: assets.version,
   appVersion: `${assets.version} (build ${assets.manifest.build})`,

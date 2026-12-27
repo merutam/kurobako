@@ -34,6 +34,8 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - An item's bare address never spends a read, since previews and scripts follow
   links: `serveItem`'s `closed` answers with a page (`server/limited.tsx`). `/c`
   and `/d` open it; a `HEAD` never does.
+- Search engines list the home page and the documents alone (`INDEXED_PATHS`): any
+  other answer has `X-Robots-Tag: noindex`, as a box's link may end up in public.
 - The documents are Markdown (`server/documents/*.md`), served as they are at
   their address with `.md` and made HTML by `server/markdown.ts`, which knows only
   what they use. On Cloudflare, `ops/build.ts` does it once.

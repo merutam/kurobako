@@ -24,6 +24,8 @@ export const SHARED_PATH = "/.i";
 export const VIEW_PATH = "/.v";
 /** A client of another version cannot open this server's encrypted items (k.mjs: PROTOCOL). */
 export const PROTOCOL_VERSION = 9;
+/** What search engines may list. The rest is what people keep here, or the same for a program. */
+export const INDEXED_PATHS: readonly string[] = ["/", PROTOCOL_PATH, CLIENTS_PATH, LICENSES_PATH];
 /** These are not part of the protocol. */
 export const ADMIN_PATH = "/.admin";
 export const MCP_PATH = "/.mcp";

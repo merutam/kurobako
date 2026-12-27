@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import packageJson from "../../package.json";
-import { defined } from "../support";
+import { defined, type Item } from "../support";
 import type { Harness } from "./index";
-import type { PublicConfig, Tools } from "./tools";
+import { type PublicConfig, parse, type Tools } from "./tools";
 
 export const siteTests = (harness: Harness, tools: Tools) => {
   const { describe, test, expect, call, config, adminKey } = harness;
-  const { json, sendText, fresh } = tools;
+  const { json, sendText, shareLink, fresh } = tools;
   describe("live updates", () => {
     test("require a WebSocket upgrade", async () => {
       expect((await call(`/${fresh()}.live`)).status).toBe(426);
@@ -110,6 +110,37 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       expect(home).toContain("# Kurobako");
       expect(home).toContain("(/.clients.md)");
       expect(await (await call("/")).text()).toContain('href="/.home.md"');
+    });
+
+    test("search engines list the home page and the documents, never what people keep", async () => {
+      const ns = fresh();
+      const { id } = await parse<Item>(sendText(ns, "private words"));
+      const share = await shareLink(`/${ns}/${id}/s`);
+      const robots = async (path: string) => (await call(path)).headers.get("x-robots-tag");
+      for (const path of ["/", "/.protocol", "/.clients", "/.licenses"]) {
+        expect(await robots(path), path).toBeNull();
+        expect(await (await call(path)).text(), path).not.toContain('content="noindex"');
+      }
+      for (const path of [
+        `/${ns}`,
+        `/${ns}.md`,
+        `/${ns}.json`,
+        `/${ns}.log`,
+        `/${ns}.zip`,
+        `/${ns}/1`,
+        `/${ns}/1/c`,
+        `/${ns}/1.json`,
+        share,
+        `${share}/c`,
+        "/.e",
+        "/.home.md",
+        "/.nothing",
+      ]) {
+        expect(await robots(path), path).toBe("noindex");
+      }
+      expect(await (await call(`/${ns}`)).text()).toContain(
+        '<meta name="robots" content="noindex"/>',
+      );
     });
 
     test("controls are words: decorative marks are hidden from assistive technology", async () => {

@@ -26,7 +26,7 @@ import type { WebAssets } from "./assets";
 import type { AppConfig } from "./config";
 import { DomainError } from "./domain/errors";
 import { logError } from "./domain/log";
-import { ADMIN_PATH, sitePath } from "./domain/routing";
+import { ADMIN_PATH, INDEXED_PATHS, sitePath } from "./domain/routing";
 import { accessGuard, accessRoutes } from "./http/access";
 import { adminGuard, adminRoutes } from "./http/admin";
 import { archiveRoutes } from "./http/archives";
@@ -104,6 +104,7 @@ export const createApp = (config: AppConfig, assets: WebAssets, platform: Platfo
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       if (!response.headers.has(name)) response.headers.set(name, value);
     }
+    if (!INDEXED_PATHS.includes(c.req.path)) response.headers.set("X-Robots-Tag", "noindex");
     c.res = response;
   });
 

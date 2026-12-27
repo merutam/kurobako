@@ -716,3 +716,20 @@ test("a long text streamed to storage keeps its preview, sent or edited", async 
     expect(after?.preview.startsWith("edited words")).toBe(true);
   });
 });
+
+test("the pages search engines list name the site's one address", async () => {
+  await withServer({ BASE_PATH: "/box", PUBLIC_URL: "https://site.example/" }, async (base) => {
+    for (const [path, canonical] of [
+      ["/box/", "https://site.example/box/"],
+      ["/box/.clients", "https://site.example/box/.clients"],
+    ]) {
+      const page = await (await fetch(`${base}${path}`)).text();
+      expect(page).toContain(`<link rel="canonical" href="${canonical}"/>`);
+    }
+    expect(await (await fetch(`${base}/box/notes`)).text()).not.toContain("canonical");
+  });
+  await withServer({}, async (base) => {
+    expect(await (await fetch(`${base}/`)).text()).not.toContain("canonical");
+  });
+  expect(() => loadConfig({ PUBLIC_URL: "not an address" })).toThrow(/PUBLIC_URL/);
+});

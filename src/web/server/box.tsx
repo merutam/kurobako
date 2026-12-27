@@ -26,13 +26,11 @@ export type ListedItem = {
 export const BoxPage = ({
   site,
   title,
-  noIndex = false,
   text,
   queue,
 }: {
   site: SiteView;
   title: string;
-  noIndex?: boolean;
   /** Where the same is as Markdown. */
   text?: string;
   queue: { items: ReadonlyArray<ListedItem & { id: string }>; revision: number } | null;
@@ -41,7 +39,7 @@ export const BoxPage = ({
     <head>
       <Head site={site} title={title} />
       {text ? <link rel="alternate" type="text/markdown" href={text} /> : null}
-      {noIndex ? <meta name="robots" content="noindex" /> : null}
+      <meta name="robots" content="noindex" />
       <link rel="stylesheet" href={assetUrl(site, entryOf(site, stylesOf("box")).file)} />
       <Scripts site={site} entries={["box"]} first />
       <ScriptData id="config" value={site.publicConfig} />

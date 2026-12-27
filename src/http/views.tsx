@@ -171,7 +171,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
     const queue = { items: listed(view), revision: 0 };
     return pageView(
       c,
-      renderPage(<BoxPage site={siteView} title="Shared view · Kurobako" noIndex queue={queue} />),
+      renderPage(<BoxPage site={siteView} title="Shared view · Kurobako" queue={queue} />),
     );
   });
   return app;

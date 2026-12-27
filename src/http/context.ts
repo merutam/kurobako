@@ -126,7 +126,7 @@ export const createContext = (config: AppConfig, assets: WebAssets, platform: Pl
     live: LIVE,
   };
 
-  const siteView = siteViewOf(assets, config.basePath, publicConfig);
+  const siteView = siteViewOf(assets, config.basePath, publicConfig, config.publicUrl);
   const { appVersion } = siteView;
   const page = (c: AppContext, html: string) => {
     c.header("Cache-Control", "no-cache");

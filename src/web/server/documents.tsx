@@ -59,6 +59,7 @@ const Document = ({ site, path }: { site: SiteView; path: DocumentPath }) => {
     <DocumentPage
       site={site}
       title={`${title} · Kurobako`}
+      path={path}
       text={`${site.basePath}${path}.md`}
       heading={title}
       sections={sections}

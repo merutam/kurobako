@@ -14,3 +14,8 @@
   Cross-Origin-Resource-Policy: same-origin
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+
+# As the Worker says of all but the home page and the documents (INDEXED_PATHS in
+# src/domain/routing.ts): their Markdown is the same words again.
+/*.md
+  X-Robots-Tag: noindex

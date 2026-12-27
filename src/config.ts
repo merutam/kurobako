@@ -6,6 +6,8 @@ import { type PushConfig, vapidKeyProblem } from "./domain/push";
 export type AppConfig = {
   /** A path such as "/k" shares the domain with another site. */
   basePath: string;
+  /** The site's origin, when it is known: the one search engines are to show. */
+  publicUrl: string | null;
   internalStatsKey: string | null;
   maxFileBytes: number;
   maxTextBytes: number;
@@ -147,6 +149,14 @@ const adminKey = (vars: Vars): string | null => {
   return key;
 };
 
+export const publicUrlOf = (vars: Vars): string | null => {
+  const given = typeof vars.PUBLIC_URL === "string" ? vars.PUBLIC_URL.trim() : "";
+  if (!given) return null;
+  if (!URL.canParse(given))
+    throw new Error("PUBLIC_URL must be an address, like https://box.example.");
+  return new URL(given).origin;
+};
+
 const basePath = (vars: Vars): string => {
   const raw = typeof vars.BASE_PATH === "string" ? vars.BASE_PATH.trim() : "";
   const trimmed = raw.replace(/^\/+|\/+$/g, "");
@@ -176,6 +186,7 @@ export const loadConfig = (env: object, limits: PlatformLimits = UNBOUNDED_LIMIT
   );
   return {
     basePath: basePath(vars),
+    publicUrl: publicUrlOf(vars),
     internalStatsKey:
       typeof vars.INTERNAL_STATS_KEY === "string" ? vars.INTERNAL_STATS_KEY.trim() || null : null,
     maxFileBytes: integer(

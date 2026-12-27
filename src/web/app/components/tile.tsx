@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { useRef } from "preact/hooks";
 import { formatAge } from "../../client/shared/format.js";
 import type { Reader } from "../hooks/use-box";
 import { useHold } from "../hooks/use-hold";
@@ -55,6 +56,7 @@ export const Tile = ({
   const beginning = label.trimStart().slice(0, MAX_PREVIEW);
   const fits = item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES);
   const { held, on } = useHold(onChoose && chosen === null ? () => onChoose(item) : null);
+  const byTouch = useRef(false);
   /** The address under the pointer; of a link, all of its tile. */
   const addressAt = (target: EventTarget | null) => {
     if (kind === "link") return label.trim();
@@ -63,7 +65,18 @@ export const Tile = ({
     return address && (copy !== null || !label.endsWith(address)) ? address : null;
   };
   return (
-    <li class={`${css.tile} ${css[kind]} ${chosen ? css.chosen : ""}`}>
+    <li
+      class={`${css.tile} ${css[kind]} ${chosen ? css.chosen : ""}`}
+      onPointerDownCapture={({ pointerType }) => {
+        byTouch.current = pointerType !== "mouse";
+      }}
+      // A phone's own menu, which would open over the choosing a moment after it began. Here and not
+      // in useHold, which is over by then. A mouse keeps its right button's, and a picture opened on
+      // the whole screen keeps both.
+      onContextMenu={(event) => {
+        if (onChoose && byTouch.current) event.preventDefault();
+      }}
+    >
       {kind === "image" && <Photo item={item} read={fits ? read : null} />}
       <button
         type="button"
