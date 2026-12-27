@@ -38,7 +38,9 @@ Open the same address on two devices. What one sends appears on the other.
 - **Share an item or a box** as a link that does not show the box's name.
 
 The browser remembers the plain boxes you open, and the home page goes to the
-last one. It does not store the names of encrypted boxes.
+last one. It stores the name of an encrypted box only if you turn on *Remember on
+this device* in the box's menu, which is off at first. The name is the key: anyone
+who uses that browser can then open the box.
 
 ## curl
 

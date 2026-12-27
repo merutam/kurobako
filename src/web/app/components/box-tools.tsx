@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { ComponentProps } from "preact";
+import { isEncrypted } from "../lib/places";
 import type { Abilities, Listing } from "../sources/source";
 import css from "./box-tools.module.css";
 import { NotifyRow } from "./notify-row";
+import { RememberRow } from "./remember-row";
 import { LinkRow, Row } from "./row";
 import { type SitePanel, SiteTools } from "./site-tools";
 
@@ -66,6 +68,9 @@ export const BoxTools = ({
       )}
       {/* What only the site or only the MCP app has: together, so that the rest keeps its order. */}
       {abilities.follow && <NotifyRow follow={abilities.follow} />}
+      {site.box && isEncrypted(site.box) && site.places.kept && (
+        <RememberRow box={site.box} kept={site.places.kept} forget={site.places.forget} />
+      )}
       {!abilities.near && (
         <Row icon="refresh" onClick={onRefresh}>
           Refresh

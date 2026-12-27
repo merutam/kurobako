@@ -60,8 +60,8 @@ JSX. Bun and Cloudflare share everything but their adapters.
   from yami's `social/markdown`. The editor and `lib/gestures.ts` (a photo's zoom
   and swipe) load apart: they import nothing at run time, or Bun would split
   what the page shares with them into one more request.
-- An encrypted box's name is its key: the app never writes it to storage, nor
-  gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
+- An encrypted box's name is its key: the app never writes it to storage unasked
+  (*Remember on this device*, `components/remember-row.tsx`), nor gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
   carries only what the page's own requests to `/.e/<id>` would.
 - The MCP app is the same app as a page inside an AI assistant, where it cannot
   fetch another site. `bun run build:mcp` writes it to `dist-mcp/`; it declares
@@ -191,9 +191,10 @@ Kurobako's own is the color of each kind of item.
   same words as JSON (`errorPage` in `app.ts`).
 - The home page, the documents, the log and a plain shared item can be read
   without JavaScript, and the login forms work without it.
-- Known boxes are plain ones only: an encrypted box's address holds its secret
-  name, the key to its items, and it is never written to storage. Entries older
-  versions kept are dropped on read.
+- Known boxes are plain ones: an encrypted box's address holds its secret name, the
+  key to its items, and it is written to storage only if a person turns on *Remember
+  on this device* for that box (`kept` in `client/lib/recent.js`). The home page's
+  address never opens one by itself. Entries older versions kept are dropped on read.
 
 ## Checks
 

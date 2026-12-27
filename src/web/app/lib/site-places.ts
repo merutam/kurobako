@@ -3,7 +3,12 @@
 
 import { SEALED_PATH } from "../../../domain/routing";
 import { SITE } from "../../client/lib/common.js";
-import { forgetNamespace, recentNamespaces, rememberNamespace } from "../../client/lib/recent.js";
+import {
+  forgetNamespace,
+  isRemembered,
+  recentNamespaces,
+  rememberNamespace,
+} from "../../client/lib/recent.js";
 import { goTo } from "./leaving";
 import { isEncrypted, type Places, secretOf } from "./places";
 
@@ -12,14 +17,19 @@ export const pathOf = (box: string) =>
     ? `${SITE}${SEALED_PATH}#${encodeURIComponent(secretOf(box))}`
     : `${SITE}/${encodeURIComponent(box)}`;
 const urlOf = (box: string) => `${window.location.origin}${pathOf(box)}`;
+const entryOf = (box: string) => ({ url: urlOf(box), title: `/${box}` });
 
 /** The list the share page offers too. */
 export const sitePlaces: Places = {
   known: () => recentNamespaces().map(({ title }: { title: string }) => title.replace(/^\//, "")),
-  remember: (box) => rememberNamespace({ url: urlOf(box), title: `/${box}` }),
+  remember: (box) => rememberNamespace(entryOf(box)),
   forget(box) {
     forgetNamespace(urlOf(box));
     return sitePlaces.known();
+  },
+  kept: {
+    has: (box) => isRemembered(urlOf(box)),
+    add: (box) => rememberNamespace(entryOf(box), true),
   },
   go: (box) => void goTo(pathOf(box)),
   // Without the #, it would open the last box (client/head/parts/last-box.js).

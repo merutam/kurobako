@@ -87,7 +87,7 @@ test.describe("without a service worker", () => {
   });
 });
 
-test("an encrypted box takes what home sends, and is never remembered", async ({ page }) => {
+test("an encrypted box takes what home sends, and is not remembered unasked", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
   await page.goto(`${SITE}/`);
@@ -105,6 +105,52 @@ test("an encrypted box takes what home sends, and is never remembered", async ({
   await page.goto(`${SITE}/`);
   await expect(page.getByRole("heading", { name: "Kurobako", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(`${SITE}/`);
+});
+
+test("an encrypted box is among one's boxes only once it is asked for", async ({ page }) => {
+  const secret = `um segredo ${fresh()} é meu`;
+  const encrypted = `${SITE}/.e#${encodeURIComponent(secret)}`;
+  const plain = fresh();
+  const stored = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+  const remember = page.getByRole("button", { name: /^Remember on this device/ });
+  const known = button(page, `/.e#${secret}`);
+  await page.setViewportSize(DESKTOP);
+  // As an older version kept them, unasked.
+  await page.goto(`${SITE}/.licenses`);
+  await page.evaluate(
+    ([url, title]) => localStorage.setItem("kurobako-recent", JSON.stringify([{ url, title }])),
+    [encrypted, `/.e#${secret}`],
+  );
+  await page.goto(encrypted);
+  await expect(remember).toContainText("off");
+  expect(await stored()).not.toContain(secret);
+
+  await remember.click();
+  await expect(remember).toContainText("on");
+  await expect(page.getByText("anyone who uses this browser can open this box")).toBeVisible();
+  await page.reload();
+  await expect(remember).toContainText("on");
+
+  // Many others do not push it out; a plain one is not offered this.
+  for (const box of [...Array.from({ length: 8 }, fresh), plain]) {
+    await page.goto(`${SITE}/${box}`);
+    await expect(known).toBeVisible();
+    await expect(remember).toHaveCount(0);
+  }
+  await known.click();
+  await expect(page).toHaveURL(encrypted);
+  await expect(remember).toContainText("on");
+  // The last one opened, yet the home page goes to the last plain one.
+  await page.goto(`${SITE}/`);
+  await expect(page).toHaveURL(`${SITE}/${plain}`);
+
+  await known.click();
+  await remember.click();
+  await expect(remember).toContainText("off");
+  expect(await stored()).not.toContain(secret);
+  await page.goto(`${SITE}/${plain}`);
+  await expect(button(page, "Theme")).toBeVisible();
+  await expect(known).toHaveCount(0);
 });
 
 test("a letter opens Write, the files or another box, and the buttons say which", async ({

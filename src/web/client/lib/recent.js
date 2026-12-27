@@ -2,19 +2,19 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // For the share page and the home page to offer. Kept on this device only, and
-// each can be forgotten. Plain namespaces only: an encrypted one's address
-// carries its secret name, the key to its items, after the #, and that key is
-// never written to storage.
+// each can be forgotten. An encrypted one's address carries its secret name, the
+// key to its items, after the #: it is written down only once a person asks for
+// that box to be remembered, which its entry says (`kept`).
 
 import { storage } from "./common.js";
 
 const RECENT_KEY = "kurobako-recent";
 const MAX_RECENT = 8;
 
-const isPlain = (url) => {
+const isPlain = (url) => !new URL(url).hash;
+const isOurs = (url) => {
   try {
-    const address = new URL(url);
-    return address.origin === window.location.origin && !address.hash;
+    return new URL(url).origin === window.location.origin;
   } catch {
     return false;
   }
@@ -33,19 +33,27 @@ export const recentNamespaces = () => {
   const valid = list.filter(
     (entry) => typeof entry?.url === "string" && typeof entry?.title === "string",
   );
-  const plain = valid.filter(({ url }) => isPlain(url));
-  // Older versions kept encrypted ones too: they are dropped the first time the list is read.
-  if (plain.length < valid.length) save(plain);
-  return plain;
+  // Older versions kept encrypted ones unasked: they are dropped the first time the list is read.
+  const known = valid.filter(({ url, kept }) => isOurs(url) && (isPlain(url) || kept === true));
+  if (known.length < valid.length) save(known);
+  return known;
 };
 
-export const rememberNamespace = ({ url, title }) => {
-  if (!isPlain(url)) return;
+export const isRemembered = (url) => recentNamespaces().some((entry) => entry.url === url);
+
+/** `asked`: by a person, for this one. Without it, an encrypted one is only moved to the front. */
+export const rememberNamespace = ({ url, title }, asked = false) => {
+  const plain = isPlain(url);
+  if (!plain && !asked && !isRemembered(url)) return;
+  const entry = { url, title, at: Date.now(), ...(plain ? {} : { kept: true }) };
+  let room = MAX_RECENT;
   save(
-    [
-      { url, title, at: Date.now() },
-      ...recentNamespaces().filter((entry) => entry.url !== url),
-    ].slice(0, MAX_RECENT),
+    // What was asked for is not pushed out by what was only opened.
+    [entry, ...recentNamespaces().filter((other) => other.url !== url)].filter(({ kept }) => {
+      if (kept) return true;
+      room -= 1;
+      return room >= 0;
+    }),
   );
 };
 
