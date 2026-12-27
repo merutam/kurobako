@@ -239,7 +239,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       });
       // The page carries the item itself, so it needs no request of its own.
       expect(embeddedItem(page)).toEqual(item);
-      expect(page).toContain(`href="${url}.json">JSON</a>`);
+      expect(page).toContain(`href="${url}.json" title="This page as JSON">.json</a>`);
       expect(id).toBe(defined(url.split("/").pop(), "the token"));
       expect(item).toMatchObject({ kind: "text", text: "just this one" });
       for (const body of [page, JSON.stringify(item)]) {

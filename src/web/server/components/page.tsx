@@ -69,11 +69,15 @@ export const Page = ({
   </html>
 );
 
-/** Koma beside a page's title, on a phone: a desktop has it in the side (app/text.css). */
-export const Titled = ({ children }: { children: Child }) => (
+/**
+ * A page's title: beside it, Koma on a phone (a desktop has it in the side), and where the page is
+ * for a program.
+ */
+export const Titled = ({ title, formats }: { title: string; formats?: FormatLinks }) => (
   <div class="titled">
     {raw(mark(44))}
-    {children}
+    <h1>{title}</h1>
+    {formats ? <Formats links={formats} /> : null}
   </div>
 );
 
@@ -94,15 +98,8 @@ export const TextPage = ({
 }) => (
   <Page title={`${heading} · Kurobako`} noIndex text {...page}>
     <main class={low ? "main text low" : "main text"}>
-      <Titled>
-        <h1>{heading}</h1>
-      </Titled>
+      <Titled title={heading} formats={formats} />
       {children}
-      {formats ? (
-        <p class="version">
-          <Formats links={formats} />
-        </p>
-      ) : null}
     </main>
   </Page>
 );
@@ -129,9 +126,7 @@ export const DocumentPage = ({
   <Page site={site} title={title} markdown={text} text>
     <main class="main text docs">
       <div>
-        <Titled>
-          <h1>{heading}</h1>
-        </Titled>
+        <Titled title={heading} formats={{ md: text }} />
         {/* Where there is no room for the list at its side. */}
         <nav class="page-parts" aria-label="Sections">
           {sections
@@ -141,9 +136,7 @@ export const DocumentPage = ({
             ))}
         </nav>
         {children}
-        <p class="version">
-          Kurobako {site.appVersion}. <Formats links={{ Markdown: text }} />
-        </p>
+        <p class="version">Kurobako {site.appVersion}</p>
       </div>
       {/* head/parts/on-this-page.js marks where one is. */}
       <nav class="toc" aria-label="On this page">

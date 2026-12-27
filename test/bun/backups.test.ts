@@ -144,6 +144,9 @@ describe("backups", () => {
       "first note",
     ]);
     expect(await k(`${local}/3`)).toBe("first note");
+    const markdown = await k(`${local}.md`);
+    expect(markdown).toContain("```\nfirst note\n```");
+    expect(markdown).toContain(`![photo.png](<plain/${ns}/photo.png>)`);
     expect(await k(`${local}/plain/${ns}/3/`)).toBe("first note");
     expect(JSON.parse(await k(`${local}/3.json`))).toMatchObject({
       kind: "text",

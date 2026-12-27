@@ -60,7 +60,10 @@ export class Views {
   all(): ViewRecord[] {
     const activeToken = this.activeToken();
     return this.sql()
-      .exec<ViewRow>("SELECT token, view_id, created_at FROM views ORDER BY created_at DESC")
+      .exec<ViewRow>(
+        // Two may share a millisecond.
+        "SELECT token, view_id, created_at FROM views ORDER BY created_at DESC, rowid DESC",
+      )
       .map((row) => record(row, activeToken));
   }
 

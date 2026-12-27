@@ -3,7 +3,6 @@
 
 import { readLimitedItem, type StoredItem, sharedItem } from "../../domain/model";
 import { describePlain, kindOf } from "../client/shared/item.js";
-import { Formats } from "./components/formats";
 import { h } from "./components/html";
 import type { SiteView } from "./components/layout";
 import { Page, TextPage, Titled } from "./components/page";
@@ -57,12 +56,7 @@ export const SharedItemPage = ({
       noIndex
     >
       <header class="top">
-        <Titled>
-          <h1>Shared item</h1>
-        </Titled>
-        <p class="intro">
-          <Formats links={{ JSON: `${url}.json`, Markdown: `${url}.md` }} />
-        </p>
+        <Titled title="Shared item" formats={{ json: `${url}.json`, md: `${url}.md` }} />
       </header>
       <main class="main shared" id="item">
         {contentOf(item, text, url)}

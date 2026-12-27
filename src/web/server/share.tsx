@@ -9,9 +9,7 @@ import { Page, Titled } from "./components/page";
 export const SharePage = ({ site }: { site: SiteView }) => (
   <Page site={site} title="Share · Kurobako" entry="share" config noIndex>
     <header class="top">
-      <Titled>
-        <h1>Share</h1>
-      </Titled>
+      <Titled title="Share" />
     </header>
     <main class="main low" id="share" />
   </Page>

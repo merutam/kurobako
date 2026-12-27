@@ -23,7 +23,7 @@ export const LogPage = ({
   <TextPage
     site={site}
     heading="Access log"
-    formats={{ JSON: jsonHref }}
+    formats={{ json: jsonHref }}
     {...(name === null ? { scripts: ["log"] } : { title: `/${name} access log · Kurobako` })}
   >
     <p class="intro">

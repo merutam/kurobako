@@ -308,6 +308,25 @@ describe("bun server", () => {
     expect(JSON.parse(await k("-X", "DELETE", `${link}/1`))).toEqual({ ok: true });
     expect(JSON.parse(await k(`${link}.json`))).toHaveLength(1);
 
+    // .md: what the server cannot make of an encrypted namespace, without its secret name.
+    const secret = decodeURIComponent(link.split("#")[1] ?? "");
+    await k("-T", "copy.png", `${link}/`);
+    await k("-H", "burn:1", "-d", "not to be read", link);
+    const markdown = await k(`${link}.md`);
+    expect(markdown).toStartWith("# Encrypted box\n\n3 items, newest first.\n\n## 1. Text\n");
+    expect(markdown).toContain("Opens once, then it is deleted. It was not read here.");
+    expect(markdown).not.toContain("not to be read");
+    expect(markdown).toContain("```\nfirst text, edited\n```");
+    expect(markdown).toMatch(
+      /## 2\. copy\.png\n\nimage\/png · .+ · ID `[a-z]{6}`\n\nTo save it: `node/,
+    );
+    expect(markdown).not.toContain(secret);
+    expect(markdown).not.toContain(encodeURIComponent(secret));
+    await k("-o", "box.md", `${link}.md`);
+    expect(readFileSync(join(workDir, "box.md"), "utf8")).toBe(markdown);
+    expect(await k(`${link}/1`)).toBe("not to be read");
+    await k("-X", "DELETE", `${link}/1`);
+
     // Plain links pass through as curl would send them; errors go to standard error.
     const ns = fresh();
     expect(await k(`${link}.json`)).toContain('\n  {\n    "id"');
@@ -520,7 +539,29 @@ describe("bun server", () => {
     const shared = (await raw(`${second.url}/2/s`)).out.trim();
     expect(shared).toBe(details.shareUrl);
     expect((await raw(shared)).out).toBe("two");
+    const markdown = (await raw(second.url.replace("#", ".md#"))).out;
+    expect(markdown).toContain("```\ntwo\n```");
+    expect(markdown).toContain(`[address](${shared})`);
+    expect((await raw(`${shared}.md`)).out).toStartWith("# Shared item\n\n1 item.\n\n## 1. two\n");
     expect((await raw(`${second.url}/9`)).error).toContain('No item "9" in this view.');
+  });
+
+  test("k.mjs writes a view's Markdown as the server does", async () => {
+    const ns = fresh();
+    // Its boxes keep three items.
+    await typed(ns, "# one\n```\ncode\n```");
+    await call(`/${ns}/a_b.png`, { method: "PUT", body: png });
+    await typed(ns, "limited", { Reads: "2" });
+    const entries = (await json<Item[]>(`/${ns}.json`)).map(({ id }) => ({ id }));
+    const view = await json<{ url: string }>(`/${ns}.views`, {
+      method: "POST",
+      body: JSON.stringify({ viewId: newViewId(), previousToken: null, entries }),
+    });
+    const script = join(import.meta.dir, "..", "..", "public", "k.mjs");
+    const child = Bun.spawn(["bun", script, `${base}${view.url}.md`], { stdout: "pipe" });
+    const written = await new Response(child.stdout).text();
+    expect(written).toBe(await (await call(`${view.url}.md`)).text());
+    expect(written).toContain("## 3. ");
   });
 
   test("keeps items across a restart and deletes a namespace once it is empty", async () => {

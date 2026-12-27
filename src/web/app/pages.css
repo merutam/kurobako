@@ -18,14 +18,11 @@ html {
 .intro {
   color: var(--mute);
 }
-/* What a page ends with: the version, and where it is for a program. */
+/* What a document ends with. */
 .version {
   margin-top: 48px;
   color: var(--mute);
   font-size: var(--t-sm);
-}
-:is(.home, .low) .version {
-  margin-top: 16px;
 }
 
 /* One shared item, before the app or without it. */
@@ -39,8 +36,9 @@ html {
 /* A page's title, with Koma beside it on a phone. */
 .titled {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 0 12px;
 }
 .text .titled {
   margin-bottom: 8px;
@@ -54,11 +52,6 @@ html {
 }
 
 /* Home: a box whose items say what Kurobako is. */
-.home .top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 .home .main {
   display: flex;
   flex-direction: column;
@@ -162,21 +155,15 @@ html {
     display: none;
   }
   /* The name is in the side already. */
-  .home .top {
-    display: block;
+  .home .top h1 {
     position: absolute;
     width: 1px;
     height: 1px;
-    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
-
-    & .mark {
-      display: none;
-    }
   }
-  .home .main {
-    padding-top: 28px;
+  .home .top {
+    padding: 14px 0 4px;
   }
   .wall {
     margin-top: 0;

@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { raw } from "hono/html";
 import type { AppConfig } from "../../config";
 import { CLIENTS_PATH, HOME_TEXT_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../../domain/routing";
 import { formatBytes, formatDuration } from "../client/shared/format.js";
-import { mark } from "../client/shared/mark.js";
-import { Formats } from "./components/formats";
 import type { SiteView } from "./components/layout";
-import { Page } from "./components/page";
+import { Page, Titled } from "./components/page";
 
 const ABOUT =
   "Move text, photos and files between devices. Open the same name on both, in the browser or with curl. Items are temporary.";
@@ -93,8 +90,13 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
       config
     >
       <header class="top">
-        {raw(mark(44))}
-        <h1>Kurobako</h1>
+        <Titled
+          title="Kurobako"
+          formats={{
+            json: `${basePath}${WELL_KNOWN_PATH}`,
+            md: `${basePath}${HOME_TEXT_PATH}`,
+          }}
+        />
       </header>
       <main class="main">
         <noscript>
@@ -130,14 +132,6 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
             );
           })}
         </ul>
-        <p class="version">
-          <Formats
-            links={{
-              JSON: `${basePath}${WELL_KNOWN_PATH}`,
-              Markdown: `${basePath}${HOME_TEXT_PATH}`,
-            }}
-          />
-        </p>
       </main>
     </Page>
   );

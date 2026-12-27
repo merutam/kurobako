@@ -131,6 +131,7 @@ It also does what `curl` does not:
 | Command | Does |
 | --- | --- |
 | `node k.mjs -O "$BOX/.e#<secret name>"` | saves every item to this folder |
+| `node k.mjs "$BOX/.e#<secret name>.md"` | prints the items as Markdown, decrypted here and without the secret name |
 | `node k.mjs "$BOX/.e#<secret name>.live"` | prints a line for each change |
 | `node k.mjs play "$BOX/.e#<secret name>/1"` | plays an item in mpv. `serve` gives an address for another player |
 | `node k.mjs "$BOX/.v/<token>.json#<key>"` | opens an encrypted view |

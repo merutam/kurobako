@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-export type FormatLinks = Partial<Record<"JSON" | "Markdown", string>>;
+export type FormatLinks = { json?: string; md?: string };
+
+const NAMES = { json: "JSON", md: "Markdown" } as const;
 
 /**
- * Where the same page is for a program, at its end: on every page that has one, so that who visits
- * the site learns its API. A box has them by its name (app/components/title.tsx).
+ * Where the same page is for a program, beside its title: on every page that has one, so that who
+ * visits the site learns its API. The app draws a box's alike (app/components/title.tsx).
  */
-export const Formats = ({ links }: { links: FormatLinks }) => {
-  const [first, second] = Object.entries(links);
-  if (!first) return null;
-  if (!second) return <a href={first[1]}>This page as {first[0]}</a>;
-  return (
-    <>
-      This page as <a href={first[1]}>{first[0]}</a> or <a href={second[1]}>{second[0]}</a>
-    </>
-  );
-};
+export const Formats = ({ links }: { links: FormatLinks }) => (
+  <p class="formats">
+    {(["json", "md"] as const).map((format) =>
+      links[format] ? (
+        <a href={links[format]} title={`This page as ${NAMES[format]}`}>
+          .{format}
+        </a>
+      ) : null,
+    )}
+  </p>
+);

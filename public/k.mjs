@@ -592,6 +592,7 @@ const HELP_SECTIONS = [
     [
       ["<site>/.e#<name>", "the items, one per line"],
       ["<site>/.e#<name>.json", "the items as JSON"],
+      ["<site>/.e#<name>.md", "the items as Markdown, without the secret name"],
       ["<site>/.e#<name>/1", "an item's contents (1 is the newest, 0 the oldest)"],
       ["<site>/.e#<name>/1.json", "its details and a share link"],
       ["-OJ <site>/.e#<name>/1/d", "saved under its own name"],
@@ -1450,6 +1451,75 @@ const tableJson = (entry) => {
   return entry.opened?.metadata.kind === "text" && title ? { ...json, preview: title } : json;
 };
 
+/** On one line, with nothing that would mean something else in Markdown. */
+const markdownLine = (text) =>
+  text
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[\\`*_[\]<>#|]/g, "\\$&");
+
+/** Longer than any fence the text has, so that nothing in it ends its own. */
+const fenced = (text, name) => {
+  const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map(([run]) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const language = /\.([a-z0-9]{1,10})$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+  return `${fence}${language}\n${text.replace(/\n$/, "")}\n${fence}`;
+};
+
+/**
+ * As the server's <namespace>.md (src/http/items-markdown.ts), which it cannot make of an encrypted
+ * one. It is made to be passed on, so a namespace's secret name is never in it.
+ */
+const entryMarkdown = async (entry, linkOf) => {
+  const item = await entryJson(entry);
+  const name = item.name ?? item.filename ?? "";
+  const limited = isLimited(item);
+  const isText = item.kind === "text";
+  const link = linkOf?.(entry) ?? null;
+  // The key of an encrypted item's link opens its page, not its contents alone.
+  const direct = link && !link.includes("#");
+  // Of an extracted plain backup, by the backup's own folder.
+  const file = !link && entry.loadBody && !entry.opened?.bodyKey ? entry.item.path : null;
+  const contents = () => {
+    if (item.kind === "unreadable") return "It could not be decrypted.";
+    if (limited) {
+      const times = item.readsLeft ?? 1;
+      const cost = direct ? `Reading ${link}/c spends one.` : "It was not read here.";
+      return `Opens ${times === 1 ? "once" : `${times} times`}, then it is deleted. ${cost}`;
+    }
+    if (isText) return fenced(item.text, name);
+    const image = item.kind === "image";
+    if (direct) return image ? `![${markdownLine(name)}](${link}/c)` : `[Download](${link}/d)`;
+    if (link) return `[Open](${link})`;
+    if (file) return image ? `![${markdownLine(name)}](<${file}>)` : `[Open](<${file}>)`;
+    return `To save it: \`node k.mjs -OJ "<box>/${item.id}/d"\``;
+  };
+  const facts = [
+    item.mime && !isText ? item.mime : item.kind,
+    formatBytes(item.size),
+    `sent ${item.createdAt}`,
+    item.updatedAt && `changed ${item.updatedAt}`,
+    item.expiresAt && `expires ${item.expiresAt}`,
+    link ? `[address](${link})` : `ID \`${item.id}\``,
+  ];
+  const title = limited || !name ? (isText ? "Text" : "File") : markdownLine(name);
+  return `## ${entry.number}. ${title}\n\n${facts.filter(Boolean).join(" · ")}\n\n${contents()}\n`;
+};
+
+/** `linkOf`: the address of an item that has one to give away. */
+const deliverMarkdown = async (title, entries, options, linkOf) => {
+  const count = entries.length === 1 ? "1 item." : `${entries.length} items, newest first.`;
+  const sections = await Promise.all(entries.map((entry) => entryMarkdown(entry, linkOf)));
+  const text = [`# ${title}\n`, `${entries.length ? count : "Nothing is here."}\n`, ...sections];
+  return deliver({
+    options,
+    isText: true,
+    ownName: "box.md",
+    urlName: "box.md",
+    load: async () => encoder.encode(text.join("\n")),
+  });
+};
+
 // ============================================================================
 // SECTION 17 - Bulk export and offline backup reading
 // ============================================================================
@@ -1498,7 +1568,7 @@ const saveAll = async (entries, options) => {
 
 const localNamespaceRequest = async (entries, fullPath, options) => {
   const { suffix, path, query, first, second, extra } = parseNamespacePath(fullPath);
-  if (suffix && suffix !== ".json") {
+  if (suffix && suffix !== ".json" && suffix !== ".md") {
     throw new Error(`Unknown local backup path "${suffix}". See: node k.mjs`);
   }
   if (path === "" && !suffix) {
@@ -1509,6 +1579,7 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
     else console.log(itemsTable(entries.map(tableJson)));
     return;
   }
+  if (suffix === ".md") return deliverMarkdown("Backup", entries, options);
   if (suffix) {
     const listingOptions = {
       summary: new URLSearchParams(query).has("summary"),
@@ -1544,8 +1615,8 @@ const localRequest = async (text, options) => {
   const [given, pathQuery = ""] = hash < 0 ? beforeFragment.split("?", 2) : [beforeFragment, ""];
   const { access, readFile, stat } = await import("node:fs/promises");
   const { dirname, isAbsolute, join, relative, resolve, sep } = await import("node:path");
-  // <folder>.json lists it, as on a server, unless there is such a file.
-  const folder = given.replace(/\.json$/, "");
+  // <folder>.json and .md list it, as on a server, unless there is such a file.
+  const folder = given.replace(/\.(?:json|md)$/, "");
   const lists =
     folder !== given &&
     !(await stat(resolve(given)).catch(() => null)) &&
@@ -1669,7 +1740,8 @@ const localRequest = async (text, options) => {
       })),
     );
     const fullPath =
-      fragment?.path ?? `${lists ? ".json" : `/${filePath}`}${pathQuery ? `?${pathQuery}` : ""}`;
+      fragment?.path ??
+      `${lists ? given.slice(folder.length) : `/${filePath}`}${pathQuery ? `?${pathQuery}` : ""}`;
     if (oneFile) {
       if (fragment?.path) throw new Error("A local .sealed file does not take a namespace path.");
       await deliverEntry(entries[0], options);
@@ -1728,7 +1800,7 @@ const localRequest = async (text, options) => {
   const path = matching.length
     ? relative(choice.directory, requested).split(sep).join("/")
     : filePath;
-  const asked = lists ? ".json" : `/${path}`;
+  const asked = lists ? given.slice(folder.length) : `/${path}`;
   await localNamespaceRequest(entries, `${asked}${pathQuery ? `?${pathQuery}` : ""}`, options);
   return true;
 };
@@ -1949,7 +2021,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     });
   }
 
-  const reads = method === "GET" && [".json", ".log", ".log.json"].includes(suffix);
+  const reads = method === "GET" && [".json", ".md", ".log", ".log.json"].includes(suffix);
   if (suffix && (sending || !reads)) {
     throw new Error(`${method} is not used on "${suffix}". See: node k.mjs`);
   }
@@ -1982,6 +2054,9 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       inlineLimit: await inlineLimitOf(base),
     };
     return printJson(await entriesJson(entries, options));
+  }
+  if (suffix === ".md") {
+    return deliverMarkdown("Encrypted box", await openList(space, site), options);
   }
   if (suffix) {
     return writeStdout(
@@ -2037,6 +2112,9 @@ const sharedRequest = async ({ base, suffix, keyText }, options) => {
   if (suffix === ".json") {
     return printJson(await entryJson(entry, { inlineLimit: await inlineLimitOf(base) }));
   }
+  if (suffix === ".md") {
+    return deliverMarkdown("Shared item", [{ ...entry, number: 1 }], options, viewEntryLink);
+  }
   if (!["", "/c", "/d"].includes(suffix)) throw new Error(`Unknown path "${suffix}".`);
   return deliverEntry(entry, options, suffix ? suffix.slice(1) : base.split("/").pop());
 };
@@ -2089,6 +2167,7 @@ const viewRequest = async ({ base, suffix, keyText }, options) => {
       }),
     );
   }
+  if (path === ".md") return deliverMarkdown("Shared view", entries, options, viewEntryLink);
   if (path === "") {
     if (options.remoteName) return saveAll(entries, options);
     return console.log(itemsTable(entries.map(tableJson)));

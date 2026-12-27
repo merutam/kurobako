@@ -343,7 +343,9 @@ describe("under a base path", () => {
       kind: "text",
       text: "under k",
     });
-    expect(await (await at(sharePath)).text()).toContain(`href="${sharePath}.json">JSON</a>`);
+    expect(await (await at(sharePath)).text()).toContain(
+      `href="${sharePath}.json" title="This page as JSON">.json</a>`,
+    );
     const view = (await (
       await at("/k/notes.views", {
         method: "POST",

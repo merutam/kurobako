@@ -119,7 +119,7 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
       expect(alphaLog).toContain("Alpha Browser");
       expect(alphaLog).not.toContain("198.51.100.20");
       expect(alphaLog).toContain(`<a id="log-box" href="/${alpha}">/${alpha}</a>`);
-      expect(alphaLog).toContain(`href="/${alpha}.log.json">This page as JSON</a>`);
+      expect(alphaLog).toContain(`href="/${alpha}.log.json" title="This page as JSON">.json</a>`);
       expect(alphaLog).not.toContain("<main data-loading>");
       expect(alphaLog).not.toContain('id="log-back-row" hidden');
       expect((await call("/.log.json")).status).toBe(404);

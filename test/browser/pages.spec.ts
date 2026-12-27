@@ -167,7 +167,7 @@ test("every page leads to the same for a program", async ({ page }) => {
       ["/.licenses", "/.licenses.md"],
     ] as [string, ...string[]][]) {
       await page.goto(`${SITE}${path}`);
-      const links = page.locator(".formats a, .version a, .intro a[href*='.i/']");
+      const links = page.locator(".formats a");
       await expect(links, path).toHaveCount(formats.length);
       for (const [index, address] of formats.entries()) {
         await expect(links.nth(index)).toBeVisible();
@@ -183,11 +183,14 @@ test("every page leads to the same for a program", async ({ page }) => {
   }
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto(`${SITE}/${box}/1`);
-  await expect(page.locator(".version a")).toHaveText(["This page as JSON"]);
+  await expect(page.locator(".formats a")).toHaveText([".json"]);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-390-limited.png` });
   await page.goto(`${SITE}/#about`);
-  await expect(page.locator(".version a")).toHaveText(["JSON", "Markdown"]);
+  await expect(page.locator(".formats a")).toHaveText([".json", ".md"]);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-390-home.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".formats a").first()).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-1280-home.png` });
 });
 
 test("on a phone, what one presses on a short page is by the thumb", async ({ page }) => {

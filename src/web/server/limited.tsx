@@ -21,7 +21,7 @@ export const LimitedPage = ({
   const left = item.readsLeft;
   const times = left === undefined ? "once" : left === 1 ? "once more" : `${left} more times`;
   return (
-    <TextPage site={site} heading="Limited item" low formats={{ JSON: `${url}.json` }}>
+    <TextPage site={site} heading="Limited item" low formats={{ json: `${url}.json` }}>
       {item.kind === "sealed" ? (
         <p>It opens {times}, and it is encrypted: open it from its box.</p>
       ) : (

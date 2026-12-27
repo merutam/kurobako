@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 // A queue as Markdown, for whoever reads it as a text: a section for each item, with the texts whole
-// and links to the rest.
+// and links to the rest. k.mjs makes the same of an encrypted one (entryMarkdown).
 import { nameOf, readLimitedItem, type StoredItem } from "../domain/model";
 import { formatBytes } from "../web/client/shared/format.js";
 
