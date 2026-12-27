@@ -31,6 +31,7 @@ export const Panel = ({
   title = label,
   tall,
   typing = tall,
+  fits,
   way,
   foot,
   wholeFoot,
@@ -47,6 +48,8 @@ export const Panel = ({
    * at the top, with what is typed first.
    */
   typing?: boolean;
+  /** One of its children gives up height, so that the rest shows without scrolling. */
+  fits?: boolean;
   way?: Way;
   /** Beside the way out; the last one is the main one. */
   foot?: ComponentChildren;
@@ -60,7 +63,7 @@ export const Panel = ({
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a dialog by itself.
     <dialog
       {...dialog}
-      class={["window", css.panel, tall && css.tall, typing && css.typing]
+      class={["window", css.panel, tall && css.tall, typing && css.typing, fits && css.fits]
         .filter(Boolean)
         .join(" ")}
       aria-label={label}

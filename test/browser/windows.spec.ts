@@ -258,6 +258,37 @@ test("a picture zooms where it is touched twice, moves, and goes to the next one
   expect(await zoom()).toEqual({ scale: 1, x: 0, y: 0 });
 });
 
+test("a tall picture gets smaller in its window, which does not scroll", async ({ page }) => {
+  await page.goto(SITE);
+  const drawn = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1080, height: 2400 });
+    canvas.getContext("2d")?.fillRect(0, 0, 1080, 2400);
+    return canvas.toDataURL().split(",")[1] ?? "";
+  });
+  const box = `tall-${Date.now().toString(36)}`;
+  await fetch(`${SITE}/${box}/tall.png`, { method: "PUT", body: Buffer.from(drawn, "base64") });
+  for (const [width, height] of [
+    [1280, 962],
+    [1280, 700],
+    [390, 780],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${SITE}/${box}`);
+    await page.getByRole("button", { name: "More about tall.png" }).click();
+    const picture = page.getByRole("dialog").locator("img");
+    await expect(picture).toBeVisible();
+    const { scrolls, ratio } = await picture.evaluate((img: HTMLImageElement) => {
+      const scrolls = [];
+      for (let up = img.parentElement; up && up.tagName !== "DIALOG"; up = up.parentElement) {
+        scrolls.push(up.scrollHeight - up.clientHeight);
+      }
+      return { scrolls, ratio: img.clientWidth / img.clientHeight };
+    });
+    expect(Math.max(...scrolls), `${width} × ${height}`).toBe(0);
+    expect(ratio).toBeCloseTo(1080 / 2400, 1);
+  }
+});
+
 test("a phone on its side still asks for photos; a desktop, for any file", async ({
   page,
   context,

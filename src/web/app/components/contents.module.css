@@ -2,6 +2,7 @@
    Copyright (C) 2026 Kurobako contributors */
 
 .contents {
+  flex: none;
   max-height: 46dvh;
   overflow-y: auto;
   padding: 16px;
@@ -39,6 +40,22 @@
 .contents.once {
   background: var(--fill-more);
   color: var(--ink);
+}
+/* A picture gives up height before its window scrolls (Panel's `fits`), and never scrolls itself. */
+.contents.whole {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  max-height: none;
+  overflow: hidden;
+
+  & :is(img, video) {
+    min-height: 0;
+    object-fit: contain;
+  }
 }
 .media {
   display: block;

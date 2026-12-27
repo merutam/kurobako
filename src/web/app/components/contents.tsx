@@ -27,7 +27,7 @@ export const Contents = ({
 }) => {
   const { text = label, image, video, audio, bundle, note } = value;
   return (
-    <div class={`${css.contents} ${css[kind]}`}>
+    <div class={`${css.contents} ${css[kind]} ${image || video ? css.whole : ""}`}>
       {image ? (
         <img class={css.media} src={image} alt={label} />
       ) : audio && item ? (

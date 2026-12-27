@@ -168,7 +168,7 @@ export const ItemSheet = ({
     );
   }
   return (
-    <Panel label={label.slice(0, 80)} title={null} onClose={onClose} foot={main(false)}>
+    <Panel label={label.slice(0, 80)} title={null} fits onClose={onClose} foot={main(false)}>
       {inside}
     </Panel>
   );

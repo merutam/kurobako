@@ -43,6 +43,10 @@
   overscroll-behavior: contain;
   padding: 2px 20px 16px;
 }
+.fits .contents {
+  display: flex;
+  flex-direction: column;
+}
 /* What is written takes all the room there is. */
 .tall .body {
   height: 100%;
