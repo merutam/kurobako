@@ -16,11 +16,14 @@ export const Title = ({
   name,
   locked,
   listing,
+  coming,
 }: {
   name: string;
   /** Encrypted. */
   locked: boolean;
   listing: Listing | null;
+  /** The listing is on its way, if it is not here. */
+  coming: boolean;
 }) => {
   const narrow = useNarrow();
   const count = listing?.items.length ?? 0;
@@ -40,7 +43,7 @@ export const Title = ({
         <h1>{name}</h1>
         {about && <p>{about.filter(Boolean).join(", ")}</p>}
         {/* As tall and about as wide as what comes with the items, so that the name does not move. */}
-        {!listing && (
+        {!listing && coming && (
           <>
             <p class={css.coming} aria-hidden="true">
               0 of 20, tap one to copy it
