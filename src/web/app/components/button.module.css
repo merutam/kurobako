@@ -49,9 +49,13 @@
   width: var(--hit);
   padding: 0;
 }
+/* Its label is what one presses. In WebKit its own button is as wide as ever, out of this 1px and over
+   whatever is beside: it takes no press. */
 .input {
   position: absolute;
   width: 1px;
   height: 1px;
+  overflow: hidden;
   opacity: 0;
+  pointer-events: none;
 }

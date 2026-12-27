@@ -1289,26 +1289,54 @@ test("holding a card chooses it without the phone's own menu; a picture opened w
   await phone.close();
 });
 
-test("installed, the page is as tall as what is seen, but for Firefox's count", async ({
+test("installed, the page is as tall as the window: measured in Chrome, by the styles elsewhere", async ({
   page,
   browserName,
 }) => {
-  await page.goto(`${SITE}/${fresh()}`);
-  /** What the styles say for an installed app, which no browser is here. */
-  const screen = await page.evaluate(() => {
-    const said = (rules: CSSRuleList): string | undefined =>
-      [...rules].reduce<string | undefined>((found, rule) => {
-        if (rule instanceof CSSMediaRule) {
-          if (!rule.conditionText.includes("standalone")) return found;
-          return said(rule.cssRules) ?? found;
-        }
-        if (rule instanceof CSSSupportsRule) {
-          return CSS.supports(rule.conditionText) ? (said(rule.cssRules) ?? found) : found;
-        }
-        const own = rule instanceof CSSStyleRule && rule.style.getPropertyValue("--screen").trim();
-        return own || found;
-      }, undefined);
-    return [...document.styleSheets].map((sheet) => said(sheet.cssRules)).find(Boolean);
+  await page.addInitScript(() => {
+    const { matchMedia } = window;
+    window.matchMedia = (query) =>
+      matchMedia.call(window, query.includes("standalone") ? "all" : query);
   });
-  expect(screen).toBe(browserName === "firefox" ? "100svh" : "100dvh");
+  await page.setViewportSize(PHONE);
+  await page.goto(`${SITE}/${fresh()}`);
+  const measured = () =>
+    page.evaluate(() => document.documentElement.style.getPropertyValue("--screen"));
+  const chrome = browserName === "chromium";
+  expect(await measured()).toBe(chrome ? "780px" : "");
+  await page.setViewportSize({ width: 780, height: 390 });
+  await expect.poll(measured).toBe(chrome ? "390px" : "");
+  const styled = await page.evaluate(() =>
+    [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .filter((rule) => rule instanceof CSSMediaRule && rule.conditionText.includes("standalone"))
+      .flatMap((rule) => [...(rule as CSSMediaRule).cssRules])
+      .map((rule) => (rule as CSSStyleRule).style?.getPropertyValue("--screen").trim())
+      .find(Boolean),
+  );
+  expect(styled).toBe("100svh");
+});
+
+test("nothing invisible covers a button beside the one for files", async ({ page }) => {
+  for (const viewport of [PHONE, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${SITE}/${fresh()}`);
+    /** The buttons whose middle belongs to something else. */
+    const covered = () =>
+      page.evaluate(() => {
+        const over = document.querySelector("dialog[open]") ?? document;
+        return [...over.querySelectorAll<HTMLElement>("button, label, a")]
+          .filter((one) => {
+            const { x, y, width, height } = one.getBoundingClientRect();
+            if (!width || y < 0 || y + height > window.innerHeight) return false;
+            const top = document.elementFromPoint(x + width / 2, y + height / 2);
+            return top?.closest("button, label, a") !== one;
+          })
+          .map((one) => one.textContent);
+      });
+    expect(await covered()).toEqual([]);
+    await button(page, "Write").click();
+    await page.getByLabel("Text to send").fill("x");
+    await expect.poll(covered).toEqual([]);
+  }
 });
