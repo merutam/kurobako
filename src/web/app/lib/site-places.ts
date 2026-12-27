@@ -21,7 +21,7 @@ export const sitePlaces: Places = {
     forgetNamespace(urlOf(box));
     return sitePlaces.known();
   },
-  go: (box) => void goTo(pathOf(box), box),
+  go: (box) => void goTo(pathOf(box)),
   // Without the #, it would open the last box (client/head/parts/last-box.js).
   home: `${SITE}/#about`,
 };

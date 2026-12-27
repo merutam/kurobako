@@ -527,8 +527,6 @@ test.describe("with a service worker", () => {
       [`${SITE}/.e#${encodeURIComponent(secret)}`, true],
     ] as const) {
       await page.goto(box);
-      // An encrypted box shows before it is open: a person cannot press it until then.
-      await expect(page.getByLabel("Photo", { exact: true })).toBeEnabled();
       await page.getByLabel("Photo", { exact: true }).setInputFiles(files);
       await button(page, "Send", true).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -12,11 +12,9 @@ import { readConfig, SITE } from "../../client/lib/common.js";
 import { dropShare, readShare } from "../../client/lib/shares.js";
 import { App, type Start } from "../app";
 import { backCloses } from "../lib/back";
-import { followLeaving } from "../lib/leaving";
 import { applyLook, currentLook, followDay } from "../lib/look";
 import { boxFrom, encryptedBox, isEncrypted } from "../lib/places";
 import { sitePlaces as places } from "../lib/site-places";
-import { showWayLine } from "../lib/way-line";
 import type { Raw } from "../sources/mode-source";
 import { sharedSource } from "../sources/shared";
 import { siteSource } from "../sources/site";
@@ -65,16 +63,12 @@ const draw = (source: Source | null | undefined, box: string | null, absent = ""
 applyLook(currentLook());
 followDay();
 backCloses();
-followLeaving();
-showWayLine();
 window.addEventListener("hashchange", () => window.location.reload());
 
 const open = async (box: string) => {
   const shareId = take("share");
   const start = { item: take("copy"), ...(shareId ? await sharedOf(shareId) : {}) };
   if (isEncrypted(box)) document.title = `/${box} · Kurobako`;
-  // Its key takes a while to make, and its items to come: the box shows meanwhile.
-  if (isEncrypted(box)) draw(undefined, box, "", start);
   const source = await siteSource(box, readConfig(), embedded());
   places.remember(box);
   draw(source, box, "", start);

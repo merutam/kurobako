@@ -21,7 +21,6 @@ import { ShareBox } from "./components/share-box";
 import { Side } from "./components/side";
 import { Title } from "./components/title";
 import { Visitors } from "./components/visitors";
-import { Waiting } from "./components/waiting";
 import { inWallOrder, Wall } from "./components/wall";
 import { Writer } from "./components/writer";
 import { useBox } from "./hooks/use-box";
@@ -31,7 +30,6 @@ import { useNarrow } from "./hooks/use-narrow";
 import { PlayerContext, usePlayer } from "./hooks/use-player";
 import { useSending } from "./hooks/use-sending";
 import { useTick } from "./hooks/use-tick";
-import { useWay } from "./hooks/use-way";
 import { show } from "./lib/item";
 import { boxTitle, isEncrypted, type Places } from "./lib/places";
 import type { Item, Source } from "./sources/source";
@@ -74,10 +72,7 @@ export const App = ({
   const [box, setBox] = useState(
     () => start?.box ?? (places.go ? null : (places.known()[0] ?? null)),
   );
-  const [asked, setOver] = useState<Over>(null);
-  // Another box was chosen and its page is on the way: this one gives it its place already.
-  const next = useWay();
-  const over = next ? null : asked;
+  const [over, setOver] = useState<Over>(null);
   const { copied, copy: copyOf } = useCopied();
   const narrow = useNarrow();
   const { listing, problem, refresh, actions, abilities } = useBox(source, box);
@@ -147,8 +142,7 @@ export const App = ({
       </main>
     );
   }
-  const shown = next ?? box;
-  const name = next ? boxTitle(next) : (title ?? boxTitle(box));
+  const name = title ?? boxTitle(box);
   const close = () => setOver(null);
   /** On a phone these come from the menu. */
   const back = () => setOver(narrow ? "menu" : null);
@@ -189,7 +183,7 @@ export const App = ({
     show(item).kind === "image" || (abilities.opens && show(item).kind === "video");
   const heading = (
     <div class="top">
-      <Title name={name} locked={isEncrypted(shown)} listing={next ? null : listing} />
+      <Title name={name} locked={isEncrypted(box)} listing={listing} />
     </div>
   );
   return (
@@ -232,9 +226,7 @@ export const App = ({
         <div>
           {/* A phone scrolls it with the items. */}
           {narrow && heading}
-          {next ? (
-            <Waiting name={name} />
-          ) : listing ? (
+          {listing ? (
             <Wall
               items={listing.items}
               copied={copied}
@@ -247,10 +239,10 @@ export const App = ({
               onMore={(item) => setOver({ item, asSheet: true })}
             />
           ) : (
-            source !== null && !problem && <Waiting name={name} />
+            source !== null && !problem && <p class={css.said}>Opening {name}</p>
           )}
-          {source === null && !next && <p class={css.said}>{absent}</p>}
-          {problem && !next && (
+          {source === null && <p class={css.said}>{absent}</p>}
+          {problem && (
             <div class={css.said} role="alert">
               <p>{problem.message}</p>
               <Button onClick={refresh}>Try again</Button>

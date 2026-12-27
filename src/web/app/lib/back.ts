@@ -12,15 +12,6 @@
 /** What closes each thing open, the topmost last. */
 const layers: (() => void)[] = [];
 let check = () => {};
-let leaving = false;
-/**
- * While another page is on its way, what closes here steps out of nothing: a step back would call it
- * off (leaving.ts).
- */
-export const holdBack = (held: boolean) => {
-  leaving = held;
-  if (!held) check();
-};
 
 /** Says that something is open. What it gives back says that it is not any more. */
 export const opened = (close: () => void) => {
@@ -42,7 +33,7 @@ export const backCloses = () => {
   let stepping = false;
   let timer = 0;
   const settle = () => {
-    if (stepping || leaving) return;
+    if (stepping) return;
     const have = marked();
     for (let n = have + 1; n <= layers.length; n += 1) window.history.pushState({ over: n }, "");
     if (layers.length < have) {

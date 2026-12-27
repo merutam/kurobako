@@ -118,11 +118,8 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - A sound plays on once its item is closed (`hooks/use-player.ts`): its `<audio>`
   moves between the item's sheet and a hidden place, and stops if it is ever out
   of the page. Going to another page ends it.
-- Until the next page answers, this one says it is on its way (`lib/leaving.ts`): a
-  box chosen gives its name and the shapes of its cards at once
-  (`components/waiting.tsx`), any other page a thin line at the top. Nothing of it is
-  in the HTML. An encrypted box shows its cards as its list comes, and each text as it
-  comes (`sources/mode-source.ts`).
+- An encrypted box shows its cards as its list comes, and each text as it comes
+  (`sources/mode-source.ts`).
 - Installed, links to the site open in the page's place (`lib/new-tab.ts`), or a
   phone's Back would close the app. `lib/leaving.ts` ends the live connection before
   the page goes: Firefox keeps for Back only a page without one, and reloads any
