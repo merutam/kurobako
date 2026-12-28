@@ -1112,6 +1112,7 @@ test("a send counts its text, goes on once the writer is closed, and the bar tel
   await expect(button(page, "Sending 1 of 3")).toBeVisible();
   await go();
   await expect(button(page, "Sending 2 of 3")).toBeVisible();
+  await expect(page.getByText("Don't close this box")).toBeVisible();
   await shot(page, "sending-bar");
   // What is open when it ends stays open.
   await button(page, "Box", true).click();

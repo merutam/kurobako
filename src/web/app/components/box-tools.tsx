@@ -34,9 +34,6 @@ export const BoxTools = ({
   const shared = Boolean(listing?.shared);
   return (
     <SiteTools {...site} onPage={onPage}>
-      <Row icon="share" note="QR code" disabled={!listing} onClick={() => onPage("share")}>
-        {shared ? "Share this view" : "Share this box"}
-      </Row>
       {abilities.clone && (
         <Row icon="copy" disabled={!listing} onClick={() => onPage("clone")}>
           Copy to a new box
@@ -66,6 +63,9 @@ export const BoxTools = ({
           Backup, JSON
         </Row>
       )}
+      <Row icon="share" note="QR code" disabled={!listing} onClick={() => onPage("share")}>
+        {shared ? "Share this view" : "Share this box"}
+      </Row>
       {/* What only the site or only the MCP app has: together, so that the rest keeps its order. */}
       {abilities.follow && <NotifyRow follow={abilities.follow} />}
       {site.box && isEncrypted(site.box) && site.places.kept && (

@@ -24,7 +24,10 @@ export const SendingBar = ({
         onClick={onOpen}
       >
         {sending ? <i class={css.turning} /> : <Icon name="refresh" size={20} />}
-        <span>{sending ?? `Not sent. ${error}`}</span>
+        <span>
+          {sending ?? `Not sent. ${error}`}
+          {sending && <small>Don't close this box</small>}
+        </span>
       </button>
     </div>
   ) : null;

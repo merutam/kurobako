@@ -15,12 +15,18 @@
   background: var(--kind-file);
   color: var(--on-kind);
   font-weight: 700;
+  line-height: 1.25;
   text-align: left;
 
   & span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  & small {
+    display: block;
+    font-size: var(--t-sm);
+    font-weight: 400;
   }
 }
 .failed {

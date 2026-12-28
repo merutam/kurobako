@@ -126,11 +126,11 @@ test.describe("on a phone", () => {
     // What only this app has is together, above Theme: the rest is in the site's order.
     const menu = page.getByRole("dialog").locator("button, a");
     expect((await menu.allInnerTexts()).slice(0, 8)).toEqual([
-      expect.stringContaining("Share this box"),
       "Select items",
       "Access log",
       "Send settings",
       "Backup, JSON",
+      expect.stringContaining("Share this box"),
       "Refresh",
       "Open on the site",
       "Theme",
