@@ -11,8 +11,14 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  /* Never narrower than what it says: a desktop's column gives it a line of its own. */
   & > div > :last-child {
-    flex: 1;
+    flex: 1 0 auto;
+  }
+}
+@media (min-width: 700px) {
+  .selection > div > :nth-child(2) {
+    flex: 1 0 auto;
   }
 }
 .selection > .error {

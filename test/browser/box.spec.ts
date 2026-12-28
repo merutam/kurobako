@@ -1197,6 +1197,22 @@ test("holding an item chooses it, and all of them go at once", async ({ page }) 
   expect(await itemsOf(box)).toEqual([]);
 });
 
+test("what is done with the chosen fits a desktop's column", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const box = fresh();
+  for (const text of ["um", "dois"]) await put(box, text);
+  await page.goto(`${SITE}/${box}`);
+  await button(page, "Select items").click();
+  // Not all of them: "Select all" is short enough to leave some room beside it.
+  await button(page, "Select um").click();
+  await shot(page, "selection-desktop");
+  const remove = button(page, "Delete", true);
+  const whole = await remove.boundingBox();
+  const icon = await remove.locator("svg").boundingBox();
+  // Its icon is in it, with room before it.
+  expect((icon?.x ?? 0) - (whole?.x ?? 0)).toBeGreaterThanOrEqual(20);
+});
+
 test("a phone's bars have the color of the theme, day and night, and on the next page", async ({
   page,
 }) => {
