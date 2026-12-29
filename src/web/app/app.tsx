@@ -44,9 +44,8 @@ type Over =
   | { edit: Item; text: string }
   | null;
 
-/** What a reload would lose. An encrypted box is left out, with its draft: its name is its key. */
-export type Kept = { box: string | null; text: string };
-export type Start = Partial<Kept> & {
+export type Start = {
+  text?: string;
   files?: File[];
   /** How `text` and `files` go; otherwise as things do from this device. */
   settings?: SendSettings;
@@ -62,7 +61,6 @@ export const App = ({
   places,
   title,
   start,
-  onKeep,
 }: {
   /** undefined while it is not known yet; null when there is none. */
   source: Source | null | undefined;
@@ -71,12 +69,10 @@ export const App = ({
   places: Places;
   /** Of what is not a box: a view of one. */
   title?: string;
-  start?: Start;
-  onKeep?: (kept: Kept) => void;
+  /** `box`: null when the page has to ask for one. */
+  start: Start & { box: string | null };
 }) => {
-  const [box, setBox] = useState(
-    () => start?.box ?? (places.go ? null : (places.known()[0] ?? null)),
-  );
+  const { box } = start;
   const [over, setOver] = useState<Over>(null);
   const { copied, copy: copyOf } = useCopied();
   const narrow = useNarrow();
@@ -105,18 +101,14 @@ export const App = ({
   });
   useKeys({ o: () => setOver("another") }, Boolean(box) && !over && !chosen);
   const stopChoosing = useCallback(() => setChosen(null), []);
-  useEffect(() => {
-    // Of an encrypted box, not even what is being written: the reload would open another box.
-    onKeep?.(box && isEncrypted(box) ? { box: null, text: "" } : { box, text: draft?.text ?? "" });
-  }, [box, draft, onKeep]);
   /** Once the items are here: what was shared to this box, or the item a notification is about. */
   const started = useRef(false);
   useEffect(() => {
     if (!listing || started.current) return;
     started.current = true;
-    const item = start?.item && listing.items.find(({ id }) => id === start.item);
+    const item = start.item && listing.items.find(({ id }) => id === start.item);
     if (item) setOver({ item });
-    else if (start?.files && !start.goes && !listing.readOnly) setOver("writer");
+    else if (start.files && !start.goes && !listing.readOnly) setOver("writer");
   }, [listing, start]);
 
   const copy = useCallback(
@@ -128,16 +120,6 @@ export const App = ({
     [actions, copyOf],
   );
 
-  /** Not inside an assistant, which can do nothing with an encrypted one. */
-  const encrypts = Boolean(places.go);
-  const openBox = (name: string) => {
-    if (places.go) return places.go(name);
-    places.remember(name);
-    setBox(name);
-    setOver(null);
-    setChosen(null);
-  };
-
   if (!box) {
     return (
       <main class={css.first}>
@@ -145,7 +127,7 @@ export const App = ({
         <p>
           {absent || "Its name in Kurobako's address: casa for /casa. A new name makes a new box."}
         </p>
-        <BoxForm encrypted={encrypts} only={encrypts} onOpen={openBox} />
+        <BoxForm only onOpen={places.go} />
       </main>
     );
   }
@@ -154,7 +136,6 @@ export const App = ({
   /** On a phone these come from the menu. */
   const back = () => setOver(narrow ? "menu" : null);
   const items = listing?.items ?? [];
-  const chooses = writes && Boolean(limits);
   const choose = (item: Item) =>
     setChosen((before) => {
       const after = new Set(before);
@@ -167,13 +148,9 @@ export const App = ({
     abilities,
     places,
     onPage: setOver,
-    onOpen: openBox,
-    onRefresh: () => {
-      close();
-      void refresh();
-    },
+    onOpen: places.go,
     onSelect:
-      chooses && items.length
+      writes && items.length
         ? () => {
             close();
             setChosen(new Set());
@@ -185,9 +162,8 @@ export const App = ({
   const opened = seen && (listing?.items.find(({ id }) => id === seen.id) ?? seen);
   /** Its actions were asked for, not itself. */
   const asSheet = Boolean(over && typeof over === "object" && "item" in over && over.asSheet);
-  /** A picture, or a video that can play here. One that opens once asks first, in the sheet. */
-  const fills = (item: Item) =>
-    show(item).kind === "image" || (abilities.opens && show(item).kind === "video");
+  /** A picture or a video. One that opens once asks first, in the sheet. */
+  const fills = (item: Item) => /^(image|video)$/.test(show(item).kind);
   const heading = (
     <div class="top">
       <Title
@@ -219,7 +195,7 @@ export const App = ({
             </>
           }
           instead={
-            chosen && chooses && actions ? (
+            chosen && writes && actions ? (
               <Selection
                 items={items}
                 chosen={items.filter(({ id }) => chosen.has(id))}
@@ -238,14 +214,13 @@ export const App = ({
         <div>
           {/* A phone scrolls it with the items. */}
           {narrow && heading}
-          {listing ? (
+          {listing && actions ? (
             <Wall
               items={listing.items}
               copied={copied}
-              read={limits && actions ? actions.read : null}
-              near={abilities.near}
-              chosen={chooses ? chosen : null}
-              onChoose={chooses ? choose : null}
+              read={actions.read}
+              chosen={writes ? chosen : null}
+              onChoose={writes ? choose : null}
               onCopy={copy}
               onOpen={(item) => setOver({ item })}
               onMore={(item) => setOver({ item, asSheet: true })}
@@ -263,19 +238,13 @@ export const App = ({
         </div>
       </main>
       {over === "menu" && (
-        <BoxPanel label={name} encrypted={encrypts} onOpen={openBox} onClose={close}>
+        <BoxPanel label={name} onOpen={places.go} onClose={close}>
           <BoxTools {...tools} inMenu />
         </BoxPanel>
       )}
       {over === "look" && <LookPicker onBack={back} />}
       {over === "another" && (
-        <BoxPanel
-          label="Open a box"
-          encrypted={encrypts}
-          way="menu"
-          onOpen={openBox}
-          onClose={back}
-        />
+        <BoxPanel label="Open a box" way="menu" onOpen={places.go} onClose={back} />
       )}
       {over === "settings" && limits && <BoxSettings box={box} limits={limits} onBack={back} />}
       {over === "backup" && listing && (
@@ -288,7 +257,7 @@ export const App = ({
         <Clone
           clone={abilities.clone}
           limited={listing.items.some((item) => show(item).kind === "once")}
-          onOpen={openBox}
+          onOpen={places.go}
           onBack={back}
         />
       )}
@@ -305,10 +274,8 @@ export const App = ({
         <MediaView
           item={opened}
           all={inWallOrder(listing?.items ?? [], narrow).filter(fills)}
-          current={Boolean(limits)}
           writes={!listing?.readOnly}
           abilities={abilities}
-          siteUrl={listing?.url ?? ""}
           actions={actions}
           onGo={(item) => setOver({ item })}
           onClose={close}
@@ -321,10 +288,8 @@ export const App = ({
             key={opened.id}
             item={opened}
             copied={copied === opened.id}
-            current={Boolean(limits)}
             writes={!listing?.readOnly}
             abilities={abilities}
-            siteUrl={listing?.url ?? ""}
             actions={actions}
             onCopy={copy}
             onEdit={(item, text) => setOver({ edit: item, text })}

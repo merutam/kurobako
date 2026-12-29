@@ -28,7 +28,7 @@ export const Title = ({
 }) => {
   const narrow = useNarrow();
   const count = listing?.items.length ?? 0;
-  const most = listing?.limits?.items;
+  const most = listing?.limits.items;
   const links = { json: listing?.links.json, md: listing?.links.markdown };
   const about = listing && [
     most && !listing.shared ? `${count} of ${most}` : `${count} ${count === 1 ? "item" : "items"}`,

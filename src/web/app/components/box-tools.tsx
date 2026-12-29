@@ -4,7 +4,6 @@
 import type { ComponentProps } from "preact";
 import { isEncrypted } from "../lib/places";
 import type { Abilities, Listing } from "../sources/source";
-import css from "./box-tools.module.css";
 import { NotifyRow } from "./notify-row";
 import { RememberRow } from "./remember-row";
 import { LinkRow, Row } from "./row";
@@ -17,7 +16,6 @@ export const BoxTools = ({
   listing,
   abilities,
   onPage,
-  onRefresh,
   onSelect,
   ...site
 }: Omit<ComponentProps<typeof SiteTools>, "onPage" | "children"> & {
@@ -25,12 +23,9 @@ export const BoxTools = ({
   listing: Listing | null;
   abilities: Abilities;
   onPage: (page: Page) => void;
-  onRefresh: () => void;
   /** Several items at once; null where nothing can be done with them. */
   onSelect: (() => void) | null;
 }) => {
-  /** Whether the server does all that is offered here. */
-  const current = Boolean(listing?.limits);
   const shared = Boolean(listing?.shared);
   return (
     <SiteTools {...site} onPage={onPage}>
@@ -45,12 +40,12 @@ export const BoxTools = ({
         </Row>
       )}
       {!shared && (
-        <Row icon="log" disabled={!current} onClick={() => onPage("log")}>
+        <Row icon="log" disabled={!listing} onClick={() => onPage("log")}>
           Access log
         </Row>
       )}
       {!listing?.readOnly && (
-        <Row icon="settings" disabled={!current} onClick={() => onPage("settings")}>
+        <Row icon="settings" disabled={!listing} onClick={() => onPage("settings")}>
           Send settings
         </Row>
       )}
@@ -66,25 +61,10 @@ export const BoxTools = ({
       <Row icon="share" note="QR code" disabled={!listing} onClick={() => onPage("share")}>
         {shared ? "Share this view" : "Share this box"}
       </Row>
-      {/* What only the site or only the MCP app has: together, so that the rest keeps its order. */}
+      {/* What only some boxes have: together, so that the rest keeps its order. */}
       {abilities.follow && <NotifyRow follow={abilities.follow} />}
-      {site.box && isEncrypted(site.box) && site.places.kept && (
+      {site.box && isEncrypted(site.box) && (
         <RememberRow box={site.box} kept={site.places.kept} forget={site.places.forget} />
-      )}
-      {!abilities.near && (
-        <Row icon="refresh" onClick={onRefresh}>
-          Refresh
-        </Row>
-      )}
-      {!site.places.go && listing && (
-        <LinkRow icon="out" href={listing.url}>
-          Open on the site
-        </LinkRow>
-      )}
-      {listing && !current && (
-        <p class={css.old}>
-          What is greyed out works once this Kurobako server has its newest version.
-        </p>
       )}
     </SiteTools>
   );

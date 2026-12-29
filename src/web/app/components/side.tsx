@@ -19,8 +19,8 @@ export const Side = ({
   instead,
   children,
 }: {
-  /** The site's first page; null where there is none. */
-  home: string | null;
+  /** The site's first page. */
+  home: string;
   /** null: nothing can be done here, so a phone has no bar. */
   dock: Omit<ComponentProps<typeof Dock>, "onMenu" | "writes"> | null;
   /** false: opened for reading only. */

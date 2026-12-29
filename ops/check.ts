@@ -29,11 +29,7 @@ const needsWebkit =
   !existsSync(join(import.meta.dir, "../.checks/webkit"));
 const STAGES: Step[][] = [
   // The other checks read what these write.
-  [
-    script("build"),
-    script("build:mcp"),
-    ...(needsWebkit && !quick ? [run("get WebKit", "ops/webkit.sh")] : []),
-  ],
+  [script("build"), ...(needsWebkit && !quick ? [run("get WebKit", "ops/webkit.sh")] : [])],
   [
     script("typecheck"),
     script("lint"),

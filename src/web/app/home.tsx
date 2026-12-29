@@ -17,8 +17,6 @@ import { sitePlaces } from "./lib/site-places";
 
 export type { Turn };
 
-const go = (box: string) => sitePlaces.go?.(box);
-
 /**
  * The side of the pages that are not a box, and what it opens: they work as a box still without a
  * name, which is asked for when something is sent, and become that box.
@@ -45,7 +43,7 @@ export const Home = ({
   });
   useKeys({ o: () => setOver("another") }, !over && !asking);
   const close = () => setOver(null);
-  const tools = { places: sitePlaces, onPage: setOver, onOpen: go };
+  const tools = { places: sitePlaces, onPage: setOver, onOpen: sitePlaces.go };
   return (
     <>
       <Side
@@ -61,7 +59,7 @@ export const Home = ({
         <SiteTools {...tools} />
       </Side>
       {over === "another" && (
-        <BoxPanel label="Open a box" onOpen={go} onClose={close}>
+        <BoxPanel label="Open a box" onOpen={sitePlaces.go} onClose={close}>
           {narrow && <SiteTools {...tools} inMenu />}
         </BoxPanel>
       )}

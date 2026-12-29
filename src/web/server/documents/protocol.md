@@ -72,7 +72,7 @@ here comes after `base`.
 | `GET <ns>.json` | the items, as an array. `X-Queue-Revision` numbers this state of the queue. `?summary` cuts long texts to a `preview`, `?limit=n` gives the n newest |
 | `GET /<name>.md` | the items as Markdown, a section each. Plain namespaces only |
 | `POST <ns>` | sends a text or a file: `201` with the item. See [Sending](#sending) |
-| `PUT /<name>/<filename>` | sends a file, as `curl -T` does. Plain namespaces only |
+| `PUT /<name>/<filename>` | a shortcut for `curl -T`: the same as a `POST` of a file with that `X-Filename`. It adds an item, never replaces one. Plain namespaces only |
 | `GET <ns>.live` | a WebSocket. See [Live updates](#live-updates) |
 | `GET <ns>.log.json` | the addresses that opened the namespace |
 | `GET <ns>.zip`, `<ns>.tar` | a backup. `?since=<date>` leaves out what has not changed since. `?max=<bytes>` limits its size: when `X-Kurobako-Next` comes back, pass it as `?after=` for the next part |

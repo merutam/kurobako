@@ -29,8 +29,7 @@ export type Listing = {
   items: Item[];
   /** The box's own address. */
   url: string;
-  /** null from a server that only lists items and takes plain texts. */
-  limits: Limits | null;
+  limits: Limits;
   /** Its log as a page, its items for a program and as one file. An encrypted one has no Markdown. */
   links: { log: string; json: string; markdown: string | null; backup: string };
   /** Of a view, its own link. A box needs one made. */
@@ -89,8 +88,8 @@ export class Problem extends Error {
 }
 
 /**
- * Where the items are. The app knows only this: an MCP connector is one, the
- * site's own API can be another. Everything here rejects with a Problem.
+ * Where the items are. The app knows only this: a box is one (site.ts), and what a link shares is
+ * another (shared.ts). Everything here rejects with a Problem.
  */
 export interface Source {
   list(box: string): Promise<Listing>;
@@ -102,7 +101,7 @@ export interface Source {
   sendFile(box: string, file: File, options: SendOptions): Promise<Item>;
   /** On the item as it was seen: refused if someone changed it since. */
   edit(box: string, item: Item, change: Change): Promise<Item>;
-  /** Spends a read of an item that opens a limited number of times (only where `opens`). */
+  /** Spends a read of an item that opens a limited number of times. */
   read(box: string, item: Item): Promise<Contents>;
   remove(box: string, id: string): Promise<void>;
   /** A link to one item, or to the whole box for reading only. */
@@ -118,10 +117,6 @@ export type Cloned = { copied: number; skipped: number };
 
 /** What one place can do and another cannot. */
 export type Abilities = {
-  /** Contents are a moment away: a tap may wait for them, and photos go and show at any size. */
-  near: boolean;
-  /** Items open in the page, not at their own address: it is encrypted, or this is the site. */
-  opens: boolean;
   /** Puts an item in the device's downloads, when its address alone would not. */
   save?: (item: Item) => Promise<void>;
   copyImage?: (item: Item) => Promise<void>;

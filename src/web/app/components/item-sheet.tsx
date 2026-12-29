@@ -25,10 +25,8 @@ const plays = ({ mime = "" }: Item) => /^(video|audio)\//.test(mime);
 export const ItemSheet = ({
   item,
   copied,
-  current,
   writes,
   abilities,
-  siteUrl,
   actions,
   onCopy,
   onEdit,
@@ -37,13 +35,9 @@ export const ItemSheet = ({
 }: {
   item: Item;
   copied: boolean;
-  /** Whether the server can read, share and delete through here. */
-  current: boolean;
   /** false when the box was opened for reading only. */
   writes: boolean;
   abilities: Abilities;
-  /** The box's address, for what only the site can do. */
-  siteUrl: string;
   actions: Actions;
   onCopy: (item: Item, text: string) => void;
   onEdit: (item: Item, text: string) => void;
@@ -53,14 +47,11 @@ export const ItemSheet = ({
 }) => {
   const shown = show(item);
   const { kind, label, copy: listed } = shown;
-  const { opens } = abilities;
   const file = isFile(kind);
   const once = kind === "once";
   const partial = !file && !once && listed === null;
   const loaded = useLoaded(
-    current && (partial || kind === "image" || (opens && file && plays(item)))
-      ? () => actions.read(item)
-      : null,
+    partial || kind === "image" || (file && plays(item)) ? () => actions.read(item) : null,
   );
   /** What a limited read brought: it may be gone from the server, and stays until this closes. */
   const [spent, setSpent] = useState<Loaded | null>(null);
@@ -71,9 +62,7 @@ export const ItemSheet = ({
   const address = /^https?:\/\//.test(item.url) ? item.url : null;
   const facts = [
     file && formatBytes(item.size),
-    partial &&
-      copy === null &&
-      (current && !loaded.error ? "Opening the rest" : "Only the beginning"),
+    partial && copy === null && (loaded.error ? "Only the beginning" : "Opening the rest"),
     once && !spent && "Opening it uses it up, for everyone.",
     spent && `Opened. It is only here until you close this${page ? " page" : ""}.`,
     !spent && item.expiresAt && formatExpiry(item.expiresAt),
@@ -89,7 +78,7 @@ export const ItemSheet = ({
       );
     }
     if (spent) return null;
-    if (once && opens) {
+    if (once) {
       return (
         <Button
           main
@@ -105,12 +94,12 @@ export const ItemSheet = ({
       return (
         address && (
           <LinkButton main wide={wide} href={address}>
-            {once ? "Open once" : "Open it whole"}
+            Open it whole
           </LinkButton>
         )
       );
     }
-    const download = downloadOf(item, abilities, siteUrl);
+    const download = downloadOf(item, abilities);
     if (download?.save) {
       return (
         <Button main wide={wide} disabled={busy} onClick={() => run(download.save)}>
@@ -123,7 +112,7 @@ export const ItemSheet = ({
       download && (
         <>
           <LinkButton main={!reader} wide={wide} href={download.href}>
-            {download.label}
+            Download
           </LinkButton>
           {reader && (
             <LinkButton main wide={wide} href={reader}>
@@ -143,7 +132,6 @@ export const ItemSheet = ({
       {!spent && (
         <ItemActions
           item={item}
-          current={current}
           writes={writes}
           abilities={abilities}
           actions={actions}

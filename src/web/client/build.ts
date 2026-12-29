@@ -29,9 +29,8 @@ const scripts = (folder: string) =>
     .filter((name) => name.endsWith(".js"))
     .map((name) => join(CLIENT_DIR, folder, name));
 const APP_DIR = join(CLIENT_DIR, "..", "app");
-/** The MCP app is built apart (ops/build-mcp-app.ts). */
 const APPS = readdirSync(join(APP_DIR, "entries"))
-  .filter((name) => name.endsWith(".tsx") && name !== "mcp.tsx")
+  .filter((name) => name.endsWith(".tsx"))
   .map((name) => basename(name, ".tsx"));
 const appEntries = APPS.map((name) => join(APP_DIR, "entries", `${name}.tsx`));
 /** Pages that become a box, whose styles are the box page's own file (app/here.tsx). */

@@ -16,7 +16,7 @@ export const watchPolling =
     path: string;
     every: number;
     /** Those that came with the page. */
-    embedded?: Raw[];
+    embedded: Raw[];
   }): Watch =>
   (onItems, onProblem) => {
     let gone = false;
@@ -30,8 +30,7 @@ export const watchPolling =
         if (!gone) onProblem(error instanceof Problem ? error : new Problem(message, true));
       }
     };
-    if (embedded) onItems(embedded, null);
-    else void look();
+    onItems(embedded, null);
     const timer = setInterval(look, every);
     document.addEventListener("visibilitychange", look);
     return () => {

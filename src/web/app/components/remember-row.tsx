@@ -13,7 +13,7 @@ export const RememberRow = ({
   forget,
 }: {
   box: string;
-  kept: NonNullable<Places["kept"]>;
+  kept: Places["kept"];
   forget: Places["forget"];
 }) => {
   const [on, setOn] = useState(() => kept.has(box));

@@ -48,9 +48,8 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - The app knows only a `Source` (`sources/source.ts`). `sources/mode-source.ts`
   makes one of a mode (`client/lib/modes.js`: how items are stored,
   plain or encrypted) and a way for requests to travel: `sources/site.ts` over
-  the site's own API and `sources/live.ts`; `sources/mcp-encrypted.ts` through
-  the connector. `sources/mcp.ts` does plain boxes with the connector's tools.
-  What only one place can do is in `Abilities`.
+  the site's own API and `sources/live.ts`. What only some boxes can do is in
+  `Abilities`.
 - What opens over the page is a `<dialog>` made with `hooks/use-dialog.ts`, which
   gives it its way out for free: the exit's animation (`lib/windows.ts`), Back on
   a touch screen (`lib/back.ts`) and a foot that stays over a phone's keyboard
@@ -61,18 +60,11 @@ JSX. Bun and Cloudflare share everything but their adapters.
   and swipe) load apart: they import nothing at run time, or Bun would split
   what the page shares with them into one more request.
 - An encrypted box's name is its key: the app never writes it to storage unasked
-  (*Remember on this device*, `components/remember-row.tsx`), nor gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
-  carries only what the page's own requests to `/.e/<id>` would.
+  (*Remember on this device*, `components/remember-row.tsx`).
 - What is sent from the home page or a document goes from its box: once one is chosen,
   the page becomes that box in place (`here.tsx`), with what is being sent still in
   memory. Its code loads only then, and Back brings the page back. The HTML of these
   pages stays the server's, for bots too.
-- The MCP app is the same app as a page inside an AI assistant, where it cannot
-  fetch another site. `bun run build:mcp` writes it to `dist-mcp/`; it declares
-  `ui` (`claims: "all"`) and the `mcp` capability: server `Kurobako`, every tool of
-  `src/http/mcp.ts`. The server says what it can do in `limits` of `list_items`:
-  without it, the app only lists and sends texts. Files go as base64 in JSON, so
-  1 MB at most.
 - The Bun server makes the browser's code as it starts (`bun run start`), unless
   `CLIENT_DIR` says where it is already made. The container and the Nix package
   make it as they are built (`ops/build-server.ts`), so they carry no Preact nor
@@ -111,7 +103,7 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - A key that does what a button does is written on the button (`components/keys.tsx`),
   where there is a mouse. `hooks/use-keys.ts` has those that are one letter: they rest
   while something is over the page or one writes.
-- What only one place has (the site or the MCP app) is together in the menu, after the
+- What only some boxes have is together in the menu, after the
   box's own rows and above Theme (`components/box-tools.tsx`).
 - Texts are written in one field (`components/text-field.tsx`): of a format, its
   letters are transparent over a colored copy, so nothing in the copy may change

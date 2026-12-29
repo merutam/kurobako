@@ -21,10 +21,8 @@ export const SharedItem = ({ source, token }: { source: Source; token: string })
       page
       item={item}
       copied={copied === item.id}
-      current
       writes={false}
       abilities={abilities}
-      siteUrl={item.url}
       actions={actions}
       onCopy={copy}
       onEdit={nothing}

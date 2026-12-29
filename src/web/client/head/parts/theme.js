@@ -16,7 +16,6 @@
     }
   };
 
-  // Not data-theme, which an assistant sets on the page inside it (app/tokens.css).
   document.documentElement.dataset.mode = readTheme();
   // The app's (src/web/app/lib/look.ts), which writes it as JSON.
   try {

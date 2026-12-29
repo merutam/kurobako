@@ -13,7 +13,7 @@ export const copyText = async (text: string | Promise<string>) => {
   }
 };
 
-/** A text, or pictures; null where the page may not read the clipboard, as inside an assistant. */
+/** A text, or pictures; null where the page may not read the clipboard. */
 export const readClipboard = async (): Promise<string | File[] | null> => {
   const { clipboard } = navigator;
   try {

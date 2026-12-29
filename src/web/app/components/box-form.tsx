@@ -18,7 +18,6 @@ const isChoice = (value: unknown): value is boolean => typeof value === "boolean
 /** A box by its name, which is all it takes to open it: so also a name nobody guesses. */
 export const BoxForm = ({
   action = "Open",
-  encrypted: first = true,
   only = false,
   wayOut,
   field,
@@ -26,8 +25,6 @@ export const BoxForm = ({
 }: {
   /** What its button says. */
   action?: string;
-  /** Until a person chooses: from then on, as the last time. */
-  encrypted?: boolean;
   /** Asked for by the address of encrypted ones: on, whatever the last was. */
   only?: boolean;
   /** Of the window it is the foot of: its button goes beside it. */
@@ -37,8 +34,9 @@ export const BoxForm = ({
 }) => {
   const [typed, setTyped] = useState("");
   const canEncrypt = Boolean(globalThis.crypto?.subtle);
+  /** On until a person chooses: from then on, as the last time. */
   const [encrypted, setEncrypted] = useState(
-    () => canEncrypt && (only || recall(KEY, isChoice, first)),
+    () => canEncrypt && (only || recall(KEY, isChoice, true)),
   );
   const [wrong, setWrong] = useState<string | null>(null);
   const sealed = encrypted || isEncrypted(typed.trim().replace(/^\//, ""));

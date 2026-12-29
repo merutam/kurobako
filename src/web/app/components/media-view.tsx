@@ -20,7 +20,7 @@ import css from "./media-view.module.css";
 import { Panel } from "./panel";
 
 /** Keyed by its item: what one brought is never shown as another's. */
-const Media = ({ name, load }: { name: string; load: (() => Promise<Contents>) | null }) => {
+const Media = ({ name, load }: { name: string; load: () => Promise<Contents> }) => {
   const { value, error } = useLoaded(load);
   const [broken, setBroken] = useState(false);
   const [skip] = useState(createSkipper);
@@ -48,7 +48,7 @@ const Media = ({ name, load }: { name: string; load: (() => Promise<Contents>) |
       />
     );
   }
-  const opening = !error && !value && load;
+  const opening = !error && !value;
   return (
     <p class={opening ? `${css.said} ${css.opening}` : css.said} role="status">
       {opening ? "Opening" : (error ?? `${name} cannot be shown here.`)}
@@ -66,10 +66,8 @@ const MAX_AHEAD_BYTES = 10_000_000;
 export const MediaView = ({
   item,
   all,
-  current,
   writes,
   abilities,
-  siteUrl,
   actions,
   onGo,
   onClose,
@@ -77,12 +75,9 @@ export const MediaView = ({
   item: Item;
   /** Every picture and video, as the wall has them. */
   all: Item[];
-  /** Whether the server can read, share and delete through here. */
-  current: boolean;
   /** false when the box was opened for reading only. */
   writes: boolean;
   abilities: Abilities;
-  siteUrl: string;
   actions: Actions;
   onGo: (item: Item) => void;
   onClose: () => void;
@@ -93,7 +88,7 @@ export const MediaView = ({
   const saving = useTask();
   /** The ID of the item saved last: an error is about that one only. */
   const [saved, setSaved] = useState<string | null>(null);
-  const download = downloadOf(item, abilities, siteUrl);
+  const download = downloadOf(item, abilities);
   const facts = [formatBytes(item.size), item.expiresAt && formatExpiry(item.expiresAt)];
 
   const at = all.findIndex(({ id }) => id === item.id);
@@ -104,8 +99,6 @@ export const MediaView = ({
     if (to) onGo(to);
   };
   useEffect(() => {
-    // Through a connector each one takes its turn: only what is asked for.
-    if (!current || !abilities.near) return;
     for (const next of [beside(1), beside(-1)]) {
       if (!next?.mime?.startsWith("image/") || next.size > MAX_AHEAD_BYTES) continue;
       actions.read(next).then(
@@ -156,7 +149,7 @@ export const MediaView = ({
     <>
       <dialog {...dialog} class={css.view} aria-label={name}>
         <div class={photo ? `${css.stage} ${css.photo}` : css.stage} ref={stage}>
-          <Media key={item.id} name={name} load={current ? () => actions.read(item) : null} />
+          <Media key={item.id} name={name} load={() => actions.read(item)} />
         </div>
         {saving.error && saved === item.id && (
           <p class={css.said} role="alert">
@@ -174,8 +167,8 @@ export const MediaView = ({
             <a
               href={download.href}
               {...newTab(download.href)}
-              aria-label={download.label}
-              title={download.label}
+              aria-label="Download"
+              title="Download"
             >
               <Icon name="down" />
             </a>
@@ -209,7 +202,6 @@ export const MediaView = ({
           <p class={css.facts}>{facts.filter(Boolean).join(" · ")}</p>
           <ItemActions
             item={item}
-            current={current}
             writes={writes}
             abilities={abilities}
             actions={actions}

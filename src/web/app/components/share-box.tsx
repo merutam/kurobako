@@ -28,14 +28,11 @@ const counted = ({ items }: SharedView) => `${items} ${items === 1 ? "item" : "i
  */
 const ViewLinks = ({
   items,
-  current,
   shareBox,
   views: load,
 }: {
   /** How many the box has. */
   items: number;
-  /** Whether the server can make one through here. */
-  current: boolean;
 } & Pick<Actions, "shareBox" | "views">) => {
   /** null until they are known. */
   const [views, setViews] = useState<SharedView[] | null>(null);
@@ -77,7 +74,7 @@ const ViewLinks = ({
               See its items
             </LinkRow>
             {shown.active && (
-              <Row icon="share" note="freezes this one" disabled={busy || !current} onClick={make}>
+              <Row icon="share" note="freezes this one" disabled={busy} onClick={make}>
                 Make another link
               </Row>
             )}
@@ -85,7 +82,7 @@ const ViewLinks = ({
         </>
       ) : (
         views && (
-          <Button main wide disabled={busy || !current} onClick={make}>
+          <Button main wide disabled={busy} onClick={make}>
             {busy ? "Making the link" : "Make a view-only link"}
           </Button>
         )
@@ -114,7 +111,7 @@ const ViewLinks = ({
 
 export const ShareBox = ({
   name,
-  listing: { url, viewUrl, readOnly, limits, items },
+  listing: { url, viewUrl, readOnly, items },
   onBack,
   ...links
 }: {
@@ -136,11 +133,7 @@ export const ShareBox = ({
       ) : (
         <>
           <p class={css.about}>For reading only. It does not show the box's name.</p>
-          {viewUrl ? (
-            <LinkCard url={viewUrl} />
-          ) : (
-            <ViewLinks items={items.length} current={Boolean(limits)} {...links} />
-          )}
+          {viewUrl ? <LinkCard url={viewUrl} /> : <ViewLinks items={items.length} {...links} />}
         </>
       )}
     </Panel>

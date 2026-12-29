@@ -9,7 +9,6 @@ coverage/
 /result*
 # Built by ops/build.ts
 /dist/
-/dist-mcp/
 
 
 /test-results/

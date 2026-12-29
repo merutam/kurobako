@@ -54,11 +54,9 @@
 :root {
   color-scheme: light dark;
 }
-:root[data-theme="light"],
 :root[data-mode="light"] {
   color-scheme: light;
 }
-:root[data-theme="dark"]:not([data-mode="light"]),
 :root[data-mode="dark"] {
   color-scheme: dark;
 }

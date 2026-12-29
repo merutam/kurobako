@@ -4,7 +4,7 @@
 // The app as the site's page of a box, plain and encrypted.
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
-import { swipe } from "./hands";
+import { paste, swipe } from "./hands";
 import { allowClipboard, FORGETS } from "./shared";
 
 const SITE = "http://127.0.0.1:33110";
@@ -176,6 +176,75 @@ test("pastes with one tap, and photos go one item each", async ({ page }) => {
   await button(page, "Tap again").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("li img")).toHaveCount(2);
+});
+
+test("Paste asks for the paste where the clipboard is closed, and sends it at once", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const denied = async () => {
+      throw new DOMException("Blocked", "NotAllowedError");
+    };
+    // Firefox's first, empty page has none.
+    if (navigator.clipboard) Object.assign(navigator.clipboard, { read: denied, readText: denied });
+  });
+  await page.goto(`${SITE}/${fresh()}`);
+  await button(page, "Paste").click();
+  await expect(page.getByPlaceholder("Hold here, then tap Paste")).toBeFocused();
+  await paste(page, "colado");
+  await expect(button(page, "Copy colado")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a paste that is refused waits in the writer", async ({ page }) => {
+  await page.goto(`${SITE}/${fresh()}`);
+  await expect(page.getByText("An empty box.")).toBeVisible();
+  await page.route(newItems, (route) => route.abort());
+  await paste(page, "não se perde");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("Text to send")).toHaveValue("não se perde");
+  await page.unroute(newItems);
+  await button(page, "Send", true).click();
+  await expect(button(page, "Copy não se perde")).toBeVisible();
+});
+
+test("a file that does not fit stays in the writer; what went is not sent twice", async ({
+  page,
+}) => {
+  // The page is told of a smaller limit than the server's: no need to send a large file.
+  await page.route(
+    newItems,
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/"maxFileBytes":\d+/, '"maxFileBytes":1000');
+      await route.fulfill({ response, body });
+    },
+    { times: 1 },
+  );
+  const box = fresh();
+  await page.goto(`${SITE}/${box}`);
+  await button(page, "Write").click();
+  await page.getByLabel("File", { exact: true }).setInputFiles([
+    { name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("pequeno") },
+    { name: "b.bin", mimeType: "application/zip", buffer: Buffer.alloc(1_100, 7) },
+  ]);
+  await button(page, "Send", true).click();
+  await expect(page.getByRole("alert")).toContainText("b.bin is larger than");
+  await expect(button(page, "Remove a.txt")).toHaveCount(0);
+  await button(page, "Remove b.bin").click();
+  await button(page, "Close", true).click();
+  expect(await itemsOf(box)).toHaveLength(1);
+});
+
+test("a box opened before is taken off the list", async ({ page }) => {
+  const [first, second] = [fresh(), fresh()];
+  await page.goto(`${SITE}/${first}`);
+  await page.goto(`${SITE}/${second}`);
+  await button(page, `Remove /${first} from this list`).click();
+  await expect(button(page, `/${first}`, true)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: `/${second}` })).toBeVisible();
+  await expect(button(page, `/${first}`, true)).toHaveCount(0);
 });
 
 test("edits a text and its format; leaving asks; someone else's edit is kept", async ({ page }) => {

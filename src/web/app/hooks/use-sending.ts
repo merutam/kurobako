@@ -34,7 +34,7 @@ export const useSending = ({
   actions: Pick<Actions, "sendText" | "sendFile"> | null;
   /** Sends all of it from elsewhere, in the place of `actions`. */
   leave?: ((contents: Contents) => Promise<void>) | null;
-  /** null from a server that takes no files. */
+  /** null until they are known. */
   limits: Limits | null;
   /** What is already there to send; `goes`: without being asked. */
   first?: Partial<Contents> & { goes?: boolean };

@@ -17,9 +17,8 @@ import { Markdown } from "./markdown";
 import { Photo } from "./photo";
 import css from "./tile.module.css";
 
-/** A larger photo shows once it is opened; from near, sooner. */
-const MAX_THUMBNAIL_BYTES = 1_200_000;
-const MAX_NEAR_THUMBNAIL_BYTES = 10_000_000;
+/** A larger photo shows once it is opened. */
+const MAX_THUMBNAIL_BYTES = 10_000_000;
 /** More of a text than any tile has room for. */
 const MAX_PREVIEW = 1_200;
 
@@ -27,7 +26,6 @@ export const Tile = ({
   item,
   said,
   read,
-  near,
   chosen,
   onChoose,
   onCopy,
@@ -37,9 +35,7 @@ export const Tile = ({
   item: Item;
   /** "Copied", for a moment, in the place of its age. */
   said: string | null;
-  read: Reader | null;
-  /** Whether a tap may wait for a long text. */
-  near: boolean;
+  read: Reader;
   /** Whether it is one of those chosen; null while none are being. */
   chosen: boolean | null;
   onChoose: ((item: Item) => void) | null;
@@ -51,10 +47,10 @@ export const Tile = ({
 }) => {
   const { kind, label, copy, extension } = show(item);
   const file = isFile(kind);
-  const copies = copy !== null || (near && !file && kind !== "once");
+  const copies = copy !== null || (!file && kind !== "once");
   const name = label.slice(0, 80);
   const beginning = label.trimStart().slice(0, MAX_PREVIEW);
-  const fits = item.size <= (near ? MAX_NEAR_THUMBNAIL_BYTES : MAX_THUMBNAIL_BYTES);
+  const fits = item.size <= MAX_THUMBNAIL_BYTES;
   const { held, on } = useHold(onChoose && chosen === null ? () => onChoose(item) : null);
   const byTouch = useRef(false);
   /** The address under the pointer; of a link, all of its tile. */

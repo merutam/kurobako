@@ -25,22 +25,18 @@ const withItem = ({ listing }: State, item: Item): State => ({
   problem: null,
 });
 
-const NOTHING: Abilities = { near: false, opens: false };
+const NOTHING: Abilities = {};
 
-/**
- * Asked once for each item, so that two taps spend one read. Far ones one at a time: a wall of
- * photos would ask an MCP connector for all at once.
- */
-const createReader = (source: Source, box: string, near: boolean) => {
+/** Asked once for each item, so that two taps spend one read. */
+const createReader = (source: Source, box: string) => {
   const known = new Map<string, Promise<Contents>>();
-  let last: Promise<unknown> = Promise.resolve();
   return (item: Item) => {
     const key = `${item.id} ${item.updatedAt ?? ""}`;
     const found = known.get(key);
     if (found) return found;
-    const reading = (near ? Promise.resolve() : last).then(() => source.read(box, item));
+    const reading = source.read(box, item);
     known.set(key, reading);
-    last = reading.catch(() => known.delete(key));
+    reading.catch(() => known.delete(key));
     return reading;
   };
 };
@@ -76,19 +72,18 @@ export const useBox = (source: Source | null | undefined, box: string | null) =>
   }, [source, box, onList, onProblem]);
 
   const abilities = useMemo(() => (source && box ? source.abilities(box) : NOTHING), [source, box]);
-  const { near } = abilities;
-  const fileBytes = state.listing?.limits?.fileBytes ?? 0;
+  const fileBytes = state.listing?.limits.fileBytes ?? 0;
   /** These reject with a Problem. */
   const actions = useMemo(() => {
     if (!source || !box) return null;
     return {
-      read: createReader(source, box, near),
+      read: createReader(source, box),
       sendText: async (text: string, settings: SendSettings) => {
         const item = await source.sendText(box, text, textName(settings), settings);
         setState((before) => withItem(before, item));
       },
       sendFile: async (file: File, settings: SendSettings) => {
-        const item = await source.sendFile(box, await fitting(file, fileBytes, !near), settings);
+        const item = await source.sendFile(box, fitting(file, fileBytes), settings);
         setState((before) => withItem(before, item));
       },
       edit: async (item: Item, change: Change) => {
@@ -116,7 +111,7 @@ export const useBox = (source: Source | null | undefined, box: string | null) =>
       views: () => source.views(box),
       visitors: () => source.visitors(box),
     };
-  }, [source, box, fileBytes, near]);
+  }, [source, box, fileBytes]);
 
   return { ...state, refresh, actions, abilities };
 };

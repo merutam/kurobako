@@ -199,7 +199,6 @@ be able to reach the site, and to send a header if the server is private.
 | `share_box` | makes a view of a box |
 | `list_views` | lists the views made of a box |
 | `access_log` | lists who opened a box |
-| `encrypted_box` | is for Kurobako's own app inside an assistant |
 
 - The conversation includes the names of the boxes the assistant opens and what
   it reads.

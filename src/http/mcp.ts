@@ -22,7 +22,6 @@ import {
 import { MCP_PATH, SHARED_PATH, VIEW_PATH } from "../domain/routing";
 import { deviceOf, locationOf } from "../domain/visits";
 import { type Api, type AppContext, type AppEnv, jsonError, jsonOf, readLimited } from "./context";
-import { ENCRYPTED_TOOL, encryptedRequest } from "./mcp-encrypted";
 import { type createUploads, longestExpiry } from "./uploads";
 
 const MODERN = "2026-07-28";
@@ -35,8 +34,6 @@ const bodyLimit = (maxTextBytes: number) =>
   Math.max(maxTextBytes * 2, Math.ceil(MAX_FILE_BYTES / 3) * 4) + 16_384;
 /** A file travels as base64 inside the JSON, and assistants cut long calls. */
 const MAX_FILE_BYTES = 1_000_000;
-/** What encrypting adds: a tag for every 64 KiB. */
-const SEAL_ROOM = 1_024;
 /** What an answer can show of an image. */
 const MAX_IMAGE_BYTES = 3_000_000;
 
@@ -277,26 +274,16 @@ const TOOLS = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
-  ENCRYPTED_TOOL,
 ];
 
 export const mcpRoutes = (
   api: Api,
   { replaceText, sendText, sendFile }: ReturnType<typeof createUploads>,
-  /** The site itself, for a request made in the caller's name. */
-  dispatch: (c: AppContext, request: Request) => Promise<Response>,
 ) => {
   const app = new Hono<AppEnv>();
   const { config, platform, hub, namespace, visit, limitKey, refuseSend, storageFull, appVersion } =
     api;
   const maxFileBytes = Math.min(config.maxFileBytes, MAX_FILE_BYTES);
-  /** Told with each list, so a page knows what it can offer. */
-  const limits = {
-    items: config.maxItems,
-    textBytes: config.maxTextBytes,
-    fileBytes: maxFileBytes,
-    ttlSeconds: config.itemTtlMs / 1000,
-  };
   const serverInfo = { name: "kurobako", title: "Kurobako", version: appVersion };
   const capabilities = { tools: {} };
 
@@ -397,9 +384,6 @@ export const mcpRoutes = (
       return {
         box: ref.name,
         url: box,
-        /** Where encrypted boxes are, for a page to make their links. */
-        site: site(c),
-        limits,
         items: items.map((item) => ({ ...summaryItem(item), url: `${box}/${item.id}` })),
       };
     },
@@ -554,29 +538,6 @@ export const mcpRoutes = (
       };
     },
   };
-
-  const encrypted = async (c: AppContext, args: Json) => {
-    const body = typeof args.body === "string" ? bytesOf(args.body) : null;
-    if ((body?.byteLength ?? 0) > MAX_FILE_BYTES + SEAL_ROOM) {
-      throw new ToolError(`The limit here is ${maxFileBytes} bytes. The site takes larger files.`);
-    }
-    const request = encryptedRequest(c, site(c), args, body);
-    if (!request) throw new ToolError("This is not a request for an encrypted box.");
-    const response = await dispatch(c, request);
-    if (!response.ok) await refuse(response);
-    if (Number(response.headers.get("content-length") ?? 0) > MAX_IMAGE_BYTES) {
-      await response.body?.cancel();
-      throw new ToolError("This item is too large to open here. Open it on the site.");
-    }
-    return {
-      site: site(c),
-      limits,
-      status: response.status,
-      type: response.headers.get("content-type") ?? "",
-      body: toBase64(new Uint8Array(await response.arrayBuffer())),
-    };
-  };
-  tools[ENCRYPTED_TOOL.name] = encrypted;
 
   const callTool = async (c: AppContext, name: string, args: Json) => {
     try {

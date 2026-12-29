@@ -9,7 +9,7 @@ import {
   newViewId,
   openSealedSpace,
 } from "../../../sdk/k.mjs";
-import { SITE, request as siteRequest } from "./common.js";
+import { request, SITE } from "./common.js";
 import { describeOpened, describePlain, limitedItem, sealedStream } from "./items.js";
 
 const burnHeaders = (burn) => (burn ? { Burn: "1" } : {});
@@ -58,7 +58,7 @@ const versionOf = (item) => item.updatedAt ?? item.createdAt;
 export const plainMode = (namespace, writeHeaders) => {
   const basePath = `${SITE}/${encodeURIComponent(namespace)}`;
   const rename = (item, name) =>
-    siteRequest(`${basePath}/${encodeURIComponent(item.id)}/n`, {
+    request(`${basePath}/${encodeURIComponent(item.id)}/n`, {
       method: "POST",
       headers: { "Content-Type": "text/plain; charset=utf-8", ...writeHeaders() },
       body: name,
@@ -71,9 +71,9 @@ export const plainMode = (namespace, writeHeaders) => {
     fileLimit: (maxFileBytes) => maxFileBytes,
     shareUrl: `${window.location.origin}${basePath}`,
     createView: async () => {
-      const { items, views } = await (await siteRequest(`${basePath}.views`)).json();
+      const { items, views } = await (await request(`${basePath}.views`)).json();
       const created = await (
-        await siteRequest(`${basePath}.views`, {
+        await request(`${basePath}.views`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -86,18 +86,18 @@ export const plainMode = (namespace, writeHeaders) => {
       return `${window.location.origin}${created.url}`;
     },
     listViews: async () => {
-      const { views } = await (await siteRequest(`${basePath}.views`)).json();
+      const { views } = await (await request(`${basePath}.views`)).json();
       return views.map((view) => ({ ...view, url: `${window.location.origin}${view.url}` }));
     },
     describe: async (item) => describePlain(item),
     loadText: async (item) =>
-      item.text ?? (await siteRequest(`${basePath}/${item.id}/c`, { cache: "no-cache" })).text(),
+      item.text ?? (await request(`${basePath}/${item.id}/c`, { cache: "no-cache" })).text(),
     loadBlob: async (item) =>
-      (await siteRequest(`${basePath}/${item.id}/c`, { cache: "no-cache" })).blob(),
+      (await request(`${basePath}/${item.id}/c`, { cache: "no-cache" })).blob(),
     downloadUrl: (item) => `${basePath}/${item.id}/d`,
     shareKey: async () => null,
     sendText: (text, settings) =>
-      siteRequest(basePath, {
+      request(basePath, {
         method: "POST",
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -110,7 +110,7 @@ export const plainMode = (namespace, writeHeaders) => {
         body: text,
       }),
     sendFile: (file, settings) =>
-      siteRequest(basePath, {
+      request(basePath, {
         method: "POST",
         // So a picked .txt file never turns into a text item.
         headers: {
@@ -123,7 +123,7 @@ export const plainMode = (namespace, writeHeaders) => {
         body: file,
       }),
     editText: async (item, text, { title }) => {
-      const response = await siteRequest(`${basePath}/${encodeURIComponent(item.id)}/e`, {
+      const response = await request(`${basePath}/${encodeURIComponent(item.id)}/e`, {
         method: "POST",
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -140,14 +140,10 @@ export const plainMode = (namespace, writeHeaders) => {
 };
 
 /** @returns {Promise<Mode>} */
-export const sealedMode = async (
-  { secretName },
-  writeHeaders,
-  // The MCP app reaches the site through its connector instead (src/web/app/sources/mcp-encrypted.ts).
-  { request, origin, site } = { request: siteRequest, origin: window.location.origin, site: SITE },
-) => {
+export const sealedMode = async ({ secretName }, writeHeaders) => {
+  const { origin } = window.location;
   const space = await openSealedSpace(secretName);
-  const basePath = `${site}${SEALED_PATH}/${space.id}`;
+  const basePath = `${SITE}${SEALED_PATH}/${space.id}`;
   /** Keyed on the header, which a rename changes. */
   const openedItems = new Map();
   const openItem = (item) => {
@@ -214,7 +210,7 @@ export const sealedMode = async (
     encrypted: true,
     // The limit counts the sealed body: a tag for every 64 KiB.
     fileLimit: (maxFileBytes) => contentSize(maxFileBytes),
-    shareUrl: `${origin}${site}${SEALED_PATH}#${encodeURIComponent(secretName)}`,
+    shareUrl: `${origin}${SITE}${SEALED_PATH}#${encodeURIComponent(secretName)}`,
     writeKey: space.writeKey,
     createView: async () => {
       const { items, views } = await (

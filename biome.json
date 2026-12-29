@@ -9,7 +9,6 @@
       "!.checks",
       "!.wrangler",
       "!dist",
-      "!dist-mcp",
       "!test-results",
       "!playwright-report",
       "!result",

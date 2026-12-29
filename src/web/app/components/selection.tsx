@@ -37,7 +37,7 @@ export const Selection = ({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   const removeAll = async () => {
-    // One by one: through a connector each is a call, and one that fails leaves the rest chosen.
+    // One by one: one that fails leaves the rest chosen.
     for (const item of chosen) await remove(item);
     onClose();
   };

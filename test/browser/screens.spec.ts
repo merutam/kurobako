@@ -11,7 +11,6 @@
 // The boxes are still-server.ts's, the same every time. Nothing is written here but where said.
 import { expect, type Page, test } from "@playwright/test";
 import manifest from "../../package.json" with { type: "json" };
-import { open } from "./mcp";
 import {
   ADMIN_KEY,
   type Links,
@@ -36,8 +35,8 @@ const ALL = Object.keys(DEVICES) as Device[];
 
 type Screen = {
   name: string;
-  /** An address, how to find it, or what the MCP app opens. */
-  at: string | ((links: Links, device: Device) => string) | NonNullable<Parameters<typeof open>[1]>;
+  /** An address, or how to find it. */
+  at: string | ((links: Links, device: Device) => string);
   devices?: Device[];
   /** "sakura-dark"; light paper when there is none. */
   looks?: string[];
@@ -64,8 +63,6 @@ const write = (text: string) => async (page: Page) => {
   await button(page, "Write").click();
   await page.getByLabel("Text to send").fill(text);
 };
-const seen = (name: string) => (page: Page) =>
-  expect(page.getByRole("button", { name })).toBeVisible();
 const CASA = `${STILL}/casa`;
 const EVERY_LOOK = ["light", "dark", "sakura-light", "sakura-dark", "momiji-light", "momiji-dark"];
 const TWO = ["light", "dark"];
@@ -251,14 +248,6 @@ const SCREENS: Screen[] = [
       await button(page, "Pause").click();
     },
   },
-
-  // The MCP app, with what only it has.
-  { name: "mcp", at: { box: "casa" }, looks: TWO, act: seen("Copy wifi") },
-  { name: "mcp menu", at: { box: "casa" }, devices: ["phone"], act: press("Box") },
-  { name: "mcp item", at: { box: "casa" }, act: press("More about wifi") },
-  { name: "mcp first time", at: {} },
-  { name: "mcp not connected", at: { box: "casa", fail: "server_not_connected" } },
-  { name: "mcp older server", at: { box: "casa", old: true }, act: seen("Copy wifi") },
 ];
 
 /** What changes by itself: how many look at a box now, and which version this is. */
@@ -304,7 +293,7 @@ for (const { name, at, devices = BOTH, looks = ["light"], whole, act } of SCREEN
           if (theme !== "paper") localStorage.setItem("kurobako-look", JSON.stringify(theme));
           const known = ["casa", "trabalho", "receitas"];
           const recent = known.map((box) => ({ url: `${origin}/${box}`, title: `/${box}`, at: 0 }));
-          if (location.pathname !== "/" && !location.hostname.endsWith(".test")) {
+          if (location.pathname !== "/") {
             localStorage.setItem("kurobako-recent", JSON.stringify(recent));
           }
         }, theme);
@@ -312,9 +301,8 @@ for (const { name, at, devices = BOTH, looks = ["light"], whole, act } of SCREEN
         const errors: string[] = [];
         page.on("pageerror", ({ message }) => errors.push(message));
         await page.clock.setFixedTime(STILL_NOW);
-        if (typeof at !== "object") await alone(page);
-        if (typeof at === "object") await open(page, { server: STILL, ...at });
-        else await page.goto(typeof at === "function" ? at(links, device) : at);
+        await alone(page);
+        await page.goto(typeof at === "function" ? at(links, device) : at);
         await act?.(page, device);
         await page.waitForLoadState("networkidle");
         // Off what was pressed last: what is under a mouse is lit.

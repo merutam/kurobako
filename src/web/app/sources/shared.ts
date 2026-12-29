@@ -124,8 +124,6 @@ export const sharedSource = ({
     // An encrypted one opens with its key, which takes a moment and may fail.
     embedded: sealed ? undefined : items,
     abilities: (rawOf) => ({
-      near: true,
-      opens: true,
       copyImage: async (item) => copyImage(await mode.loadBlob(rawOf(item))),
       ...(sealed ? { save: (item) => save(mode, rawOf(item), item.filename) } : {}),
       ...(one

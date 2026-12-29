@@ -42,6 +42,6 @@ export const SiteTools = ({
       )}
     </Rows>
     <KnownBoxes box={box} places={places} onOpen={onOpen} />
-    {places.home && <SiteLinks home={places.home} />}
+    <SiteLinks home={places.home} />
   </div>
 );

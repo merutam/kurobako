@@ -69,8 +69,6 @@ export const siteSource = async (
     play: streamAddress,
     embedded: embedded?.items,
     abilities: (rawOf) => ({
-      near: true,
-      opens: true,
       copyImage: async (item) => copyImage(await mode.loadBlob(rawOf(item))),
       restore: async (file) => {
         const headers: Record<string, string> = mode.writeKey ? { "Write-Key": mode.writeKey } : {};

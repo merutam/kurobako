@@ -15,7 +15,6 @@ import { LinkRow, Row, Rows } from "./row";
 /** What can be done with an item, besides copying or downloading it. */
 export const ItemActions = ({
   item,
-  current,
   writes,
   abilities: { copyImage, shares },
   actions,
@@ -24,8 +23,6 @@ export const ItemActions = ({
   onRemoved,
 }: {
   item: Item;
-  /** Whether the server can read, share and delete through here. */
-  current: boolean;
   /** false when the box was opened for reading only. */
   writes: boolean;
   abilities: Abilities;
@@ -70,7 +67,7 @@ export const ItemActions = ({
           </Row>
         )}
         {writes && onEdit !== undefined && (
-          <Row icon="edit" disabled={!current || !onEdit} onClick={() => onEdit?.()}>
+          <Row icon="edit" disabled={!onEdit} onClick={() => onEdit?.()}>
             Edit
           </Row>
         )}
@@ -78,14 +75,14 @@ export const ItemActions = ({
           <Row
             icon="share"
             note="link, QR code"
-            disabled={!current || busy}
+            disabled={busy}
             onClick={() => run(async () => setLink(await actions.shareItem(item)))}
           >
             Share only this
           </Row>
         )}
         {writes && file && !renaming && (
-          <Row icon="edit" disabled={!current || busy} onClick={() => setRenaming(true)}>
+          <Row icon="edit" disabled={busy} onClick={() => setRenaming(true)}>
             Rename
           </Row>
         )}
@@ -93,7 +90,7 @@ export const ItemActions = ({
           <Row
             icon="trash"
             danger
-            disabled={!current || busy}
+            disabled={busy}
             onClick={() =>
               sure
                 ? run(async () => {

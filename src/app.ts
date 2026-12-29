@@ -62,15 +62,6 @@ const errorPage = async (site: SiteView, response: Response) => {
   return new Response(renderPage(page), { status: response.status, headers });
 };
 
-/** Only Cloudflare has one, and Hono throws without it. */
-const executionOf = (c: AppContext) => {
-  try {
-    return c.executionCtx;
-  } catch {
-    return undefined;
-  }
-};
-
 /** Requests outside the base path match nothing. */
 const OUTSIDE = "/\0";
 
@@ -119,10 +110,7 @@ export const createApp = (config: AppConfig, assets: WebAssets, platform: Platfo
   const uploads = createUploads(api);
   if (config.accessKey) app.route("/", accessRoutes(api, config.accessKey));
   app.route("/", siteRoutes(api));
-  app.route(
-    "/",
-    mcpRoutes(api, uploads, async (c, request) => app.fetch(request, c.env, executionOf(c))),
-  );
+  app.route("/", mcpRoutes(api, uploads));
   if (config.adminKey) app.route("/", adminRoutes(api, config.adminKey));
   app.route("/", shareRoutes(api, contents));
   app.route("/", viewRoutes(api, contents));

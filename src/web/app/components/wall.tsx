@@ -89,7 +89,6 @@ export const Wall = ({
   items,
   copied,
   read,
-  near,
   chosen,
   onChoose,
   onCopy,
@@ -99,9 +98,7 @@ export const Wall = ({
   items: Item[];
   /** The ID of the item just copied. */
   copied: string | null;
-  /** null from a server that cannot show images. */
-  read: Reader | null;
-  near: boolean;
+  read: Reader;
   /** The IDs of those chosen, while some are being; null otherwise. */
   chosen: ReadonlySet<string> | null;
   /** By holding one, then by a tap; null where nothing can be done with several. */
@@ -122,7 +119,6 @@ export const Wall = ({
           item={item}
           said={copied === item.id ? "Copied" : null}
           read={read}
-          near={near}
           chosen={chosen ? chosen.has(item.id) : null}
           onChoose={onChoose}
           onCopy={onCopy}

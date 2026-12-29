@@ -22,7 +22,7 @@ type Reply = {
 
 export const mcpTests = (harness: Harness, tools: Tools) => {
   const { describe, test, expect, call, config, limitWindow, origin } = harness;
-  const { fresh, freshSealedSpace, sendText, json } = tools;
+  const { fresh, sendText, json } = tools;
 
   const post = (message: unknown, headers: Record<string, string> = {}) =>
     call("/.mcp", {
@@ -76,7 +76,6 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
         "share_box",
         "list_views",
         "access_log",
-        "encrypted_box",
       ]);
       expect((await modern("nothing")).status).toBe(404);
 
@@ -218,36 +217,6 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
         const refused = await tool("edit_item", { box, id, version: updatedAt, ...args });
         expect(refused?.isError, JSON.stringify(args)).toBe(true);
       }
-    });
-
-    test("carries what a page encrypted, and only to encrypted boxes", async () => {
-      const space = await freshSealedSpace();
-      const ask = (method: string, path: string, more: object = {}) =>
-        tool("encrypted_box", { id: space.id, method, path, ...more });
-      const bytes = new TextEncoder().encode("segredo");
-      const { header, body } = await space.sealItem(bytes, { kind: "text", title: "", size: 7 });
-      const sealed = {
-        body: Buffer.from(body).toString("base64"),
-        headers: { "X-Sealed-Metadata": header },
-      };
-      expect((await ask("POST", "", sealed))?.isError).toBe(true);
-      const headers = { ...sealed.headers, "Write-Key": space.writeKey };
-      const sent = (await ask("POST", "", { ...sealed, headers }))?.structuredContent;
-      expect(sent?.status).toBe(201);
-      const listed = (await ask("GET", ".json"))?.structuredContent;
-      const [item] = JSON.parse(Buffer.from(String(listed?.body), "base64").toString());
-      const got = (await ask("GET", `/${item.id}/c`))?.structuredContent;
-      const opened = await space.openItem(item.metadata, item.size);
-      const contents = await opened.open(new Uint8Array(Buffer.from(String(got?.body), "base64")));
-      expect(new TextDecoder().decode(contents)).toBe("segredo");
-      for (const [method, path] of [
-        ["GET", "/../../.stats.json"],
-        ["GET", ".zip"],
-        ["PUT", "/x"],
-      ] as const) {
-        expect((await ask(method, path))?.isError, path).toBe(true);
-      }
-      expect((await ask("GET", ".json", { id: "casa" }))?.isError).toBe(true);
     });
 
     test("deletes by ID alone, and says who opened the box", async () => {

@@ -16,12 +16,12 @@
   "workers_dev": false,
   "routes": [
     //{ "pattern": "kurobako.mugens.org", "custom_domain": true },
-    { "pattern": "k.mugens.org", "custom_domain": true },
+    { "pattern": "k.mugens.org", "custom_domain": true }
   ],
 
   "observability": {
     "enabled": true,
-    "traces": { "enabled": true },
+    "traces": { "enabled": true }
   },
 
   // Public limits. ADMIN_KEY is a secret: `wrangler secret put ADMIN_KEY`
@@ -43,7 +43,7 @@
     // The same for MISSES_PER_MINUTE and MISS_LIMITER below.
     "MISSES_PER_MINUTE": "300",
     //
-    "VAPID_PUBLIC_KEY": "BHq4MF6q1RiexagFLgQObCDdOBUeH49eVNybUitc0cG-bEVD1Q3wgQj5K4p4zBK8kQAX8xDJTuEiE_DVz6fWmho",
+    "VAPID_PUBLIC_KEY": "BHq4MF6q1RiexagFLgQObCDdOBUeH49eVNybUitc0cG-bEVD1Q3wgQj5K4p4zBK8kQAX8xDJTuEiE_DVz6fWmho"
   },
 
   // Private: only this Worker reads and writes it, so burn-after-reading,
@@ -55,12 +55,12 @@
       // One object per namespace: its queue, access log and live sockets.
       { "name": "NAMESPACES", "class_name": "NamespaceObject" },
       // A single object for site-wide stats and the admin dashboard.
-      { "name": "HUB", "class_name": "HubObject" },
-    ],
+      { "name": "HUB", "class_name": "HubObject" }
+    ]
   },
   "exports": {
     "NamespaceObject": { "type": "durable-object", "storage": "sqlite" },
-    "HubObject": { "type": "durable-object", "storage": "sqlite" },
+    "HubObject": { "type": "durable-object", "storage": "sqlite" }
   },
 
   "version_metadata": { "binding": "VERSION" },
@@ -72,13 +72,13 @@
     {
       "name": "UPLOAD_LIMITER",
       "namespace_id": "1001",
-      "simple": { "limit": 300, "period": 60 },
+      "simple": { "limit": 300, "period": 60 }
     },
     {
       "name": "MISS_LIMITER",
       "namespace_id": "1002",
-      "simple": { "limit": 300, "period": 60 },
-    },
+      "simple": { "limit": 300, "period": 60 }
+    }
   ],
 
   // Builds dist/ (ops/build.ts): the browser's code bundled, the fixed files
@@ -86,7 +86,7 @@
   // server, not this deployment.
   "build": {
     "command": "bun --no-env-file ops/build.ts",
-    "watch_dir": ["src", "public"],
+    "watch_dir": ["src", "public"]
   },
 
   // What is in dist/ is served straight from Workers Static Assets, which costs
@@ -97,6 +97,6 @@
     "directory": "./dist",
     "binding": "ASSETS",
     // /.protocol is dist/.protocol.html, and /.protocol.md its Markdown.
-    "html_handling": "drop-trailing-slash",
-  },
+    "html_handling": "drop-trailing-slash"
+  }
 }

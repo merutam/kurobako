@@ -13,7 +13,6 @@ const typesAtOnce = () => window.matchMedia("(min-width: 700px) and (pointer: fi
 export const BoxPanel = ({
   label,
   action,
-  encrypted,
   way,
   onOpen,
   onClose,
@@ -21,8 +20,6 @@ export const BoxPanel = ({
 }: {
   label: string;
   action?: string;
-  /** As BoxForm's. */
-  encrypted?: boolean;
   way?: Way;
   onOpen: (box: string) => void;
   onClose: () => void;
@@ -41,7 +38,6 @@ export const BoxPanel = ({
         <BoxForm
           field={name}
           action={action}
-          encrypted={encrypted}
           wayOut={<WayOut way={way} onClick={onClose} />}
           onOpen={onOpen}
         />
