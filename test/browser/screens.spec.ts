@@ -260,13 +260,18 @@ const alone = (page: Page) =>
   });
 const unversioned = (page: Page) =>
   page.evaluate((version) => {
-    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (texts.nextNode()) {
-      const { currentNode: node } = texts;
-      node.nodeValue = (node.nodeValue ?? "")
-        .replaceAll(version, "0.0.0")
-        .replace(/^v\d+\.\d+\.\d+\S*$/, "v0.0.0");
-    }
+    const replace = () => {
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const { currentNode: node } = texts;
+        const text = node.nodeValue ?? "";
+        const still = text.replaceAll(version, "0.0.0").replace(/^v\d+\.\d+\.\d+\S*$/, "v0.0.0");
+        if (still !== text) node.nodeValue = still;
+      }
+    };
+    replace();
+    // The side, which says it too, may be drawn only now.
+    new MutationObserver(replace).observe(document.body, { childList: true, subtree: true });
   }, manifest.version);
 
 let links: Links;
