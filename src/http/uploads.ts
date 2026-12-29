@@ -21,6 +21,7 @@ import {
 } from "../domain/contents";
 import { SIGNATURE_BYTES, safeFileName } from "../domain/media";
 import {
+  LIMITED_TEXT_NAME,
   type NamespaceRef,
   publicItem,
   SEALED_METADATA_PATTERN,
@@ -295,7 +296,7 @@ export const createUploads = (api: Api) => {
     const requestedName = decodeFilename(c.req.header("text-name"));
     const name = requestedName === null ? null : textNameOf(requestedName);
     if (name && (burnRequested(c) || life.reads !== null)) {
-      return jsonError(c, 400, "A limited-read text cannot have a public name.");
+      return jsonError(c, 400, LIMITED_TEXT_NAME);
     }
 
     const body = await readTextBody(c, config);
@@ -314,7 +315,7 @@ export const createUploads = (api: Api) => {
     burn,
   });
 
-  /** A text already read. A limited read keeps no name: it would show. */
+  /** A text already read. */
   const sendText = async (
     c: AppContext,
     ref: NamespaceRef,
@@ -323,7 +324,7 @@ export const createUploads = (api: Api) => {
   ): Promise<Saved> => {
     const body = textBodyOf(bytes, config.inlineTextBytes);
     const options = await askedOptions(c, asked);
-    const name = asked.name && !asked.burn ? textNameOf(asked.name) : null;
+    const name = asked.name ? textNameOf(asked.name) : null;
     const saved = await saveText(c, ref, body, name, options);
     record(c, "sentText");
     return saved;

@@ -37,6 +37,7 @@ import {
   THUMBHASH_PATTERN,
 } from "../domain/model";
 import type { RestoreAccess, Restored, SaveInput } from "../domain/namespace";
+import type { AccessEvent } from "../domain/visits";
 import type { Deps } from "./deps";
 import { isPrecommitRefusal } from "./items";
 import { storageRefusal } from "./storage";
@@ -232,10 +233,14 @@ export const createBackups = ({
   const { blobs } = platform;
 
   /** Lazy, so a full part stops listing namespaces. */
-  async function* candidates(refs: NamespaceRef[], { since, after }: BackupPart) {
+  async function* candidates(
+    refs: NamespaceRef[],
+    { since, after }: BackupPart,
+    visit?: AccessEvent,
+  ) {
     for (const ref of [...refs].sort(compareRefs)) {
       if (after && compareRefs(ref, after) < 0) continue;
-      const items = exportable((await namespace(ref).list()) as StoredItem[], since);
+      const items = exportable((await namespace(ref).list(visit)) as StoredItem[], since);
       const paths = archivePaths(ref, items);
       for (const item of items.slice(resumeIndex(items, ref, after))) {
         yield { ref, item, path: paths.get(item.id) as string };
@@ -252,12 +257,13 @@ export const createBackups = ({
     format: ArchiveFormat,
     part: BackupPart,
     partNumber: number,
+    visit?: AccessEvent,
   ) => {
     const chosen: Candidate[] = [];
     const listed = new Set<string>();
     let contents = 0;
     let manifest = jsonBound(manifestOf(null, [], null), 0) + SLACK;
-    for await (const candidate of candidates(refs, part)) {
+    for await (const candidate of candidates(refs, part, visit)) {
       const key = objectName(candidate.ref);
       const { space, name } = candidate.ref;
       const namespaceCost = listed.has(key) ? 0 : jsonBound({ space, name, items: [] }, 2) + SLACK;
@@ -291,11 +297,19 @@ export const createBackups = ({
     },
   });
 
-  /** Parts are each a whole backup of their own items, restorable in any order. */
-  const backup = async (refs: NamespaceRef[], format: ArchiveFormat, part: BackupPart) => {
+  /**
+   * Parts are each a whole backup of their own items, restorable in any order. `visit`: for the
+   * access log of a namespace backed up by whoever has its name; the admin's leaves none.
+   */
+  const backup = async (
+    refs: NamespaceRef[],
+    format: ArchiveFormat,
+    part: BackupPart,
+    visit?: AccessEvent,
+  ) => {
     const partNumber = (part.after?.part ?? 0) + 1;
     const alone = refs.length === 1 ? (refs[0] as NamespaceRef) : null;
-    const planned = await choose(refs, format, part, partNumber);
+    const planned = await choose(refs, format, part, partNumber, visit);
     const chosen = [...planned.chosen];
     let more = planned.more;
 
@@ -314,7 +328,7 @@ export const createBackups = ({
       built = build();
     }
 
-    const { manifest, next } = built;
+    const { manifest, next, size } = built;
     const archive = writeArchive(format, [
       {
         path: MANIFEST,
@@ -326,7 +340,7 @@ export const createBackups = ({
     ]);
     // An empty namespace answers as one that does not exist does (see misses.ts).
     const empty = alone !== null && chosen.length === 0 && !part.after;
-    return { archive, part: partNumber, next, empty };
+    return { archive, size, part: partNumber, next, empty };
   };
 
   type Owner = { ref: NamespaceRef; item: ManifestItem };
@@ -479,7 +493,11 @@ export const createBackups = ({
   const restore = async (
     body: ReadableStream<Uint8Array>,
     into: NamespaceRef | null,
-    { maxItems, verifier }: { maxItems: number | null; verifier: string | null },
+    {
+      maxItems,
+      verifier,
+      visit,
+    }: { maxItems: number | null; verifier: string | null; visit?: AccessEvent },
   ): Promise<RestoreResult> => {
     const uploaded: string[] = [];
     let read: Awaited<ReturnType<typeof readBackup>>;
@@ -497,7 +515,7 @@ export const createBackups = ({
     for (const [index, { ref, items }] of read.batches.entries()) {
       let result: Awaited<ReturnType<ReturnType<typeof namespace>["restore"]>>;
       try {
-        result = await namespace(ref).restore(ref, items, access);
+        result = await namespace(ref).restore(ref, items, access, visit);
       } catch (error) {
         // Later namespaces never received theirs; a refused one kept none of its own.
         const unused = read.batches.slice(isPrecommitRefusal(error) ? index : index + 1);

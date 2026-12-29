@@ -77,12 +77,14 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
         const scanner = { "cf-connecting-ip": "192.0.2.210" };
         // Names, items and share links that do not exist: each one a miss.
         for (let index = 0; index <= config.missesPerMinute; index += 1) {
-          const path =
-            index % 3 === 0
-              ? `/${fresh("absent")}.json`
-              : index % 3 === 1
-                ? `/${ns}/zzzzzz`
-                : "/.i/AAAAAAAAAAAAAA";
+          const absent = `/${fresh("absent")}`;
+          const paths = [
+            absent,
+            ...[".json", ".md", ".log", ".log.json", ".views", ".zip"].map((at) => absent + at),
+            `/${ns}/zzzzzz`,
+            "/.i/AAAAAAAAAAAAAA",
+          ];
+          const path = paths[index % paths.length] as string;
           expect((await call(path, { headers: scanner })).status).not.toBe(429);
         }
         // Even what exists answers 429, or a script would learn which names exist.
@@ -123,6 +125,29 @@ export const limitsTests = (harness: Harness, tools: Tools) => {
       expect(alphaLog).not.toContain("<main data-loading>");
       expect(alphaLog).not.toContain('id="log-back-row" hidden');
       expect((await call("/.log.json")).status).toBe(404);
+    });
+
+    test("a backup, a restore and a shared view leave a trace, as a list does", async () => {
+      const ns = fresh("traced");
+      await sendText(ns, "kept");
+      const archive = await (await call(`/${ns}.zip`)).arrayBuffer();
+      await (await call(`/${ns}.tar`)).arrayBuffer();
+      await call(`/${ns}.import`, { method: "POST", body: archive });
+      const { items } = await json<{ items: { id: string }[] }>(`/${ns}.views`);
+      const made = await call(`/${ns}.views`, {
+        method: "POST",
+        body: JSON.stringify({
+          viewId: "AAAAAAAAAAAAAAAAAAAAAA",
+          previousToken: null,
+          entries: items.map(({ id }) => ({ id })),
+        }),
+      });
+      expect(made.status).toBe(201);
+      const log = await json<AccessLogEntry[]>(`/${ns}.log.json`);
+      const seen = log.map(({ lastMethod, lastPath }) => `${lastMethod} ${lastPath}`);
+      for (const visit of ["GET .zip", "GET .tar", "POST .import", "GET .views", "POST .views"]) {
+        expect(seen).toContain(visit.replace(" ", ` /${ns}`));
+      }
     });
 
     test("does not create namespaces for probes", async () => {

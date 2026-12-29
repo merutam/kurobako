@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "../../src/config";
 import { startServer } from "../../src/infrastructure/bun/server";
-import { memoryStore } from "./harness";
+import { memoryStore, png } from "./harness";
 
 const K = join(import.meta.dir, "..", "..", "public", "k.mjs");
 const curl = Bun.which("curl");
@@ -20,6 +20,7 @@ beforeAll(async () => {
   // Over one segment of an encrypted body, so that a range crosses into the next.
   const bytes = Uint8Array.from({ length: 70_000 }, (_, index) => 97 + (index % 26));
   writeFileSync(join(cwd, "photo.bin"), bytes);
+  writeFileSync(join(cwd, "photo.png"), png);
   server = await startServer({
     config: loadConfig({ SENDS_PER_MINUTE: "5000", MISSES_PER_MINUTE: "5000" }),
     dataDir: mkdtempSync(join(tmpdir(), "kurobako-parity-data-")),
@@ -63,6 +64,8 @@ const meaningOf = (answer: string) => {
 type Case = [command: (box: string) => string[], differs?: "limited"];
 const CASES: Case[] = [
   [(box) => ["-d", "one", box]],
+  [(box) => ["-r", "1-2", `${box}/1`]],
+  [(box) => ["-r", "-2", `${box}/1/c`]],
   [(box) => ["-H", "Text-Name: notes.md", "-d", "# two", `${box}`]],
   [(box) => ["-T", "photo.bin", `${box}/`]],
   [(box) => ["-T", "photo.bin", "-H", "No-Dedup: 1", `${box}/other.bin`]],
@@ -82,7 +85,12 @@ const CASES: Case[] = [
   [(box) => [`${box}/99.json`]],
   [(box) => ["-X", "DELETE", `${box}/99`]],
   [(box) => ["-H", 'If-Match: "2020-01-01T00:00:00.000Z"', "-d", "late", `${box}/one/e`]],
+  [(box) => ["-H", 'If-Match: "2020-01-01T00:00:00.000Z"', "-d", "late", `${box}/one/n`]],
+  // A name says what the text is: one with limited reads takes none, sent or given later.
+  [(box) => ["-H", "Burn: 1", "-H", "Text-Name: a.md", "-d", "secret", box]],
+  [(box) => ["-H", "Reads: 2", "-H", "Text-Name: a.md", "-d", "secret", box]],
   [(box) => ["-H", "Burn: 1", "-d", "secret", box]],
+  [(box) => ["-d", "told", `${box}/1/n`]],
   [(box) => [`${box}/1`], "limited"],
   [(box) => [`${box}/1.json`]],
   [(box) => ["-r", "0-1", `${box}/1/c`]],
@@ -92,6 +100,11 @@ const CASES: Case[] = [
   [(box) => [`${box}/1/d`]],
   [(box) => ["-d", "renamed", `${box}/1/n`]],
   [(box) => ["-X", "DELETE", `${box}/1`]],
+  // An image keeps its extension, and no name is cut at a slash.
+  [(box) => ["-T", "photo.png", `${box}/`]],
+  [(box) => ["-d", "trip: 2026/7", `${box}/1/n`]],
+  [(box) => ["-d", "holiday.jpg", `${box}/1/n`]],
+  [(box) => ["-d", "../a/report:v2.pdf", `${box}/other.bin/n`]],
   [(box) => [`${box}.json`]],
   [(box) => [`${box}.log.json`]],
 ];

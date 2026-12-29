@@ -19,6 +19,7 @@ import {
   openSealedSpace,
   openSegments,
   openSharedItem,
+  renamedFile,
   safeName,
   textDownloadName,
 } from "../../public/k.mjs";
@@ -26,7 +27,8 @@ import { SECURITY_HEADERS } from "../../src/app";
 import { FIXED_FILES, ICON_FILES, stylesOf, TEXT_STYLES } from "../../src/assets";
 import { loadConfig } from "../../src/config";
 import { detectMedia, safeFileName, safeMediaName } from "../../src/domain/media";
-import { defaultTextName, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
+import { defaultTextName, type StoredItem, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
+import { renamedItem } from "../../src/domain/namespace/queue";
 import { PROTOCOL_VERSION } from "../../src/domain/routing";
 import { bundle } from "../../src/web/client/build";
 import { formatBytes as pageFormatBytes } from "../../src/web/client/lib/common.js";
@@ -79,6 +81,24 @@ describe("rules kept in two places", () => {
       "no-extension",
     ];
     for (const name of names) expect(safeName(name, "file")).toBe(safeFileName(name));
+    for (const [filename, mime, kind] of [
+      ["photo.png", "image/png", "image"],
+      ["clip.mp4", "video/mp4", "file"],
+      ["song.mp3", "audio/mpeg", "file"],
+      ["data.bin", "application/octet-stream", "file"],
+    ] as const) {
+      const item = { id: "abcdef", kind, mime, filename, object: "o", size: 1 } as StoredItem;
+      for (const name of [...names, "trip: 2026/7", "a\\b.txt", "v1.2", "/"].filter((n) =>
+        n.trim(),
+      )) {
+        expect(renamedFile(name, { filename, mime }), `${filename}, ${name}`).toBe(
+          (renamedItem(item, { name }) as { filename: string }).filename,
+        );
+      }
+    }
+    expect(renamedFile("trip: 2026/7", { filename: "photo.png", mime: "image/png" })).toBe(
+      "trip- 2026-7.png",
+    );
     expect(textDownloadName("answer.js", "abc")).toBe("answer.js");
     expect(textDownloadName("old title", "abc")).toBe("old title.txt");
     expect(textDownloadName("", "abc")).toBe("text-abc.txt");

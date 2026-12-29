@@ -17,6 +17,7 @@ import {
 import type { ArchiveFormat } from "../domain/archive";
 import type { NamespaceRef } from "../domain/model";
 import { ADMIN_PATH } from "../domain/routing";
+import type { AccessEvent } from "../domain/visits";
 import { type Api, type AppContext, type AppEnv, jsonError, writeVerifier } from "./context";
 import { namespaceOf, SPACES } from "./namespaces";
 
@@ -28,7 +29,7 @@ const day = (date: Date) => date.toISOString().slice(0, 10);
 
 export const archiveRoutes = (api: Api) => {
   const app = new Hono<AppEnv>();
-  const { config, hub, refuseSend, refuseWrite } = api;
+  const { config, hub, refuseSend, refuseWrite, visit } = api;
   const backups = createBackups(api);
 
   const backupResponse = async (
@@ -37,13 +38,16 @@ export const archiveRoutes = (api: Api) => {
     format: ArchiveFormat,
     part: BackupPart,
     filename: string,
+    visitor?: AccessEvent,
   ) => {
-    const made = await backups.backup(refs, format, part);
+    const made = await backups.backup(refs, format, part, visitor);
     if (made.empty) c.set("miss", true);
     // Numbered, so `curl -OJ` never writes one part over another.
     const name = part.max !== null ? `${filename}-part${made.part}` : filename;
-    return new Response(made.archive, {
+    const looks = c.req.method === "HEAD";
+    return new Response(looks ? null : made.archive, {
       headers: {
+        ...(looks ? { "Content-Length": String(made.size) } : {}),
         "Content-Type": CONTENT_TYPES[format],
         "Content-Disposition": `attachment; filename="${name}.${format}"`,
         "Cache-Control": "no-store",
@@ -83,6 +87,7 @@ export const archiveRoutes = (api: Api) => {
     const result = await backups.restore(body, into, {
       maxItems,
       verifier: await writeVerifier(c),
+      visit: into ? visit(c) : undefined,
     });
     return "error" in result ? jsonError(c, result.status, result.error) : c.json(result);
   };
@@ -112,7 +117,7 @@ export const archiveRoutes = (api: Api) => {
           const part = partOf(c);
           if (part instanceof Response) return part;
           const name = `${ref.name}-${day(new Date())}`;
-          return backupResponse(c, [ref], format, { since, ...part }, name);
+          return backupResponse(c, [ref], format, { since, ...part }, name, visit(c));
         }),
       );
     }

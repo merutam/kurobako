@@ -134,6 +134,50 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(new Uint8Array(await once.arrayBuffer())).toEqual(mp4);
     });
 
+    test("gives parts of a short text as of a file", async () => {
+      const ns = fresh("ranged");
+      await sendText(ns, "olá, box");
+      const part = (range: string, item = "1") =>
+        call(`/${ns}/${item}`, { headers: { Range: range } });
+      const found = await part("bytes=0-3");
+      expect(found.status).toBe(206);
+      expect(found.headers.get("content-range")).toBe("bytes 0-3/9");
+      expect(await found.text()).toBe("olá");
+      const saved = await part("bytes=-3", "1/d");
+      expect(saved.headers.get("content-disposition")).toContain("attachment");
+      expect(await saved.text()).toBe("box");
+      const outside = await part("bytes=9-");
+      expect(outside.status).toBe(416);
+      expect(outside.headers.get("content-range")).toBe("bytes */9");
+      const whole = await part("bytes=0-1,5-6");
+      expect(whole.status).toBe(200);
+      expect(whole.headers.get("accept-ranges")).toBe("bytes");
+      expect(await whole.text()).toBe("olá, box");
+
+      await sendText(ns, "once", { Burn: "1" });
+      const once = await part("bytes=0-1", "1/c");
+      expect(once.status).toBe(200);
+      expect(once.headers.get("accept-ranges")).toBeNull();
+      expect(await once.text()).toBe("once");
+    });
+
+    test("HEAD tells the size a GET has", async () => {
+      const ns = fresh("head");
+      await sendText(ns, "olá");
+      await call(`/${ns}/data.bin`, { method: "PUT", body: "some data" });
+      for (const at of ["/2", "/1", "/2.json", ".json", ".md", ".zip", ".tar", "", "/zzzzzz"]) {
+        const path = `/${ns}${at}`;
+        // Asking for its details makes a link, which is then there for both.
+        const got = await call(path);
+        const looked = await call(path, { method: "HEAD" });
+        expect(looked.status, at).toBe(got.status);
+        expect(looked.headers.get("content-length"), at).toBe(
+          String((await got.arrayBuffer()).byteLength),
+        );
+        expect((await looked.arrayBuffer()).byteLength).toBe(0);
+      }
+    });
+
     test("keeps recognized audio playable and ranged", async () => {
       const ns = fresh("audio");
       const bytes = new Uint8Array([73, 68, 51, 4, 0, 0, ...Array(128).fill(0)]);
@@ -408,6 +452,12 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await call(`/${ns}/1/d`)).headers.get("content-disposition")).toContain(
         'filename="Notes for later.txt"',
       );
+      // A version may be asked for, as for an edit.
+      const onVersion = (version: string) =>
+        call(`/${ns}/1/n`, { method: "POST", headers: { "if-match": version }, body: "Later" });
+      expect((await onVersion(JSON.stringify(original.createdAt))).status).toBe(412);
+      expect((await onVersion("not a version")).status).toBe(400);
+      expect((await onVersion(JSON.stringify(renamed.updatedAt))).status).toBe(200);
       const cleared = await await parse<Item & { name?: string }>(rename("1", ""));
       expect(cleared.name).toBe("some long text");
 
@@ -424,6 +474,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await await parse<FileItem>(rename("1", "../report:v2.pdf"))).filename).toBe(
         "report-v2.pdf",
       );
+      expect((await parse<FileItem>(rename("1", "trip: 2026/7"))).filename).toBe("trip- 2026-7");
       expect((await rename("1", " ")).status).toBe(400);
       expect((await rename("9", "x")).status).toBe(404);
 

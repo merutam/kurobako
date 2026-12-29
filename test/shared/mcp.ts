@@ -156,9 +156,11 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
       expect(item?.name).toBe("query.sql");
       const left = Date.parse(String(item?.expiresAt)) - Date.now();
       expect(left > 0 && left <= 60_000).toBe(true);
-      const once = await tool("send_text", { box, text: "secret", name: "a.md", burn: true });
+      const once = await tool("send_text", { box, text: "secret", burn: true });
       expect(once?.structuredContent?.item.burn).toBe(true);
-      expect(JSON.stringify(once)).not.toContain("a.md");
+      // Its name would show: refused, as on the site, not left out in silence.
+      const told = await tool("send_text", { box, text: "secret", name: "a.md", burn: true });
+      expect(told?.isError).toBe(true);
       for (const expiresInSeconds of [0, 1.5, "60", 1e12]) {
         const refused = await tool("send_text", { box, text: "x", expiresInSeconds });
         expect(refused?.isError).toBe(true);

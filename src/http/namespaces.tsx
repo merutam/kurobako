@@ -104,6 +104,8 @@ export const namespaceRoutes = (
         const ref = resolve(c);
         if (!ref) return jsonError(c, 404, "Invalid namespace.");
         const { items, revision } = await namespace(ref).listState(visit(c));
+        // The page has the items, so it would tell which names exist as their list does.
+        if (!items.length) c.set("miss", true);
         const shown = items.map((item) => summaryItem(item) as ListedItem & { id: string });
         return pageView(
           c,
@@ -194,6 +196,13 @@ export const namespaceRoutes = (
       }),
     );
 
+    /** Whoever opens an existing one is in it: only a missing namespace's is empty. */
+    const accessLog = async (c: AppContext, ref: NamespaceRef) => {
+      const entries = await namespace(ref).accessLog(visit(c));
+      if (!entries.length) c.set("miss", true);
+      return entries;
+    };
+
     app.get(
       at("log"),
       inNamespace(async (c, ref) =>
@@ -204,7 +213,7 @@ export const namespaceRoutes = (
               site={siteView}
               name={space.kind === "sealed" ? null : ref.name}
               jsonHref={`${namespacePath(config.basePath, ref)}.log.json`}
-              entries={await namespace(ref).accessLog(visit(c))}
+              entries={await accessLog(c, ref)}
             />,
           ),
         ),
@@ -213,7 +222,7 @@ export const namespaceRoutes = (
 
     app.get(
       at("log.json"),
-      inNamespace(async (c, ref) => c.json(await namespace(ref).accessLog(visit(c)))),
+      inNamespace(async (c, ref) => c.json(await accessLog(c, ref))),
     );
 
     // A WebSocket upgrade answer cannot carry headers, so no inNamespace.

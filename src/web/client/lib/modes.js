@@ -6,8 +6,10 @@ import {
   contentSize,
   defaultTextName,
   fileMetadata,
+  LIMITED_TEXT_NAME,
   newViewId,
   openSealedSpace,
+  renamedFile,
 } from "../../../sdk/k.mjs";
 import { request, SITE } from "./common.js";
 import { describeOpened, describePlain, limitedItem, sealedStream } from "./items.js";
@@ -304,7 +306,9 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
       const opened = await openItem(item);
       if (!opened) throw new Error("This item could not be decrypted.");
       const isText = opened.metadata.kind === "text";
-      let changes = { title: name, ...(isText ? {} : { filename: name }) };
+      if (isText && name && limitedItem(item)) throw new Error(LIMITED_TEXT_NAME);
+      const filename = isText ? null : renamedFile(name, opened.metadata);
+      let changes = isText ? { title: name } : { title: filename, filename };
       if (isText && !name) {
         changes = {
           title: limitedItem(item)

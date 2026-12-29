@@ -4,9 +4,10 @@
 // A namespace's items, newest first, and the rules for making and renaming them.
 
 import type { Sql } from "../host";
-import { safeFileName, safeMediaName } from "../media";
+import { pathless, safeFileName, safeMediaName } from "../media";
 import {
   defaultTextName,
+  LIMITED_TEXT_NAME,
   nameOf,
   newItemId,
   readLimitedItem,
@@ -284,7 +285,7 @@ export const renamedItem = (item: StoredItem, change: Rename): StoredItem | { er
   }
   if (!("name" in change)) return { error: "Send the new name." };
   if (item.kind === "text" && readLimitedItem(item) && change.name.trim()) {
-    return { error: "A limited-read text cannot have a public name." };
+    return { error: LIMITED_TEXT_NAME };
   }
   const name = change.name.replace(/\s+/g, " ").trim();
   if (item.kind === "text") {
@@ -301,7 +302,7 @@ export const renamedItem = (item: StoredItem, change: Rename): StoredItem | { er
     // So they still open with the right app.
     filename:
       item.kind === "image" || item.mime.startsWith("video/")
-        ? safeMediaName(name, item.filename.split(".").pop() ?? "bin")
-        : safeFileName(name),
+        ? safeMediaName(pathless(name), item.filename.split(".").pop() ?? "bin")
+        : safeFileName(pathless(name)),
   };
 };

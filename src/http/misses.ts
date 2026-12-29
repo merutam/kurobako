@@ -5,8 +5,8 @@
 // all the time. Past MISSES_PER_MINUTE, the client reads nothing for the rest
 // of the minute: refusing only the misses would tell it which names exist.
 //
-// Routes that answer an empty list for a missing namespace (its list, live,
-// backups) flag it with c.set("miss", true).
+// Routes that answer a missing namespace with something empty (its page, list, log,
+// views, live, backups) flag it with c.set("miss", true).
 import { createMiddleware } from "hono/factory";
 import { routeOf } from "../domain/routing";
 import { type Api, type AppEnv, jsonError } from "./context";

@@ -97,7 +97,7 @@ here comes after `base`.
 | `GET <ns>/<item>.json` | the item and its `position`, plus its `shareUrl` for a client that may write. An item whose name ends in `.json` answers with its contents |
 | `GET` or `POST <ns>/<item>/s` | its share link, as text. Always the same one. Needs the `Write-Key` |
 | `POST <ns>/<item>/e` | replaces its contents. See [Edits](#edits) |
-| `POST <ns>/<item>/n` | renames it to the body. An empty body gives a text its default name. An encrypted item takes `Sealed-Metadata` and `If-Match` instead |
+| `POST <ns>/<item>/n` | renames it to the body. An empty body gives a text its default name, and an image or a video keeps its extension. An encrypted item takes `Sealed-Metadata` and `If-Match` instead |
 | `DELETE <ns>/<item>` | `{"ok": true}` |
 
 A `HEAD` never spends a read.
@@ -162,13 +162,15 @@ Without `No-Dedup`, sending contents a plain namespace already has moves that
 item to the top: `200`, with `"existing": true`.
 
 Only `/c` and `/d` count as reads. Items with limited reads have no preview,
-name, thumbhash or ranges, and are left out of backups.
+name, thumbhash or ranges, and are left out of backups. A `Text-Name` with `Reads`
+or `Burn` gets `400`.
 
 ### Edits
 
 An edit, or a rename in an encrypted namespace, carries
 `If-Match: "<updatedAt>"`, or `createdAt` for an item that never changed.
-Without it, `400`. If the item changed in the meantime, `412`.
+Without it, `400`. If the item changed in the meantime, `412`. A rename in a plain
+namespace may carry one too, and goes over any other name without it.
 
 A text can only be replaced by a text. Files and items with limited reads cannot
 be edited.

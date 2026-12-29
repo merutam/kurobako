@@ -36,6 +36,8 @@ export type ExternalTextItem = TextItemBase & {
 export type TextItem = InlineTextItem | ExternalTextItem;
 
 export const TEXT_NAME_MAX_CHARS = 200;
+/** Refused rather than left out, so nobody takes it for named (k.mjs: the same words). */
+export const LIMITED_TEXT_NAME = "A limited-read text cannot have a public name.";
 
 /** Clients use the same convention; it is not part of decryption. */
 export const DEFAULT_NAME_CHARS = 80;

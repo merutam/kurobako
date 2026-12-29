@@ -48,6 +48,15 @@ const requestedRange = (
   return end < offset ? "unsatisfiable" : { offset, length: end - offset + 1 };
 };
 
+const contentRange = ({ offset, length }: ByteRange, size: number) =>
+  `bytes ${offset}-${offset + length - 1}/${size}`;
+
+const unsatisfiable = (size: number) =>
+  new Response(null, {
+    status: 416,
+    headers: { "Content-Range": `bytes */${size}`, "Cache-Control": "no-store" },
+  });
+
 /**
  * An unlimited item's contents change only with its version, so a browser may
  * keep them and ask again with If-None-Match: a 304 instead of the whole body.
@@ -98,9 +107,7 @@ const objectResponse = (
     headers: {
       "Content-Type": contentTypeOf(item),
       "Content-Length": String(range ? range.length : size),
-      ...(range
-        ? { "Content-Range": `bytes ${range.offset}-${range.offset + range.length - 1}/${size}` }
-        : {}),
+      ...(range ? { "Content-Range": contentRange(range, size) } : {}),
       ...(readLimitedItem(item) ? {} : { "Accept-Ranges": "bytes" }),
       "Content-Disposition": disposition,
       ...cacheHeaders(etagOf(item)),
@@ -133,10 +140,7 @@ export const createContents = (api: Api) => {
     // Players ask for ranges to start and to seek.
     const range = readLimitedItem(item) ? null : requestedRange(c.req.header("range"), item.size);
     if (range === "unsatisfiable") {
-      return new Response(null, {
-        status: 416,
-        headers: { "Content-Range": `bytes */${item.size}`, "Cache-Control": "no-store" },
-      });
+      return unsatisfiable(item.size);
     }
     const object = await blobs.get(item.object, range ?? undefined);
     if (!object) {
@@ -211,8 +215,17 @@ export const createContents = (api: Api) => {
     if ("object" in opened) return serveObject(c, ref, opened.object, inline, unnamed);
     const { text } = opened;
     noteRead(c, text);
-    return c.body(text.text, 200, {
+    const bytes = new TextEncoder().encode(text.text);
+    const limited = readLimitedItem(text);
+    const range = limited ? null : requestedRange(c.req.header("range"), bytes.byteLength);
+    if (range === "unsatisfiable") return unsatisfiable(bytes.byteLength);
+    const { offset, length } = range ?? { offset: 0, length: bytes.byteLength };
+    const part = bytes.slice(offset, offset + length);
+    return c.body(part, range ? 206 : 200, {
       "Content-Type": text.mime,
+      "Content-Length": String(part.byteLength),
+      ...(range ? { "Content-Range": contentRange(range, bytes.byteLength) } : {}),
+      ...(limited ? {} : { "Accept-Ranges": "bytes" }),
       "Cache-Control": "no-store",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       ...(inline

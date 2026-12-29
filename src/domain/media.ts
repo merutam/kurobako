@@ -220,6 +220,10 @@ export const safeFileName = (value: string): string => {
   return extension ? `${base}.${extension}` : base;
 };
 
+/** A new name is no path: only "../" and the like at its start are left out. */
+export const pathless = (name: string): string =>
+  name.replace(/^(?:\.{0,2}[\\/])+/, "").replace(/[\\/]/g, "-");
+
 /** Old names without an extension get .txt. */
 export const safeTextFileName = (name: string): string => {
   const safe = safeFileName(name);

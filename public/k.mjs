@@ -1256,6 +1256,18 @@ export const safeName = (name, fallback) => {
   return extension ? `${safe}.${extension}` : safe;
 };
 
+/**
+ * What a file is called once renamed, as on the server: an image or a video keeps the extension of
+ * what it is, and a slash is only a character that no file name can have.
+ */
+export const renamedFile = (name, { filename, mime }) => {
+  const last = name.replace(/^(?:\.{0,2}[\\/])+/, "").replace(/[\\/]/g, "-");
+  const extension = /\.([\p{L}\p{N}]{1,10})$/u.exec(filename)?.[1];
+  // One renamed before this rule may have lost its own.
+  if (!extension || !/^(?:image|video)\//.test(mime ?? "")) return safeName(last, "file");
+  return `${safeName(last.replace(/\.[^.]+$/, ""), "image")}.${extension}`;
+};
+
 export const textDownloadName = (title, id = "shared") => {
   const fallback = `text-${id}.txt`;
   if (!title) return fallback;
@@ -1885,6 +1897,9 @@ const localRequest = async (text, options) => {
 // SECTION 18 - Encrypted uploads, edits and renames
 // ============================================================================
 
+/** As on the server: whoever has the key would see it before the text is opened. */
+export const LIMITED_TEXT_NAME = "A limited-read text cannot have a public name.";
+
 /** What these say is sealed with the item: the server must not see them. */
 const TOLD_HEADERS = ["text-name", "filename", "thumbhash"];
 const splitHeaders = (headers) => {
@@ -1921,6 +1936,7 @@ const send = async (space, site, options, filename) => {
   } else {
     contents = await dataBytes(options);
     const given = told["text-name"]?.replace(/\s+/g, " ").trim();
+    if (given && options.limited) throw new Error(LIMITED_TEXT_NAME);
     const title = options.limited ? "" : given || defaultTextName(decoder.decode(contents));
     metadata = { kind: "text", title, size: contents.byteLength };
   }
@@ -1978,7 +1994,9 @@ const rename = async (space, site, selector, given, options) => {
   const entry = await findEntry(space, site, selector);
   const name = given.replace(/\s+/g, " ").trim();
   const isText = entry.opened.metadata.kind === "text";
-  let changes = isText ? { title: name } : { title: name, filename: name };
+  if (isText && name && isLimited(entry.item)) throw new Error(LIMITED_TEXT_NAME);
+  const filename = isText ? null : renamedFile(name, entry.opened.metadata);
+  let changes = isText ? { title: name } : { title: filename, filename };
   if (isText && !name) {
     const text = isLimited(entry.item) ? "" : decoder.decode(await contentsOf(entry));
     changes = { title: defaultTextName(text) };

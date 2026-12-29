@@ -38,7 +38,8 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
       inNamespace(async (c, ref) => {
         const refused = await refuseWrite(c, ref);
         if (refused) return refused;
-        const status = await namespace(ref).viewsStatus(ref, await writeVerifier(c));
+        const status = await namespace(ref).viewsStatus(ref, await writeVerifier(c), visit(c));
+        if (!status.items.length) c.set("miss", true);
         return c.json({
           items: status.items.map(publicItem),
           views: status.views.map((view) => ({
@@ -65,6 +66,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
           request.entries,
           request.previousToken,
           await writeVerifier(c),
+          visit(c),
         );
         return c.json({ ...view, url: `${config.basePath}${VIEW_PATH}/${view.token}` }, 201);
       }),

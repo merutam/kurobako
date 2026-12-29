@@ -11,6 +11,7 @@ import { DomainError } from "../domain/errors";
 import { SHARED_IMAGE_MIMES } from "../domain/media";
 import {
   hasObject,
+  LIMITED_TEXT_NAME,
   type NamespaceRef,
   namespacePath,
   plainName,
@@ -147,7 +148,8 @@ const TOOLS = [
         name: {
           type: "string",
           description:
-            'A file name for it. Its extension says how to color it: "notes.md", "query.sql".',
+            'A file name for it. Its extension says how to color it: "notes.md", "query.sql". ' +
+            "Not with `burn`: it would show.",
         },
         ...SEND_OPTIONS,
       },
@@ -391,6 +393,7 @@ export const mcpRoutes = (
       const ref = boxOf(args);
       const bytes = textOf(args);
       const asked = { ...askedOf(args), name: typeof args.name === "string" ? args.name : null };
+      if (asked.burn && asked.name?.trim()) throw new ToolError(LIMITED_TEXT_NAME);
       return send(c, ref, bytes.byteLength, () => sendText(c, ref, bytes, asked));
     },
     async send_file(c, args) {
@@ -486,7 +489,7 @@ export const mcpRoutes = (
       const ref = boxOf(args);
       const { items, views } = await guarded(
         c,
-        () => namespace(ref).viewsStatus(ref, null),
+        () => namespace(ref).viewsStatus(ref, null, visit(c)),
         (status) => !status.items.length,
       );
       if (!items.length) throw new ToolError("Nothing to share yet: this box is empty.");
@@ -504,7 +507,7 @@ export const mcpRoutes = (
       const ref = boxOf(args);
       const { views } = await guarded(
         c,
-        () => namespace(ref).viewsStatus(ref, null),
+        () => namespace(ref).viewsStatus(ref, null, visit(c)),
         (status) => !status.items.length,
       );
       return {

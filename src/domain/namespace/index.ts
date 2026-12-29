@@ -487,11 +487,11 @@ export class NamespaceCore {
     return { items: this.queue.all(), revision: this.revision() };
   }
 
-  async viewsStatus(ref: NamespaceRef, verifier: string | null) {
+  async viewsStatus(ref: NamespaceRef, verifier: string | null, visit?: AccessEvent) {
     await this.assertWrite(ref, verifier);
     if (!this.exists())
       return { items: [] as StoredItem[], views: [] as (ViewRecord & { items: number })[] };
-    await this.enter(undefined);
+    await this.enter(visit);
     const items = this.queue.all();
     const here = new Set(items.map(({ id }) => id));
     const members = this.views.members();
@@ -509,12 +509,13 @@ export class NamespaceCore {
     entries: ViewEntry[],
     previousToken: string | null,
     verifier: string | null,
+    visit?: AccessEvent,
   ): Promise<ReturnType<Views["rotate"]>> {
     await this.assertWrite(ref, verifier);
     // Another spelling of the same 16 bytes would derive a different key.
     if (!/^[A-Za-z0-9_-]{21}[AQgw]$/.test(viewId))
       throw new DomainError("invalid_view", 400, "Invalid view ID.");
-    if (this.exists()) await this.enter(undefined);
+    if (this.exists()) await this.enter(visit);
     const current = this.exists() ? this.queue.all() : [];
     if ((this.exists() ? (this.views.active()?.token ?? null) : null) !== previousToken) {
       throw new DomainError("view_changed", 409, "View changed.");
@@ -717,9 +718,11 @@ export class NamespaceCore {
     ref: NamespaceRef,
     items: Restored[],
     access: RestoreAccess,
+    visit?: AccessEvent,
   ): Promise<{ restored: number; skipped: string[] }> {
     await this.assertRestore(ref, access);
     this.remember(ref);
+    this.recordVisit(visit);
     await this.expire();
     const active = this.views.active();
     if (ref.space === "sealed" && active && items.length) {

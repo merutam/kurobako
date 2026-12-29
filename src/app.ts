@@ -96,6 +96,12 @@ export const createApp = (config: AppConfig, assets: WebAssets, platform: Platfo
       if (!response.headers.has(name)) response.headers.set(name, value);
     }
     if (!INDEXED_PATHS.includes(c.req.path)) response.headers.set("X-Robots-Tag", "noindex");
+    // Its body is dropped after this, and Bun would then say it has 0 bytes. What streams (files,
+    // backups) says its own size: the rest is short and already here.
+    if (c.req.method === "HEAD" && response.body && !response.headers.has("content-length")) {
+      const { byteLength } = await response.clone().arrayBuffer();
+      response.headers.set("Content-Length", String(byteLength));
+    }
     c.res = response;
   });
 

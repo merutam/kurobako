@@ -145,16 +145,14 @@ export const itemRoutes = (
         const refused = (await refuseSend(c)) ?? (await refuseWrite(c, ref));
         if (refused) return refused;
         let change: { name: string } | { metadata: string };
-        let expected: string | null = null;
+        // A plain name is whole in itself, so it may go over another: only if asked is it checked.
+        const expected = editedVersion(c);
+        if (!expected && (space.kind === "sealed" || c.req.header("if-match") !== undefined)) {
+          const needs =
+            space.kind === "sealed" ? "Renaming an encrypted item needs" : "A version is given as";
+          return jsonError(c, 400, `${needs} If-Match: "<updatedAt-or-createdAt>".`);
+        }
         if (space.kind === "sealed") {
-          expected = editedVersion(c);
-          if (!expected) {
-            return jsonError(
-              c,
-              400,
-              'Renaming an encrypted item needs If-Match: "<updatedAt-or-createdAt>".',
-            );
-          }
           change = { metadata: c.req.header("sealed-metadata") ?? "" };
         } else {
           const bytes = await readLimited(c, MAX_NAME_BYTES);
