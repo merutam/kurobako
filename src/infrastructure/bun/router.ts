@@ -231,8 +231,8 @@ export const startRouter = (options: RouterOptions) => {
         const relayed = new Response(response.body, response);
         // For the dashboard's server picker; only on logged-in answers.
         if (isAdmin(path) && path !== `${ADMIN_PATH}/login` && response.ok) {
-          relayed.headers.set("X-Kurobako-Server", String(adminServer(url, path)));
-          relayed.headers.set("X-Kurobako-Servers", String(servers.length));
+          relayed.headers.set("Kurobako-Server", String(adminServer(url, path)));
+          relayed.headers.set("Kurobako-Servers", String(servers.length));
         }
         return relayed;
       } catch (error) {

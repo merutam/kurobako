@@ -11,7 +11,7 @@ Today a text sent without a name gets one made from its first words
 an encrypted one. It repeats the text, so the list already hides it and shows
 only chosen names.
 
-- `name` would be there only when set with `X-Text-Name` or by renaming.
+- `name` would be there only when set with `Text-Name` or by renaming.
   Renaming to nothing would remove it. Files keep their required name.
 - Breaks: opening a plain text by its automatic name (`/<ns>/<name>`).
 - Also to adapt: `k.mjs`, which fills in the title before encrypting; backups;

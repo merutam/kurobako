@@ -102,7 +102,7 @@ export const plainMode = (namespace, writeHeaders) => {
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
           ...(!settings.burn && settings.name
-            ? { "X-Text-Name": encodeURIComponent(settings.name) }
+            ? { "Text-Name": encodeURIComponent(settings.name) }
             : {}),
           ...sendHeaders(settings),
           ...writeHeaders(),
@@ -115,8 +115,8 @@ export const plainMode = (namespace, writeHeaders) => {
         // So a picked .txt file never turns into a text item.
         headers: {
           "Content-Type": "application/octet-stream",
-          "X-Filename": encodeURIComponent(file.name),
-          ...(settings.thumbhash ? { "X-Thumbhash": settings.thumbhash } : {}),
+          Filename: encodeURIComponent(file.name),
+          ...(settings.thumbhash ? { Thumbhash: settings.thumbhash } : {}),
           ...sendHeaders(settings),
           ...writeHeaders(),
         },
@@ -175,7 +175,7 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
       method: "POST",
       headers: {
         "Content-Type": "application/octet-stream",
-        "X-Sealed-Metadata": header,
+        "Sealed-Metadata": header,
         ...(active
           ? {
               "View-Token": active.token,
@@ -196,7 +196,7 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
         headers: {
           "Content-Type": "application/octet-stream",
           "If-Match": JSON.stringify(versionOf(item)),
-          "X-Sealed-Metadata": replacement.header,
+          "Sealed-Metadata": replacement.header,
           ...writeHeaders(),
         },
         body: replacement.body,
@@ -317,7 +317,7 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
       return request(`${basePath}/${encodeURIComponent(item.id)}/n`, {
         method: "POST",
         headers: {
-          "X-Sealed-Metadata": await opened.withMetadata(changes),
+          "Sealed-Metadata": await opened.withMetadata(changes),
           "If-Match": JSON.stringify(versionOf(item)),
           ...writeHeaders(),
         },

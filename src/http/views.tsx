@@ -90,7 +90,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
       limit,
     });
     if (!view) return jsonError(c, 404, "Shared view not found.");
-    c.header("X-View-Active", String(view.active));
+    c.header("View-Active", String(view.active));
     return c.json(listed(view));
   });
 

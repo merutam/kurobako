@@ -251,7 +251,7 @@ export const replacedItem = (
   if (readLimitedItem(item)) return { error: "An item with limited reads cannot be edited." };
   if (item.kind === "sealed") {
     if (input.kind !== "sealed" || !SEALED_METADATA_PATTERN.test(input.metadata)) {
-      return { error: "Missing or invalid X-Sealed-Metadata header." };
+      return { error: "Missing or invalid Sealed-Metadata header." };
     }
     if (input.metadata.split(".")[0] !== item.metadata.split(".")[0]) {
       return { error: "The item's key cannot change." };
@@ -275,7 +275,7 @@ export const replacedItem = (
 export const renamedItem = (item: StoredItem, change: Rename): StoredItem | { error: string } => {
   if (item.kind === "sealed") {
     if (!("metadata" in change) || !SEALED_METADATA_PATTERN.test(change.metadata)) {
-      return { error: "Missing or invalid X-Sealed-Metadata header." };
+      return { error: "Missing or invalid Sealed-Metadata header." };
     }
     if (change.metadata.split(".")[0] !== item.metadata.split(".")[0]) {
       return { error: "The item's key cannot change." };

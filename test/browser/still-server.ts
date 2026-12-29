@@ -106,7 +106,7 @@ const text = (box: string, contents: string, headers: Record<string, string> = {
 const file = (box: string, name: string, bytes: Uint8Array<ArrayBuffer>, at = STILL) =>
   send(`${at}/${box}`, bytes, {
     "Content-Type": "application/octet-stream",
-    "X-Filename": encodeURIComponent(name),
+    Filename: encodeURIComponent(name),
   });
 const bytesOf = (contents: string) => new TextEncoder().encode(contents);
 
@@ -195,14 +195,14 @@ ago(5 * HOUR);
 await file("casa", "praia.png", photo(1200, 900, [...SEA[0]], [...SEA[1]]));
 await file("casa", "varanda.png", photo(600, 1000, [...SUN[0]], [...SUN[1]]));
 await text("casa", `# Obra da cozinha\n\n${"- medir a parede e anotar no caderno\n".repeat(400)}`, {
-  "X-Text-Name": "obra.md",
+  "Text-Name": "obra.md",
 });
 ago(50 * MINUTE);
 await text("casa", "só por uma hora", { "Expires-In": "7200" });
 await text("casa", "a senha do portão é 4417", { Burn: "1" });
 await text("casa", "vale por três leituras", { Reads: "3" });
 await text("casa", "select nome, idade\nfrom pessoas\nwhere idade > 30 -- por enquanto", {
-  "X-Text-Name": "consulta.sql",
+  "Text-Name": "consulta.sql",
 });
 await text("casa", "https://www.example.com/receitas/pao-de-queijo?porcoes=12");
 ago(2 * MINUTE);
@@ -248,7 +248,7 @@ for (const words of ["o cofre abre com 31-7-12", "comprar flores sem ninguém sa
   const { header, body, keyText } = await space.sealItem(bytes, metadata);
   const sent = await send(`${sealed}`, new Uint8Array(await new Response(body).arrayBuffer()), {
     ...keys,
-    "X-Sealed-Metadata": header,
+    "Sealed-Metadata": header,
   });
   const { id } = (await sent.json()) as { id: string };
   const link = (await (await send(`${sealed}/${id}/s`, undefined, keys)).text()).trim();

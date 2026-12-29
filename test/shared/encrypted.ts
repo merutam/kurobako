@@ -18,7 +18,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         call(`${path}`, {
           method: "POST",
           headers: {
-            "x-sealed-metadata": "a2V5.bWV0YQ",
+            "sealed-metadata": "a2V5.bWV0YQ",
             ...(writeKey ? { "write-key": writeKey } : {}),
           },
           body,
@@ -33,14 +33,14 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
           method: "POST",
           headers: {
             "if-match": JSON.stringify(item.createdAt),
-            "x-sealed-metadata": "a2V5.bWV0YQ",
+            "sealed-metadata": "a2V5.bWV0YQ",
           },
         }),
         call(`${path}/${item.id}/e`, {
           method: "POST",
           headers: {
             "if-match": JSON.stringify(item.createdAt),
-            "x-sealed-metadata": "a2V5.bWV0YQ",
+            "sealed-metadata": "a2V5.bWV0YQ",
           },
           body,
         }),
@@ -88,7 +88,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
 
       const item = await json<Item>(`/.e/${id}`, {
         method: "POST",
-        headers: { "x-sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
+        headers: { "sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
         body: ciphertext,
       });
       expect(item).toMatchObject({ kind: "sealed", metadata: "a2V5.bWV0YQ", size: 5 });
@@ -127,7 +127,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       });
       const item = await json<Item>(`/.e/${space.id}`, {
         method: "POST",
-        headers: { "x-sealed-metadata": header, "write-key": space.writeKey },
+        headers: { "sealed-metadata": header, "write-key": space.writeKey },
         body,
       });
 
@@ -179,7 +179,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       await call(`/.e/${id}`, {
         method: "POST",
         headers: {
-          "x-sealed-metadata": "a2V5.eA",
+          "sealed-metadata": "a2V5.eA",
           "cf-connecting-ip": "203.0.113.7",
           "write-key": space.writeKey,
         },
@@ -260,7 +260,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
       const listing = await json<Item[]>(`${created.url}.json`);
       expect(listing.map(({ text }) => text)).toEqual(["two", "one"]);
       expect(await (await call(`/.i/${listing[0]?.id}/c`)).text()).toBe("two");
-      expect((await call(`${created.url}.json`)).headers.get("x-view-active")).toBe("true");
+      expect((await call(`${created.url}.json`)).headers.get("view-active")).toBe("true");
       const markdown = await (await call(`${created.url}.md`)).text();
       expect(markdown).toContain(`${harness.origin}/.i/${listing[0]?.id}`);
       expect(markdown).not.toContain(ns);
@@ -351,7 +351,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         title: "one",
         size: 3,
       });
-      const headers = { "write-key": space.writeKey, "x-sealed-metadata": firstSealed.header };
+      const headers = { "write-key": space.writeKey, "sealed-metadata": firstSealed.header };
       const first = await parse<Item>(
         call(`${path}`, {
           method: "POST",
@@ -375,7 +375,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         title: "two",
         size: 3,
       });
-      const nextHeaders = { ...headers, "x-sealed-metadata": secondSealed.header };
+      const nextHeaders = { ...headers, "sealed-metadata": secondSealed.header };
       expect(
         (
           await call(`${path}`, {

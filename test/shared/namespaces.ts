@@ -51,7 +51,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const ns = fresh("named-text");
       const sent = await parse<Item>(
         sendText(ns, "const answer = 42", {
-          "X-Text-Name": encodeURIComponent("Notes / code.js"),
+          "Text-Name": encodeURIComponent("Notes / code.js"),
         }),
       );
       expect(sent).toMatchObject({ kind: "text", name: "Notes - code.js" });
@@ -73,14 +73,14 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         'filename="Notes - code.js"',
       );
       const resent = await parse<Item>(
-        sendText(ns, "const answer = 43", { "X-Text-Name": "renamed.js" }),
+        sendText(ns, "const answer = 43", { "Text-Name": "renamed.js" }),
       );
       expect(resent).toMatchObject({ id: sent.id, name: "renamed.js", existing: true });
-      expect((await sendText(ns, "secret", { Burn: "1", "X-Text-Name": "secret.js" })).status).toBe(
+      expect((await sendText(ns, "secret", { Burn: "1", "Text-Name": "secret.js" })).status).toBe(
         400,
       );
       const long = "a".repeat(config.inlineTextBytes + 1);
-      const external = await parse<Item>(sendText(ns, long, { "X-Text-Name": "large.rs" }));
+      const external = await parse<Item>(sendText(ns, long, { "Text-Name": "large.rs" }));
       expect(external).toMatchObject({ name: "large.rs" });
       expect((await call(`/${ns}/${external.id}/d`)).headers.get("content-disposition")).toContain(
         'filename="large.rs"',
@@ -169,7 +169,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const ns = fresh("limit");
       for (const text of ["one", "two", "three"]) await sendText(ns, text);
       const top = await call(`/${ns}.json?summary&limit=1`);
-      expect(top.headers.get("x-queue-revision")).toBeTruthy();
+      expect(top.headers.get("queue-revision")).toBeTruthy();
       expect((await parse<Item[]>(top)).map((item) => item.text)).toEqual(["three"]);
       expect(await json<Item[]>(`/${ns}.json?limit=2`)).toHaveLength(2);
       expect(await json<Item[]>(`/${ns}.json?limit=50`)).toHaveLength(3);
@@ -264,7 +264,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
 
     test("reads as Markdown: a section for each item, with links to the files", async () => {
       const ns = fresh();
-      await sendText(ns, "# not a title\n```\ncode\n```", { "X-Text-Name": "notes.md" });
+      await sendText(ns, "# not a title\n```\ncode\n```", { "Text-Name": "notes.md" });
       await call(`/${ns}/a_b.png`, { method: "PUT", body: png });
       await call(`/${ns}/data.bin`, { method: "PUT", body: "bytes" });
       await sendText(ns, "hidden words", { Burn: "1" });
@@ -299,7 +299,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       )?.[1];
       expect(JSON.parse(defined(embedded, "the embedded queue"))).toEqual({
         items: await listed.json(),
-        revision: Number(listed.headers.get("x-queue-revision")),
+        revision: Number(listed.headers.get("queue-revision")),
       });
     });
 
@@ -321,13 +321,13 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await call(`/${ns}/`)).status).toBe(200);
       expect(await json<Item[]>(`/${ns}.json/`)).toHaveLength(1);
       expect(await (await call(`/${ns}/1/`)).text()).toBe("slash");
-      // curl -T photo.png https://site/<ns> sends no name: X-Filename, or "file".
+      // curl -T photo.png https://site/<ns> sends no name: Filename, or "file".
       const unnamed = await json<FileItem>(`/${ns}`, { method: "PUT", body: png });
       expect(unnamed).toMatchObject({ kind: "image", filename: "file.png" });
       // Other contents: the same ones would just move to the top.
       const named = await json<FileItem>(`/${ns}`, {
         method: "PUT",
-        headers: { "x-filename": "madoka.png" },
+        headers: { filename: "madoka.png" },
         body: new Uint8Array([...png, 1]),
       });
       expect(named.filename).toBe("madoka.png");
@@ -362,7 +362,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       // Sent again under another name, the item takes it; with no name, it keeps its own.
       const renamed = await json<FileItem>(`/${ns}`, {
         method: "POST",
-        headers: { "content-type": "application/octet-stream", "x-filename": "renamed.png" },
+        headers: { "content-type": "application/octet-stream", filename: "renamed.png" },
         body: png,
       });
       expect(renamed).toMatchObject({ filename: "renamed.png", existing: true });
@@ -432,14 +432,14 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const id = space.id;
       const sealed = await json<Item>(`/.e/${id}`, {
         method: "POST",
-        headers: { "x-sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
+        headers: { "sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
         body: new Uint8Array([1, 2, 3]),
       });
       const reseal = (metadata: string, version = sealed.createdAt) =>
         call(`/.e/${id}/${sealed.id}/n`, {
           method: "POST",
           headers: {
-            "x-sealed-metadata": metadata,
+            "sealed-metadata": metadata,
             "if-match": JSON.stringify(version),
             "write-key": space.writeKey,
           },
@@ -542,7 +542,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       });
       const original = await json<Item>(`/.e/${space.id}`, {
         method: "POST",
-        headers: { "x-sealed-metadata": sealed.header, "write-key": space.writeKey },
+        headers: { "sealed-metadata": sealed.header, "write-key": space.writeKey },
         body: sealed.body,
       });
       const opened = await space.openItem(
@@ -563,7 +563,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(original.createdAt),
-          "x-sealed-metadata": replacement.header,
+          "sealed-metadata": replacement.header,
           "write-key": space.writeKey,
         },
         body: replacement.body,
@@ -582,7 +582,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(original.createdAt),
-          "x-sealed-metadata": await opened.withMetadata({ title: "outdated title" }),
+          "sealed-metadata": await opened.withMetadata({ title: "outdated title" }),
           "write-key": space.writeKey,
         },
       });
@@ -598,7 +598,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(original.createdAt),
-          "x-sealed-metadata": replacement.header,
+          "sealed-metadata": replacement.header,
           "write-key": space.writeKey,
         },
         body: replacement.body,
@@ -615,7 +615,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "if-match": JSON.stringify(defined(edited.updatedAt, "the edit time")),
-          "x-sealed-metadata": other.header,
+          "sealed-metadata": other.header,
           "write-key": space.writeKey,
         },
         body: other.body,
@@ -650,7 +650,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       const upload = (name: string, body: string) =>
         json<FileItem>(`/${ns}`, {
           method: "POST",
-          headers: { "content-type": "application/octet-stream", "x-filename": name },
+          headers: { "content-type": "application/octet-stream", filename: name },
           body,
         });
       const report = await upload("report.pdf", "first pdf");
@@ -705,7 +705,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(await (await call(`/${ns}/${emojiText.id}`)).text()).toBe(withEmoji);
       await json(`/${ns}`, {
         method: "POST",
-        headers: { "content-type": "application/octet-stream", "x-filename": "Report 2024.pdf" },
+        headers: { "content-type": "application/octet-stream", filename: "Report 2024.pdf" },
         body: "pdf",
       });
       expect(await (await call(`/${ns}/report`)).text()).toBe("pdf");
@@ -731,7 +731,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "content-type": "application/octet-stream",
-          "x-filename": encodeURIComponent("foto.svg"),
+          filename: encodeURIComponent("foto.svg"),
         },
         body: png,
       });
@@ -744,7 +744,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "content-type": "image/png",
-          "x-filename": encodeURIComponent("notas<script>.html"),
+          filename: encodeURIComponent("notas<script>.html"),
         },
         body: "not an image",
       });
@@ -773,7 +773,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "content-type": "application/octet-stream",
-          "x-filename": encodeURIComponent("drawing.html"),
+          filename: encodeURIComponent("drawing.html"),
         },
         body: drawing,
       });
@@ -805,7 +805,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect((await call(`/${ns}/${png.id}`)).headers.get("content-disposition")).toBe("inline");
       const pdf = await json<FileItem>(`/${ns}`, {
         method: "POST",
-        headers: { "content-type": "application/octet-stream", "x-filename": "conta.pdf" },
+        headers: { "content-type": "application/octet-stream", filename: "conta.pdf" },
         body: "%PDF-1.4\n%%EOF\n",
       });
       expect(pdf).toMatchObject({ kind: "file", mime: "application/pdf", filename: "conta.pdf" });
@@ -817,7 +817,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       );
       const unknown = await json<FileItem>(`/${ns}`, {
         method: "POST",
-        headers: { "content-type": "text/html", "x-filename": "page.html" },
+        headers: { "content-type": "text/html", filename: "page.html" },
         body: "<form action=https://example.com><input name=password></form>",
       });
       expect((await call(`/${ns}/${unknown.id}`)).headers.get("content-disposition")).toMatch(
@@ -833,7 +833,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
             method: "POST",
             headers: {
               "content-type": "application/octet-stream",
-              "x-filename": encodeURIComponent(filename),
+              filename: encodeURIComponent(filename),
             },
             // Different contents each time, or the same item would come back.
             body: filename,
@@ -852,7 +852,7 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         method: "POST",
         headers: {
           "content-type": "application/octet-stream",
-          "x-filename": encodeURIComponent("relatório ação.pdf"),
+          filename: encodeURIComponent("relatório ação.pdf"),
         },
         body: "pdf",
       });

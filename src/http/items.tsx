@@ -155,7 +155,7 @@ export const itemRoutes = (
               'Renaming an encrypted item needs If-Match: "<updatedAt-or-createdAt>".',
             );
           }
-          change = { metadata: c.req.header("x-sealed-metadata") ?? "" };
+          change = { metadata: c.req.header("sealed-metadata") ?? "" };
         } else {
           const bytes = await readLimited(c, MAX_NAME_BYTES);
           if (!bytes) return jsonError(c, 413, `The limit is ${MAX_NAME_BYTES} bytes.`);

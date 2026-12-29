@@ -59,7 +59,7 @@ type ManifestItem = {
   filename?: string;
   mime?: string;
   thumbhash?: string;
-  /** X-Sealed-Metadata, so restoring needs no key. */
+  /** Sealed-Metadata, so restoring needs no key. */
   metadata?: string;
 };
 type ManifestNamespace = NamespaceRef & { items: ManifestItem[] };

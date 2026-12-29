@@ -59,10 +59,10 @@ const api = async (path, options) => {
   } catch (error) {
     throw error.status === 401 ? new Unauthorized() : error;
   }
-  const count = Number(response.headers.get("X-Kurobako-Servers"));
+  const count = Number(response.headers.get("Kurobako-Servers"));
   if (count > 1) {
     servers = count;
-    server = response.headers.get("X-Kurobako-Server") ?? server;
+    server = response.headers.get("Kurobako-Server") ?? server;
   }
   return response.json();
 };

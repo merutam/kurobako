@@ -47,7 +47,7 @@ export const archiveRoutes = (api: Api) => {
         "Content-Type": CONTENT_TYPES[format],
         "Content-Disposition": `attachment; filename="${name}.${format}"`,
         "Cache-Control": "no-store",
-        ...(made.next ? { "X-Kurobako-Next": made.next } : {}),
+        ...(made.next ? { "Kurobako-Next": made.next } : {}),
       },
     });
   };
@@ -60,8 +60,7 @@ export const archiveRoutes = (api: Api) => {
     }
     const rawAfter = c.req.query("after");
     const after = rawAfter ? decodeCursor(rawAfter) : null;
-    if (rawAfter && !after)
-      return jsonError(c, 400, "after must be the X-Kurobako-Next of a part.");
+    if (rawAfter && !after) return jsonError(c, 400, "after must be the Kurobako-Next of a part.");
     return { max, after };
   };
 

@@ -75,7 +75,7 @@ export const watchLive =
       current = false;
       try {
         const response = await request(`${path}.json?summary`, { cache: "no-store" });
-        const revision = Number(response.headers.get("X-Queue-Revision") ?? 0);
+        const revision = Number(response.headers.get("Queue-Revision") ?? 0);
         settle({ items: await response.json(), revision });
       } catch (error) {
         if (!gone) onProblem(new Problem((error as Error).message, true));

@@ -8,7 +8,7 @@ const LONG = "# Notes\n".repeat(10_000);
 const openView = async (page: Page, text = "# Notes"): Promise<{ ns: string; viewUrl: string }> => {
   const ns = `csrc${Date.now()}-${process.env.TEST_PARALLEL_INDEX}`;
   await page.request.post(`${SITE}/${ns}`, {
-    headers: { "Content-Type": "text/plain", "X-Text-Name": "notes.md" },
+    headers: { "Content-Type": "text/plain", "Text-Name": "notes.md" },
     data: text,
   });
   await page.request.put(`${SITE}/${ns}/data.bin`, {

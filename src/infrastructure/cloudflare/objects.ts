@@ -16,7 +16,7 @@ import { r2Store } from "./r2";
 
 export const HUB_NAME = "hub";
 /** A live upgrade's visit travels to the object in this header. */
-export const VISIT_HEADER = "x-kurobako-visit";
+export const VISIT_HEADER = "Kurobako-Visit";
 /** Headers are ASCII, and a city may not be (São Paulo): JSON's own escapes, which its reader undoes. */
 export const visitHeader = (visit: AccessEvent) =>
   JSON.stringify(visit).replace(

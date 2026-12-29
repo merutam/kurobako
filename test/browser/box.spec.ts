@@ -60,7 +60,7 @@ for (const [device, viewport] of [
     const long = "Um texto muito longo. ".repeat(3_000);
     await put(box, long);
     await put(box, "https://example.com/uma/pagina?x=1");
-    await put(box, "select nome from pessoas", { "X-Text-Name": "text.sql" });
+    await put(box, "select nome from pessoas", { "Text-Name": "text.sql" });
     await expect(button(page, "Copy select")).toBeVisible();
     // Fetched during the tap.
     await button(page, "Copy Um texto").click();
@@ -368,7 +368,7 @@ test("a text of a format is colored while it is written, letter for letter", asy
   const box = fresh();
   const line = "select 'um texto bem comprido, até passar da linha' from notas where id > 30; ";
   const text = `-- título\n\n${line}`.repeat(8);
-  await put(box, `${text}\n`, { "X-Text-Name": "notas.sql" });
+  await put(box, `${text}\n`, { "Text-Name": "notas.sql" });
   await page.goto(`${SITE}/${box}`);
   await button(page, "More about -- título").click();
   await button(page, "Edit").click();
@@ -417,7 +417,7 @@ test("Markdown shows as it will look, in a tile, open and as it is written", asy
   await page.setViewportSize(PHONE);
   const box = fresh();
   await put(box, "# Compras\n\n- [x] pão\n- [ ] **café** em https://a.test/loja\n\n> logo", {
-    "X-Text-Name": "lista.md",
+    "Text-Name": "lista.md",
   });
   await page.goto(`${SITE}/${box}`);
   const tile = page.locator(".wall li");
@@ -468,7 +468,7 @@ test("what is in a text of Markdown is only text", async ({ page }) => {
     "`<b>` **<i>x</i>** \u00010\u0002",
     "https://a.test/<script>alert(1)</script>",
   ].join("\n");
-  await put(box, bad, { "X-Text-Name": "a.md" });
+  await put(box, bad, { "Text-Name": "a.md" });
   await page.goto(`${SITE}/${box}`);
   await button(page, "More about <img").click();
   const sheet = page.getByRole("dialog");
@@ -489,7 +489,7 @@ test("a link in the middle of a text opens with Ctrl on its card, and by itself 
   await page.setViewportSize({ width: 1280, height: 800 });
   await context.route("https://a.test/**", (route) => route.fulfill({ body: "there" }));
   const box = fresh();
-  await put(box, "# Lista\n\nem https://a.test/md, hoje", { "X-Text-Name": "lista.md" });
+  await put(box, "# Lista\n\nem https://a.test/md, hoje", { "Text-Name": "lista.md" });
   await put(box, "https://a.test/only");
   await put(box, "veja https://a.test/w_(x)?a=1&b=2. Depois (https://a.test/two) me diga");
   await page.goto(`${SITE}/${box}`);
@@ -672,7 +672,7 @@ test("a photo that does not come keeps its blur, with its name", async ({ page }
   const box = fresh();
   await fetch(`${SITE}/${box}`, {
     method: "POST",
-    headers: { "X-Filename": "praia.png", "X-Thumbhash": "1QcSHQRnh493V4dIh4eXh1h4kJUI" },
+    headers: { Filename: "praia.png", Thumbhash: "1QcSHQRnh493V4dIh4eXh1h4kJUI" },
     body: new Uint8Array(png),
   });
   const [{ id } = { id: "" }] = await itemsOf(box);
@@ -703,7 +703,7 @@ test("a wrong or missing secret name asks for one", async ({ page }) => {
 test("a file that opens once is saved from its window", async ({ page, request }) => {
   const box = fresh();
   await request.post(`${SITE}/${box}`, {
-    headers: { "Content-Type": "application/octet-stream", "X-Filename": "junto.tar", Burn: "1" },
+    headers: { "Content-Type": "application/octet-stream", Filename: "junto.tar", Burn: "1" },
     data: Buffer.from("primeiro"),
   });
   await page.goto(`${SITE}/${box}`);
@@ -730,7 +730,7 @@ test("highlight.js loads only once there is code to color", async ({ page }) => 
   await page.waitForLoadState("networkidle");
   expect(lazy).toEqual([]);
   // Its tile has the colors too.
-  await put(box, "select 1", { "X-Text-Name": "text.sql" });
+  await put(box, "select 1", { "Text-Name": "text.sql" });
   await expect(page.locator(".wall .hljs-keyword")).toHaveText("select");
   expect(lazy).toHaveLength(1);
   await button(page, "More about select 1").click();
@@ -1380,7 +1380,7 @@ test("holding a card chooses it without the phone's own menu; a picture opened w
   const box = fresh();
   await fetch(`${SITE}/${box}`, {
     method: "POST",
-    headers: { "X-Filename": "praia.png" },
+    headers: { Filename: "praia.png" },
     body: new Uint8Array(png),
   });
   await page.goto(`${SITE}/${box}`);

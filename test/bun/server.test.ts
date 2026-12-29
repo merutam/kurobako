@@ -118,7 +118,7 @@ describe("bun server", () => {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
-        "x-sealed-metadata": header,
+        "sealed-metadata": header,
         "write-key": space.writeKey,
       },
       body,
@@ -236,7 +236,7 @@ describe("bun server", () => {
     const viewItem = await json<Item>(`/.e/${viewSpace.id}`, {
       method: "POST",
       headers: {
-        "x-sealed-metadata": sealedViewItem.header,
+        "sealed-metadata": sealedViewItem.header,
         "write-key": viewSpace.writeKey,
       },
       body: sealedViewItem.body,
@@ -362,7 +362,7 @@ describe("bun server", () => {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
-        "x-sealed-metadata": hostile.header,
+        "sealed-metadata": hostile.header,
         "write-key": space.writeKey,
       },
       body: hostile.body,
@@ -400,7 +400,7 @@ describe("bun server", () => {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
-        "x-sealed-metadata": namedText.header,
+        "sealed-metadata": namedText.header,
         "write-key": space.writeKey,
       },
       body: namedText.body,

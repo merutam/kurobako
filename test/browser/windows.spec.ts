@@ -183,7 +183,7 @@ test("a picture zooms where it is touched twice, moves, and goes to the next one
   for (const shade of [80, 160]) {
     await put(box, new Uint8Array(photo(1200, 900, shade)), {
       "Content-Type": "application/octet-stream",
-      "X-Filename": `foto${shade}.png`,
+      Filename: `foto${shade}.png`,
     });
   }
   await page.goto(`${SITE}/${box}`);

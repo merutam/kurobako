@@ -108,9 +108,9 @@ const streamedBody = async (c: AppContext, limit: number): Promise<Upload | Resp
 
 /** An encrypted item: the page already checked that its ciphertext (plus IV and tag) fits. */
 const sealedBody = async (c: AppContext, limit: number) => {
-  const metadata = c.req.header("x-sealed-metadata") ?? "";
+  const metadata = c.req.header("sealed-metadata") ?? "";
   if (!SEALED_METADATA_PATTERN.test(metadata)) {
-    return jsonError(c, 400, "Missing or invalid X-Sealed-Metadata header.");
+    return jsonError(c, 400, "Missing or invalid Sealed-Metadata header.");
   }
   const upload = await streamedBody(c, limit);
   return upload instanceof Response
@@ -269,9 +269,9 @@ export const createUploads = (api: Api) => {
   const uploadFile = async (c: AppContext, ref: NamespaceRef, filename: string | null) => {
     const life = requestedLife(c, config.itemTtlMs);
     if (life instanceof Response) return life;
-    const thumbhash = c.req.header("x-thumbhash");
+    const thumbhash = c.req.header("thumbhash");
     if (thumbhash !== undefined && !THUMBHASH_PATTERN.test(thumbhash)) {
-      return jsonError(c, 400, "X-Thumbhash must be a ThumbHash in base64url.");
+      return jsonError(c, 400, "Thumbhash must be a ThumbHash in base64url.");
     }
     const upload = await streamedBody(c, config.maxFileBytes);
     if (upload instanceof Response) return upload;
@@ -290,9 +290,9 @@ export const createUploads = (api: Api) => {
     const life = requestedLife(c, config.itemTtlMs);
     if (life instanceof Response) return life;
     if (!sentAsText(c)) {
-      return uploadFile(c, ref, decodeFilename(c.req.header("x-filename")));
+      return uploadFile(c, ref, decodeFilename(c.req.header("filename")));
     }
-    const requestedName = decodeFilename(c.req.header("x-text-name"));
+    const requestedName = decodeFilename(c.req.header("text-name"));
     const name = requestedName === null ? null : textNameOf(requestedName);
     if (name && (burnRequested(c) || life.reads !== null)) {
       return jsonError(c, 400, "A limited-read text cannot have a public name.");

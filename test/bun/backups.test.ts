@@ -186,7 +186,7 @@ describe("backups", () => {
     const sent = (await (
       await from(`/${ns}`, {
         ...text(contents),
-        headers: { "Content-Type": "text/plain; charset=utf-8", "X-Text-Name": "answer.js" },
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Text-Name": "answer.js" },
       })
     ).json()) as Item;
     expect(sent).toMatchObject({ kind: "text", name: "answer.js" });
@@ -423,7 +423,7 @@ describe("backups", () => {
         headers: admin,
       });
       expect(response.headers.get("content-disposition")).toContain(`-part${round + 1}.zip`);
-      const next = response.headers.get("x-kurobako-next");
+      const next = response.headers.get("kurobako-next");
       const { bytes, manifest } = await unpack(response);
       expect(manifest.next).toBe(next ?? undefined);
       parts.push(bytes);
@@ -496,7 +496,7 @@ describe("backups", () => {
         expect(bytes.byteLength).toBeLessThanOrEqual(max);
         expect(items.length).toBeGreaterThan(0);
         seen.push(...items.map((item) => item.id));
-        const next = response.headers.get("x-kurobako-next");
+        const next = response.headers.get("kurobako-next");
         if (!next) break;
         after = next;
       }

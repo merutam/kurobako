@@ -576,7 +576,7 @@ const openItemWithKey = async (keyText, sealedMetadata, sealedSize) => {
 
 /** The same as the server it comes from, so mismatches can be reported. */
 export const VERSION = "0.9.27-rc";
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 // Only when run directly. It reads like curl, with .e#<name> in place of the namespace.
 
 const HELP_INTRO = `Usage: node k.mjs [options] <link>     (or bun k.mjs, or k from Nix)
@@ -1886,7 +1886,7 @@ const localRequest = async (text, options) => {
 // ============================================================================
 
 /** What these say is sealed with the item: the server must not see them. */
-const TOLD_HEADERS = ["x-text-name", "x-filename", "x-thumbhash"];
+const TOLD_HEADERS = ["text-name", "filename", "thumbhash"];
 const splitHeaders = (headers) => {
   const told = {};
   const sent = {};
@@ -1912,15 +1912,15 @@ const send = async (space, site, options, filename) => {
   let metadata;
   if (options.upload !== null) {
     contents = await readInput(options.upload);
-    const named = filename || told["x-filename"] || (options.upload === "-" ? "" : options.upload);
+    const named = filename || told.filename || (options.upload === "-" ? "" : options.upload);
     metadata = fileMetadata(contents, named);
-    const thumbhash = told["x-thumbhash"];
+    const thumbhash = told.thumbhash;
     if (thumbhash && metadata.mime?.startsWith("image/") && !options.limited) {
       metadata = { ...metadata, thumbhash };
     }
   } else {
     contents = await dataBytes(options);
-    const given = told["x-text-name"]?.replace(/\s+/g, " ").trim();
+    const given = told["text-name"]?.replace(/\s+/g, " ").trim();
     const title = options.limited ? "" : given || defaultTextName(decoder.decode(contents));
     metadata = { kind: "text", title, size: contents.byteLength };
   }
@@ -1939,7 +1939,7 @@ const send = async (space, site, options, filename) => {
       headers: {
         ...sent,
         "Content-Type": "application/octet-stream",
-        "X-Sealed-Metadata": header,
+        "Sealed-Metadata": header,
         ...viewHeaders,
       },
       body,
@@ -1990,7 +1990,7 @@ const rename = async (space, site, selector, given, options) => {
     await call(`${site}/.e/${space.id}/${entry.item.id}/n`, {
       method: "POST",
       headers: {
-        "X-Sealed-Metadata": header,
+        "Sealed-Metadata": header,
         "If-Match": versionOf(entry, options),
       },
     })
@@ -2027,7 +2027,7 @@ const edit = async (space, site, selector, options) => {
       headers: {
         "Content-Type": "application/octet-stream",
         "If-Match": versionOf(entry, options),
-        "X-Sealed-Metadata": replacement.header,
+        "Sealed-Metadata": replacement.header,
       },
       body: replacement.body,
     })
@@ -2365,7 +2365,7 @@ const watchLive = async (base, nameOf) => {
   const bootstrap = async () => {
     const response = await call(`${base}.json?summary`);
     const items = await response.json();
-    const nextRevision = Number(response.headers.get("X-Queue-Revision") ?? 0);
+    const nextRevision = Number(response.headers.get("Queue-Revision") ?? 0);
     if (nextRevision >= revision) await apply(items, nextRevision);
     const buffered = pending;
     pending = [];

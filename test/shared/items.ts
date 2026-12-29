@@ -89,7 +89,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       const ns = fresh();
       const file = await json<FileItem>(`/${ns}`, {
         method: "POST",
-        headers: { "x-filename": "a.txt", burn: "true" },
+        headers: { filename: "a.txt", burn: "true" },
         body: "contents",
       });
       expect((await call(`/${ns}/${file.id}/c`)).status).toBe(200);
@@ -104,7 +104,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       const id = space.id;
       const sealed = await json<Item>(`/.e/${id}`, {
         method: "POST",
-        headers: { "x-sealed-metadata": "a2V5.bWV0YQ", burn: "1", "write-key": space.writeKey },
+        headers: { "sealed-metadata": "a2V5.bWV0YQ", burn: "1", "write-key": space.writeKey },
         body: new Uint8Array([9, 9]),
       });
       expect(await (await call(`/.e/${id}/${sealed.id}`)).text()).toContain("it is encrypted");
@@ -184,7 +184,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       const stream = new Blob([big]).stream();
       const item = await json<FileItem>(`/${ns}`, {
         method: "POST",
-        headers: { "content-length": String(big.byteLength), "x-filename": "big.png" },
+        headers: { "content-length": String(big.byteLength), filename: "big.png" },
         body: stream,
       });
       expect(item).toMatchObject({ kind: "image", size: big.byteLength });
@@ -198,12 +198,12 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
     const ns = fresh("blur");
     const thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
     const send = (headers: Record<string, string>, body: Uint8Array<ArrayBuffer> = png) =>
-      call(`/${ns}`, { method: "POST", headers: { "X-Filename": "a.png", ...headers }, body });
-    const once = await parse<Item>(send({ "X-Thumbhash": thumbhash, Burn: "1" }));
+      call(`/${ns}`, { method: "POST", headers: { Filename: "a.png", ...headers }, body });
+    const once = await parse<Item>(send({ Thumbhash: thumbhash, Burn: "1" }));
     expect(once).not.toHaveProperty("thumbhash");
-    const file = await parse<Item>(send({ "X-Thumbhash": thumbhash }, new Uint8Array([1, 2, 3])));
+    const file = await parse<Item>(send({ Thumbhash: thumbhash }, new Uint8Array([1, 2, 3])));
     expect(file).not.toHaveProperty("thumbhash");
-    const image = await parse<Item>(send({ "X-Thumbhash": thumbhash }));
+    const image = await parse<Item>(send({ Thumbhash: thumbhash }));
     expect(image).toMatchObject({ kind: "image", thumbhash });
     await call(`/${ns}/${image.id}/n`, { method: "POST", body: "b.png" });
     expect((await json<Item[]>(`/${ns}.json`))[0]).toMatchObject({ filename: "b.png", thumbhash });
@@ -211,7 +211,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       thumbhash,
     });
     for (const wrong of ["abc", "url(x)abcdefg", "a".repeat(41)]) {
-      expect((await send({ "X-Thumbhash": wrong })).status).toBe(400);
+      expect((await send({ Thumbhash: wrong })).status).toBe(400);
     }
     // Backed up and restored with it.
     const archive = await (await call(`/${ns}.zip`)).arrayBuffer();
@@ -318,7 +318,7 @@ export const itemsTests = (harness: Harness, tools: Tools) => {
       const id = space.id;
       const item = await json<Item>(`/.e/${id}`, {
         method: "POST",
-        headers: { "x-sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
+        headers: { "sealed-metadata": "a2V5.bWV0YQ", "write-key": space.writeKey },
         body: new Uint8Array([7, 7, 7]),
       });
       const url = await shareLink(`/.e/${id}/${item.id}/s`, {

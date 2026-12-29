@@ -29,7 +29,7 @@ use super::{
     types::{LiveSettings, WellKnown},
 };
 
-const SUPPORTED_PROTOCOL: u32 = 9;
+const SUPPORTED_PROTOCOL: u32 = 10;
 
 enum Namespace {
     Plain(String),
@@ -156,7 +156,7 @@ impl KurobakoClient {
             .error_for_status()?;
         let revision = response
             .headers()
-            .get("X-Queue-Revision")
+            .get("Queue-Revision")
             .and_then(|value| value.to_str().ok()?.parse().ok())
             .ok_or(KurobakoError::InvalidRevision)?;
         let items: Vec<LiveItem> = response.json().await?;
@@ -218,7 +218,7 @@ impl KurobakoClient {
         let url = &self.base;
         let mut send = self.http.post(url).header(CONTENT_TYPE, content_type);
         if let Some(filename) = filename {
-            send = send.header("X-Filename", filename);
+            send = send.header("Filename", filename);
         }
         Ok(send
             .body(body)
@@ -272,7 +272,7 @@ impl KurobakoClient {
                 .http
                 .post(url)
                 .header(CONTENT_TYPE, "application/octet-stream")
-                .header("X-Sealed-Metadata", &sealed.header)
+                .header("Sealed-Metadata", &sealed.header)
                 .header("Write-Key", &write_key);
             if let Some(view) = view {
                 send = send

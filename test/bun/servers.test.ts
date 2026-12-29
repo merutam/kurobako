@@ -161,16 +161,16 @@ describe("several servers", () => {
       const response = await via(`/.admin/namespaces?server=${index + 1}&limit=500`, {
         headers: auth,
       });
-      expect(response.headers.get("X-Kurobako-Server")).toBe(String(index + 1));
-      expect(response.headers.get("X-Kurobako-Servers")).toBe("2");
+      expect(response.headers.get("Kurobako-Server")).toBe(String(index + 1));
+      expect(response.headers.get("Kurobako-Servers")).toBe("2");
       const { items } = (await response.json()) as { items: { name: string }[] };
       const listed = new Set(items.map((item) => item.name));
       for (const ns of names) expect(listed.has(ns)).toBe(nodeHolding(ns) === index);
     }
     // Out of range: the first server. Logged out: nothing said about the others.
     const outOfRange = await via("/.admin/overview?server=9", { headers: auth });
-    expect(outOfRange.headers.get("X-Kurobako-Server")).toBe("1");
-    expect((await via("/.admin/overview?server=2")).headers.get("X-Kurobako-Servers")).toBeNull();
+    expect(outOfRange.headers.get("Kurobako-Server")).toBe("1");
+    expect((await via("/.admin/overview?server=2")).headers.get("Kurobako-Servers")).toBeNull();
 
     // Failed logins count on the first server, whichever one the page looks at.
     const wrong = { method: "POST", body: JSON.stringify({ key: "wrong" }) };
@@ -367,7 +367,7 @@ describe("under a base path", () => {
     expect(first.type).toBe("ready");
     const listed = await at("/k/notes.json");
     expect(((await listed.json()) as Item[])[0]?.id).toBe(sent.id);
-    expect(Number(listed.headers.get("X-Queue-Revision"))).toBe(first.revision);
+    expect(Number(listed.headers.get("Queue-Revision"))).toBe(first.revision);
     socket.close();
   });
 

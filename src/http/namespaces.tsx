@@ -123,7 +123,7 @@ export const namespaceRoutes = (
       at("json"),
       inNamespace(async (c, ref) => {
         const { items, revision } = await namespace(ref).listState(visit(c));
-        c.header("X-Queue-Revision", String(revision));
+        c.header("Queue-Revision", String(revision));
         // A missing namespace answers the same, so this counts as a miss.
         if (!items.length) c.set("miss", true);
         const shape = c.req.query("summary") === undefined ? publicItem : summaryItem;
@@ -239,7 +239,7 @@ export const namespaceRoutes = (
     if (refused) return refused;
     const full = await storageFull(c, declaredSize(c));
     if (full) return full;
-    const filename = c.req.param("filename") ?? c.req.header("x-filename");
+    const filename = c.req.param("filename") ?? c.req.header("filename");
     return uploadFile(c, ref, decodeFilename(filename));
   };
   app.put("/:namespace{[^/.]+}", put);

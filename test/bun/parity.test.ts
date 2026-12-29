@@ -63,7 +63,7 @@ const meaningOf = (answer: string) => {
 type Case = [command: (box: string) => string[], differs?: "limited"];
 const CASES: Case[] = [
   [(box) => ["-d", "one", box]],
-  [(box) => ["-H", "X-Text-Name: notes.md", "-d", "# two", `${box}`]],
+  [(box) => ["-H", "Text-Name: notes.md", "-d", "# two", `${box}`]],
   [(box) => ["-T", "photo.bin", `${box}/`]],
   [(box) => ["-T", "photo.bin", "-H", "No-Dedup: 1", `${box}/other.bin`]],
   [(box) => ["-d", "", box]],
@@ -159,8 +159,8 @@ test("a name given to k.mjs for an encrypted item never reaches the server", asy
     },
   });
   const box = `${proxy.url.origin}/.e#hidden names`;
-  await run("bun", K, "-H", "X-Text-Name: segredo%20n%C2%BA1.md", "-d", "text", box);
-  await run("bun", K, "-H", "X-Filename: segredo2.bin", "-T", "photo.bin", `${box}/`);
+  await run("bun", K, "-H", "Text-Name: segredo%20n%C2%BA1.md", "-d", "text", box);
+  await run("bun", K, "-H", "Filename: segredo2.bin", "-T", "photo.bin", `${box}/`);
   const items = JSON.parse(await run("bun", K, `${box}.json?summary`));
   expect(items).toMatchObject([{ filename: "segredo2.bin" }, { name: "segredo nº1.md" }]);
   expect(seen.length).toBeGreaterThan(3);

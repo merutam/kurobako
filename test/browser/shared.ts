@@ -80,7 +80,7 @@ export const encryptedLinks = async (page: Page, text: string) => {
       const box = `/.e/${space.id}`;
       const sent = await fetch(`${box}`, {
         method: "POST",
-        headers: { ...headers, "X-Sealed-Metadata": header },
+        headers: { ...headers, "Sealed-Metadata": header },
         body,
       });
       const { id } = (await sent.json()) as { id: string };

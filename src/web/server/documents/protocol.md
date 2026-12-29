@@ -4,7 +4,7 @@
 -->
 # Protocol
 
-Version 9 of Kurobako's HTTP API, backup format and encryption. To use a
+Version 10 of Kurobako's HTTP API, backup format and encryption. To use a
 server, see [Clients](/.clients).
 
 Binary values in text are base64url without padding
@@ -50,7 +50,7 @@ here comes after `base`.
 | Field | Meaning |
 | --- | --- |
 | `base` | the server's path, such as `/box`, or empty |
-| `protocol` | `9`. Stop if it is not the version your client was written for |
+| `protocol` | `10`. Stop if it is not the version your client was written for |
 | `maxFileBytes`, `maxTextBytes` | the largest file and text |
 | `inlineTextBytes` | longer texts are listed with a `preview` in place of `text` |
 | `maxItems` | how many items a namespace keeps |
@@ -69,13 +69,13 @@ here comes after `base`.
 
 | Request | Answer |
 | --- | --- |
-| `GET <ns>.json` | the items, as an array. `X-Queue-Revision` numbers this state of the queue. `?summary` cuts long texts to a `preview`, `?limit=n` gives the n newest |
+| `GET <ns>.json` | the items, as an array. `Queue-Revision` numbers this state of the queue. `?summary` cuts long texts to a `preview`, `?limit=n` gives the n newest |
 | `GET /<name>.md` | the items as Markdown, a section each. Plain namespaces only |
 | `POST <ns>` | sends a text or a file: `201` with the item. See [Sending](#sending) |
-| `PUT /<name>/<filename>` | a shortcut for `curl -T`: the same as a `POST` of a file with that `X-Filename`. It adds an item, never replaces one. Plain namespaces only |
+| `PUT /<name>/<filename>` | a shortcut for `curl -T`: the same as a `POST` of a file with that `Filename`. It adds an item, never replaces one. Plain namespaces only |
 | `GET <ns>.live` | a WebSocket. See [Live updates](#live-updates) |
 | `GET <ns>.log.json` | the addresses that opened the namespace |
-| `GET <ns>.zip`, `<ns>.tar` | a backup. `?since=<date>` leaves out what has not changed since. `?max=<bytes>` limits its size: when `X-Kurobako-Next` comes back, pass it as `?after=` for the next part |
+| `GET <ns>.zip`, `<ns>.tar` | a backup. `?since=<date>` leaves out what has not changed since. `?max=<bytes>` limits its size: when `Kurobako-Next` comes back, pass it as `?after=` for the next part |
 | `POST` or `PUT <ns>.import` | restores a backup: `{"restored", "skipped", "rejected"}` |
 | `GET <ns>.views`, `POST <ns>.views` | lists or makes shared views. See [Views](#views) |
 | `POST <ns>.push` | subscribes a Web Push subscription, sent as JSON, to new items. With `?off`, removes the one with that `endpoint`. `404` when `push` is `null` |
@@ -97,7 +97,7 @@ here comes after `base`.
 | `GET <ns>/<item>.json` | the item and its `position`, plus its `shareUrl` for a client that may write. An item whose name ends in `.json` answers with its contents |
 | `GET` or `POST <ns>/<item>/s` | its share link, as text. Always the same one. Needs the `Write-Key` |
 | `POST <ns>/<item>/e` | replaces its contents. See [Edits](#edits) |
-| `POST <ns>/<item>/n` | renames it to the body. An empty body gives a text its default name. An encrypted item takes `X-Sealed-Metadata` and `If-Match` instead |
+| `POST <ns>/<item>/n` | renames it to the body. An empty body gives a text its default name. An encrypted item takes `Sealed-Metadata` and `If-Match` instead |
 | `DELETE <ns>/<item>` | `{"ok": true}` |
 
 A `HEAD` never spends a read.
@@ -115,7 +115,7 @@ have 14 characters of base64url, in which case matters.
 | `GET /.i/<token>.md` | the same as Markdown |
 | `GET /.i/<token>/c`, `/d` | its contents, or a download |
 | `GET /.v/<token>` | an HTML page |
-| `GET /.v/<token>.json` | the view's items, as in a namespace, with their tokens as IDs. Takes `?summary` and `?limit=n`. `X-View-Active` says whether new sends join it |
+| `GET /.v/<token>.json` | the view's items, as in a namespace, with their tokens as IDs. Takes `?summary` and `?limit=n`. `View-Active` says whether new sends join it |
 | `GET /.v/<token>.md` | the same as Markdown |
 | `GET /.v/<token>/<item>` | an item, by position or token, with `/c`, `/d`, `.json` and `/s` as in a namespace |
 
@@ -150,9 +150,9 @@ text. Any other type sends a file. An empty body gets `400`.
 
 | Header | Effect |
 | --- | --- |
-| `X-Text-Name` | a text's name, percent-encoded. Without it, its first words, up to 80 characters |
-| `X-Filename` | a file's name, percent-encoded |
-| `X-Thumbhash` | an image's [ThumbHash](https://evanw.github.io/thumbhash/), to show while it loads. The server does not compute one |
+| `Text-Name` | a text's name, percent-encoded. Without it, its first words, up to 80 characters |
+| `Filename` | a file's name, percent-encoded |
+| `Thumbhash` | an image's [ThumbHash](https://evanw.github.io/thumbhash/), to show while it loads. The server does not compute one |
 | `Expires-In: <seconds>` | a shorter life. Up to 30 days when the server has no default |
 | `Reads: <n>` | deletes the item after n reads, from 1 to 1,000,000. The item shows `readsLeft` |
 | `Burn: 1` | the same as one read. The item shows `burn: true` |
@@ -185,7 +185,7 @@ be edited.
 
 1. Connect and keep the changes that arrive.
 2. Fetch `<ns>.json?summary`, and apply the changes with a revision above its
-   `X-Queue-Revision`.
+   `Queue-Revision`.
 3. If a revision is skipped, fetch again. If the connection drops, start over.
 
 Send `live.ping` as text every `pingSeconds`; the server answers `live.pong`.
@@ -306,11 +306,11 @@ Metadata is JSON, sealed with the item key under `kurobako/v4/metadata`:
 A send is the sealed body, with the `Write-Key` and:
 
 ```
-X-Sealed-Metadata: base64url(AES-KW(namespace key, item key)) "." base64url(Seal(item key, metadata))
+Sealed-Metadata: base64url(AES-KW(namespace key, item key)) "." base64url(Seal(item key, metadata))
 ```
 
 It is listed with `kind: "sealed"` and that `metadata`. Edits and renames send a
-new `X-Sealed-Metadata` with the same wrapped key. The server cannot read names,
+new `Sealed-Metadata` with the same wrapped key. The server cannot read names,
 so `<item>` is a position or an ID.
 
 ### Encrypted links

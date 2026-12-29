@@ -72,7 +72,7 @@ ID, or its name or the start of it: `$BOX/ns/report` finds `Report 2024.pdf`.
 | --- | --- |
 | `curl -d 'hello' $BOX/ns` | sends a text |
 | `curl --data-binary @notes.md $BOX/ns` | sends a text from a file. `-d @notes.md` would drop its line breaks |
-| `curl -H 'X-Text-Name: notes.md' -d '# hi' $BOX/ns` | sends a text with a name, percent-encoded |
+| `curl -H 'Text-Name: notes.md' -d '# hi' $BOX/ns` | sends a text with a name, percent-encoded |
 | `curl -T photo.jpg $BOX/ns/` | sends a file. The final `/` keeps its name |
 | `curl -H 'Burn: 1' -d 'once' $BOX/ns` | sends a text that is deleted when read |
 | `curl -H 'Reads: 3' -H 'Expires-In: 3600' -d 'hi' $BOX/ns` | sends a text for three reads, within an hour |
@@ -89,7 +89,7 @@ Sending something that is already there moves it to the top. Add
 | --- | --- |
 | `curl -OJ $BOX/ns.zip` | saves the namespace. `ns.tar` gives a tar |
 | `curl -OJ "$BOX/ns.zip?since=2026-10-01"` | saves what was sent or changed since a date |
-| `curl -D - -OJ "$BOX/ns.zip?max=100000000"` | saves a part of up to 100 MB. If `X-Kurobako-Next` comes back, pass it as `?after=` for the next one |
+| `curl -D - -OJ "$BOX/ns.zip?max=100000000"` | saves a part of up to 100 MB. If `Kurobako-Next` comes back, pass it as `?after=` for the next one |
 | `curl -T ns-2026-10-06.zip $BOX/ns.import` | restores a backup, without duplicating or deleting items |
 
 Items with limited reads are not in backups.
