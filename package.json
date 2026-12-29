@@ -1,6 +1,6 @@
 {
   "name": "kurobako",
-  "version": "0.10.0-rc",
+  "version": "0.10.1-rc",
   "private": true,
   "type": "module",
   "scripts": {
