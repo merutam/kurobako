@@ -20,7 +20,7 @@ import {
   requestedLimit,
   writeVerifier,
 } from "./context";
-import { itemsMarkdown } from "./items-markdown";
+import { itemsMarkdown, SEALED_MARKDOWN } from "./items-markdown";
 import { namespaceOf, SPACES } from "./namespaces";
 
 const MAX_VIEW_BODY = 100_000;
@@ -31,6 +31,9 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
   const { namespace, refuseWrite, config, visit, siteView, page, pageView, markdown, platform } =
     api;
   const views = createViews(api);
+  /** Whole, as an item's shareUrl. */
+  const viewUrl = (c: AppContext, token: string) =>
+    `${platform.origin(c)}${config.basePath}${VIEW_PATH}/${token}`;
   for (const space of SPACES) {
     const { inNamespace } = namespaceOf(space);
     app.get(
@@ -44,7 +47,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
           items: status.items.map(publicItem),
           views: status.views.map((view) => ({
             ...view,
-            url: `${config.basePath}${VIEW_PATH}/${view.token}`,
+            url: viewUrl(c, view.token),
           })),
         });
       }),
@@ -68,7 +71,7 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
           await writeVerifier(c),
           visit(c),
         );
-        return c.json({ ...view, url: `${config.basePath}${VIEW_PATH}/${view.token}` }, 201);
+        return c.json({ ...view, url: viewUrl(c, view.token) }, 201);
       }),
     );
   }
@@ -98,8 +101,14 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
 
   app.get(`${VIEW_PATH}/:token{[^/.]+\\.md}`, async (c) => {
     c.header("Cache-Control", "no-store");
-    const view = await views.describe(c.req.param("token").slice(0, -".md".length), visit(c));
+    const limit = requestedLimit(c);
+    if (limit instanceof Response) return limit;
+    const token = c.req.param("token").slice(0, -".md".length);
+    const view = await views.describe(token, visit(c), { limit });
     if (!view) return jsonError(c, 404, "Shared view not found.");
+    if (view.entries.some(({ item }) => item.kind === "sealed")) {
+      return jsonError(c, 404, SEALED_MARKDOWN);
+    }
     const site = `${platform.origin(c)}${config.basePath}`;
     return markdown(
       c,

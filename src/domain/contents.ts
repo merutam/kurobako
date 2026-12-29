@@ -4,8 +4,9 @@
 // What arriving bytes are, before anything keeps them. The type always comes
 // from the bytes, never from what the client claims.
 import { createHash } from "node:crypto";
-import { detectMedia, safeFileName, safeMediaName } from "./media";
+import { detectMedia } from "./media";
 import { type NamespaceRef, TEXT_PREVIEW_CHARS } from "./model";
+import { chosenFileName, chosenMediaName } from "./names";
 import type { SaveInput } from "./namespace";
 
 export type ObjectInput = DistributiveOmit<
@@ -138,14 +139,14 @@ export const describePlainFile = (upload: Upload, filename: string | null): Obje
     return {
       kind: detected.kind === "image" ? "image" : "file",
       mime: detected.mime,
-      filename: safeMediaName(filename ?? "file", detected.extension, detected.kind),
+      filename: chosenMediaName(filename ?? "file", detected.extension, detected.kind),
       named,
     };
   }
   return {
     kind: "file",
     mime: "application/octet-stream",
-    filename: safeFileName(filename ?? "file"),
+    filename: chosenFileName(filename ?? "file"),
     named,
   };
 };

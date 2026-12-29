@@ -24,7 +24,7 @@ import {
   TEXT_MIME,
   validatedText,
 } from "../domain/contents";
-import { SIGNATURE_BYTES, safeTextFileName } from "../domain/media";
+import { SIGNATURE_BYTES } from "../domain/media";
 import {
   ITEM_ID_LENGTH,
   type NamespaceRef,
@@ -36,6 +36,7 @@ import {
   sealedName,
   THUMBHASH_PATTERN,
 } from "../domain/model";
+import { savedFileName, savedTextName } from "../domain/names";
 import type { RestoreAccess, Restored, SaveInput } from "../domain/namespace";
 import type { AccessEvent } from "../domain/visits";
 import type { Deps } from "./deps";
@@ -131,8 +132,8 @@ const exportable = (stored: StoredItem[], since: number | null) =>
 
 const fileNameOf = (item: StoredItem) => {
   if (item.kind === "sealed") return `${item.id}.sealed`;
-  if (item.kind === "text") return item.name ? safeTextFileName(item.name) : `text-${item.id}.txt`;
-  return item.filename;
+  if (item.kind === "text") return item.name ? savedTextName(item.name) : `text-${item.id}.txt`;
+  return savedFileName(item.filename);
 };
 
 /** Unique across the whole namespace, so files from different parts never clash. */

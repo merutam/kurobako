@@ -3,6 +3,7 @@
 
 import { SEALED_PATH } from "../../../domain/routing";
 import {
+  chosenTextName,
   contentSize,
   defaultTextName,
   fileMetadata,
@@ -56,6 +57,10 @@ const versionOf = (item) => item.updatedAt ?? item.createdAt;
  * @property {Function} [listViews]  The links createView made, with their keys.
  * @property {string} [writeKey]
  */
+/** At the address this page is open at, which a server behind others may not know. */
+const viewUrlOf = ({ url }) =>
+  window.location.origin + new URL(url, window.location.origin).pathname;
+
 /** @returns {Mode} */
 export const plainMode = (namespace, writeHeaders) => {
   const basePath = `${SITE}/${encodeURIComponent(namespace)}`;
@@ -85,11 +90,11 @@ export const plainMode = (namespace, writeHeaders) => {
           }),
         })
       ).json();
-      return `${window.location.origin}${created.url}`;
+      return viewUrlOf(created);
     },
     listViews: async () => {
       const { views } = await (await request(`${basePath}.views`)).json();
-      return views.map((view) => ({ ...view, url: `${window.location.origin}${view.url}` }));
+      return views.map((view) => ({ ...view, url: viewUrlOf(view) }));
     },
     describe: async (item) => describePlain(item),
     loadText: async (item) =>
@@ -237,7 +242,7 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
           }),
         })
       ).json();
-      return `${origin}${created.url}#${await space.viewKey(viewId)}`;
+      return `${viewUrlOf(created)}#${await space.viewKey(viewId)}`;
     },
     listViews: async () => {
       const { views } = await (
@@ -246,7 +251,7 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
       return Promise.all(
         views.map(async (view) => ({
           ...view,
-          url: `${origin}${view.url}#${await space.viewKey(view.viewId)}`,
+          url: `${viewUrlOf(view)}#${await space.viewKey(view.viewId)}`,
         })),
       );
     },
@@ -278,7 +283,10 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
     shareKey: async (item) => (await openItem(item))?.keyText ?? null,
     sendText: (text, settings) => {
       const bytes = new TextEncoder().encode(text);
-      const title = settings.burn || settings.reads ? "" : (settings.name ?? defaultTextName(text));
+      const title =
+        settings.burn || settings.reads
+          ? ""
+          : chosenTextName(settings.name ?? "") || defaultTextName(text);
       return send(bytes, { kind: "text", title, size: bytes.byteLength }, settings, text);
     },
     sendFile: async (file, settings) => {
@@ -295,7 +303,9 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
       if (opened.metadata.kind !== "text") throw new Error("Only texts can be edited.");
       const bytes = new TextEncoder().encode(text);
       const changedTitle =
-        (title === "" ? defaultTextName(text) : title) ??
+        (title === undefined || title === null
+          ? null
+          : chosenTextName(title) || defaultTextName(text)) ??
         (opened.metadata.title === defaultTextName(original)
           ? defaultTextName(text)
           : opened.metadata.title);
@@ -308,8 +318,9 @@ export const sealedMode = async ({ secretName }, writeHeaders) => {
       const isText = opened.metadata.kind === "text";
       if (isText && name && limitedItem(item)) throw new Error(LIMITED_TEXT_NAME);
       const filename = isText ? null : renamedFile(name, opened.metadata);
-      let changes = isText ? { title: name } : { title: filename, filename };
-      if (isText && !name) {
+      const title = chosenTextName(name);
+      let changes = isText ? { title } : { title: filename, filename };
+      if (isText && !title) {
         changes = {
           title: limitedItem(item)
             ? ""

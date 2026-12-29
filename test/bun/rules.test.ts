@@ -9,6 +9,7 @@ import { join } from "node:path";
 import {
   bodyKey,
   TEXT_PREVIEW_CHARS as CLI_TEXT_PREVIEW_CHARS,
+  chosenTextName,
   detectMedia as cliDetectMedia,
   defaultTextName as clientDefaultName,
   formatBytes as cliFormatBytes,
@@ -26,8 +27,14 @@ import {
 import { SECURITY_HEADERS } from "../../src/app";
 import { FIXED_FILES, ICON_FILES, stylesOf, TEXT_STYLES } from "../../src/assets";
 import { loadConfig } from "../../src/config";
-import { detectMedia, safeFileName, safeMediaName } from "../../src/domain/media";
+import { detectMedia } from "../../src/domain/media";
 import { defaultTextName, type StoredItem, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
+import {
+  chosenFileName,
+  chosenMediaName,
+  savedFileName,
+  chosenTextName as serverChosenName,
+} from "../../src/domain/names";
 import { renamedItem } from "../../src/domain/namespace/queue";
 import { PROTOCOL_VERSION } from "../../src/domain/routing";
 import { bundle } from "../../src/web/client/build";
@@ -79,8 +86,50 @@ describe("rules kept in two places", () => {
       `${"long".repeat(40)}.tar`,
       "archive.tar.gz",
       "no-extension",
+      "foto (1) & cia, 100% [ok]+'x'!.png",
+      ".bashrc",
+      "...",
+      "con.tar.gz",
+      "a\\\\b/ c.txt",
+      "e\u0301 \u202egnp.exe",
+      "\ud800x.txt",
+      `${"語".repeat(250)}.txt`,
+      `${"😀 ".repeat(150)}.tar`,
     ];
-    for (const name of names) expect(safeName(name, "file")).toBe(safeFileName(name));
+    for (const name of names) {
+      const saved = savedFileName(name);
+      expect(safeName(name, "file"), name).toBe(saved);
+      // Saved again, or sent back from a backup, it is the same.
+      expect(savedFileName(saved)).toBe(saved);
+      expect(chosenFileName(chosenFileName(name))).toBe(chosenFileName(name));
+      expect(saved).not.toMatch(/[<>:"/\\|?*\p{Cc}\p{Cs}\u202e]|^[.-]|[. ]$/u);
+      expect(Buffer.byteLength(saved)).toBeLessThan(230);
+    }
+    for (const [name, chosen, saved] of [
+      ["trip: 2026/7?.pdf", "trip: 2026-7?.pdf", "trip- 2026-7-.pdf"],
+      ["foto (1) & cia, 100%.png", "foto (1) & cia, 100%.png", "foto (1) & cia, 100%.png"],
+      ["../../etc/passwd", "etc-passwd", "etc-passwd"],
+      ["CON.txt", "CON.txt", "_CON.txt"],
+      ["-rf.sh", "-rf.sh", "_-rf.sh"],
+      [".bashrc", ".bashrc", "file.bashrc"],
+      // It would read as "exe.png".
+      ["\u202egnp.exe", "gnp.exe", "gnp.exe"],
+      ["   ", "file", "file"],
+    ] as const) {
+      expect(chosenFileName(name)).toBe(chosen);
+      expect(savedFileName(name)).toBe(saved);
+    }
+    expect([...chosenFileName(`${"語".repeat(250)}.txt`)]).toHaveLength(200);
+    for (const [name, chosen] of [
+      ["holiday.jpg", "holiday.png"],
+      ["Dr. Silva", "Dr. Silva.png"],
+      ["12.05", "12.05.png"],
+      ["v1.2.png", "v1.2.png"],
+      [".png", "image.png"],
+    ] as const) {
+      expect(chosenMediaName(name, "png")).toBe(chosen);
+      expect(chosenMediaName(chosen, "png")).toBe(chosen);
+    }
     for (const [filename, mime, kind] of [
       ["photo.png", "image/png", "image"],
       ["clip.mp4", "video/mp4", "file"],
@@ -97,8 +146,13 @@ describe("rules kept in two places", () => {
       }
     }
     expect(renamedFile("trip: 2026/7", { filename: "photo.png", mime: "image/png" })).toBe(
-      "trip- 2026-7.png",
+      "trip: 2026-7.png",
     );
+    for (const name of [...names, "Nota: a/b?", " a\n b\u0007 ", "😀".repeat(201), ""]) {
+      expect(chosenTextName(name)).toBe(serverChosenName(name));
+    }
+    expect(chosenTextName(" Nota:  a/b? ")).toBe("Nota: a-b?");
+    expect(chosenTextName("😀".repeat(201))).toBe("😀".repeat(200));
     expect(textDownloadName("answer.js", "abc")).toBe("answer.js");
     expect(textDownloadName("old title", "abc")).toBe("old title.txt");
     expect(textDownloadName("", "abc")).toBe("text-abc.txt");
@@ -456,8 +510,8 @@ describe("rules kept in two places", () => {
         const server = detectMedia(bytes, name);
         expect(cliDetectMedia(bytes, name)).toEqual(server);
         const expected = server
-          ? safeMediaName(name || "file", server.extension, server.kind)
-          : safeFileName(name || "file");
+          ? chosenMediaName(name || "file", server.extension, server.kind)
+          : chosenFileName(name || "file");
         expect(fileMetadata(bytes, name)).toMatchObject({
           filename: expected,
           mime: server?.mime ?? "application/octet-stream",

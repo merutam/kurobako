@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { Hono } from "hono";
+import type { ReplaceResult } from "../application/items";
 // <item> is a position (1 is the newest, 0 the oldest), an ID or a name,
 // tried in that order. What is about the namespace itself is a
 // suffix of its address (namespaces.tsx), so any name is an item's.
-import { Hono } from "hono";
-import type { ReplaceResult } from "../application/items";
+import { strictUtf8 } from "../domain/contents";
 import { nameOf, namespacePath, publicItem, type StoredItem } from "../domain/model";
 import type { ItemRef } from "../domain/namespace";
 import { SHARED_PATH } from "../domain/routing";
@@ -157,7 +158,11 @@ export const itemRoutes = (
         } else {
           const bytes = await readLimited(c, MAX_NAME_BYTES);
           if (!bytes) return jsonError(c, 413, `The limit is ${MAX_NAME_BYTES} bytes.`);
-          change = { name: new TextDecoder().decode(bytes) };
+          try {
+            change = { name: strictUtf8().decode(bytes) };
+          } catch {
+            return jsonError(c, 415, "A name must be UTF-8.");
+          }
         }
         const result = (await namespace(ref).rename(
           itemRef(c),

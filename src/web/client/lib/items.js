@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { textDownloadName } from "../../../sdk/k.mjs";
+import { safeName, textDownloadName } from "../../../sdk/k.mjs";
 import { h } from "../shared/dom.js";
 import { describePlain, limitedItem } from "../shared/item.js";
 import { isShownImage, objectAddress } from "./addresses.js";
@@ -30,7 +30,7 @@ export const copyImage = async (blob) => {
 
 export const downloadBlob = (blob, filename) => {
   const url = objectAddress(blob);
-  h("a", { href: url, download: filename || "file" }).click();
+  h("a", { href: url, download: safeName(filename, "file") }).click();
   // Long enough for the browser to have started saving it.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
@@ -90,7 +90,9 @@ export const sealedStream = ({ url, key, item, details }) => ({
   size: details.size,
   mime: details.mime || "application/octet-stream",
   filename:
-    details.kind === "text" ? textDownloadName(details.title, item.id) : details.filename || "file",
+    details.kind === "text"
+      ? textDownloadName(details.title, item.id)
+      : safeName(details.filename, "file"),
 });
 
 /** Null without a worker. */

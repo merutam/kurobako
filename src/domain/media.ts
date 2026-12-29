@@ -184,51 +184,5 @@ export const detectMedia = (bytes: Uint8Array, name = ""): AcceptedMedia | null 
   return null;
 };
 
-const cleanName = (value: string): string =>
-  value
-    .normalize("NFKC")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this removes.
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .replace(/[^\p{L}\p{N}._ -]+/gu, "-")
-    .replace(/\s+/g, " ")
-    .replace(/^\.+|\.+$/g, "")
-    .trim();
-
-/** Windows refuses these, whatever the extension. */
-const WINDOWS_RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
-
-/** No leading "-", which a shell command would read as an option. */
-const safeBase = (value: string, fallback: string): string => {
-  const base = cleanName(value).slice(0, 100);
-  if (!base) return fallback;
-  return WINDOWS_RESERVED.test(base) || base.startsWith("-") ? `_${base}` : base;
-};
-
-const safeBaseName = (value: string, fallback: string): string => {
-  const lastSegment = value.split(/[\\/]/).at(-1) || fallback;
-  return safeBase(lastSegment.replace(/\.[^.]+$/, ""), fallback);
-};
-
-/** Always the extension of what it is, so it opens with the right app. */
-export const safeMediaName = (value: string, extension: string, fallback = "image"): string =>
-  `${safeBaseName(value, fallback)}.${extension}`;
-
-export const safeFileName = (value: string): string => {
-  const lastSegment = value.split(/[\\/]/).at(-1) || "file";
-  const extension = /\.([\p{L}\p{N}]{1,10})$/u.exec(lastSegment)?.[1];
-  const base = safeBase(lastSegment.replace(/\.[^.]+$/, ""), "file");
-  return extension ? `${base}.${extension}` : base;
-};
-
-/** A new name is no path: only "../" and the like at its start are left out. */
-export const pathless = (name: string): string =>
-  name.replace(/^(?:\.{0,2}[\\/])+/, "").replace(/[\\/]/g, "-");
-
-/** Old names without an extension get .txt. */
-export const safeTextFileName = (name: string): string => {
-  const safe = safeFileName(name);
-  return /\.[\p{L}\p{N}]{1,10}$/u.test(safe) ? safe : `${safe}.txt`;
-};
-
 /** Those an assistant, and every browser, can show. */
 export const SHARED_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);

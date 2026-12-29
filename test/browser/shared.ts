@@ -97,7 +97,7 @@ export const encryptedLinks = async (page: Page, text: string) => {
       const { url } = (await made.json()) as { url: string };
       return {
         item: `${origin}${new URL(link).pathname}#${keyText}`,
-        view: `${origin}${url}#${await space.viewKey(viewId)}`,
+        view: `${url}#${await space.viewKey(viewId)}`,
       };
     },
     [secret, text, SITE] as const,

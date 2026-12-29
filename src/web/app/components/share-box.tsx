@@ -74,18 +74,21 @@ const ViewLinks = ({
               See its items
             </LinkRow>
             {shown.active && (
-              <Row icon="share" note="freezes this one" disabled={busy} onClick={make}>
+              <Row icon="share" note="freezes this one" disabled={busy || !items} onClick={make}>
                 Make another link
               </Row>
             )}
           </Rows>
         </>
       ) : (
-        views && (
+        views &&
+        (items ? (
           <Button main wide disabled={busy} onClick={make}>
             {busy ? "Making the link" : "Make a view-only link"}
           </Button>
-        )
+        ) : (
+          <p class={css.about}>There is nothing to share yet: this box is empty.</p>
+        ))
       )}
       {others.length > 0 && (
         <section class={css.others} aria-label="Other links">

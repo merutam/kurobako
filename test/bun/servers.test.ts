@@ -106,7 +106,7 @@ describe("several servers", () => {
       })
     ).json()) as { token: string; url: string };
     expect(tokenSlot(created.token)).toBe(slotOf({ space: "plain", name: ns }));
-    const view = (await (await via(`${created.url}.json`)).json()) as Item[];
+    const view = (await (await fetch(`${created.url}.json`)).json()) as Item[];
     expect(view[0]?.text).toBe("a view across servers");
   });
 
@@ -356,11 +356,11 @@ describe("under a base path", () => {
         }),
       })
     ).json()) as { url: string };
-    expect(view.url).toStartWith("/k/.v/");
-    expect(await (await at(`${view.url}.json`)).json()).toMatchObject([
+    expect(view.url).toStartWith(`${origin}/k/.v/`);
+    expect(await (await fetch(`${view.url}.json`)).json()).toMatchObject([
       { kind: "text", text: "under k" },
     ]);
-    expect(await (await at(view.url)).text()).toContain('id="queue-data"');
+    expect(await (await fetch(view.url)).text()).toContain('id="queue-data"');
 
     const socket = new WebSocket(`${origin.replace("http", "ws")}/k/notes.live`);
     const first = await nextMessage(socket, "ready");

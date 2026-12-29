@@ -350,10 +350,11 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
     test("gives items short IDs, unique in their namespace, apart from positions", async () => {
       const ns = fresh();
       const ids = new Set<string>();
+      // No word, so no name either.
       for (let index = 0; index < 5; index += 1)
         ids.add((await await parse<Item>(sendText(ns, `n${index}`))).id);
       expect(ids.size).toBe(5);
-      for (const id of ids) expect(id).toMatch(/^[a-z]{6}$/);
+      for (const id of ids) expect(id).toMatch(/^[b-df-hjkmnp-tv-z]{6}$/);
       const [newest] = [...ids].reverse();
       expect(await (await call(`/${ns}/${newest}`)).text()).toBe("n4");
       expect(await (await call(`/${ns}/1`)).text()).toBe("n4");
@@ -419,10 +420,28 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(await json<Item[]>(`/${ns}.json`)).toHaveLength(5);
     });
 
+    test("an edited text sent again is another version", async () => {
+      const ns = fresh("resent");
+      const edit = (version: string, body: string) =>
+        call(`/${ns}/1/e`, {
+          method: "POST",
+          headers: { "content-type": "text/plain", "if-match": JSON.stringify(version) },
+          body,
+        });
+      const sent = await parse<Item>(sendText(ns, "first"));
+      const edited = await parse<Item>(edit(sent.createdAt, "second"));
+      const again = await parse<Item>(sendText(ns, "second", { "Text-Name": "other.md" }));
+      expect(again).toMatchObject({ id: sent.id, existing: true, name: "other.md" });
+      expect(again.updatedAt).toBeUndefined();
+      expect((await edit(defined(edited.updatedAt, "the edit time"), "late")).status).toBe(412);
+      expect((await edit(again.createdAt, "third")).status).toBe(200);
+    });
+
     test("a clone can preserve duplicate contents as separate new items", async () => {
       const ns = fresh("clone");
       const first = await parse<Item>(sendText(ns, "same", { "No-Dedup": "1" }));
-      const second = await parse<Item>(sendText(ns, "same", { "No-Dedup": "1" }));
+      // As Burn takes it.
+      const second = await parse<Item>(sendText(ns, "same", { "No-Dedup": "true" }));
       expect(first.id).not.toBe(second.id);
       expect(await json<Item[]>(`/${ns}.json`)).toHaveLength(2);
     });
@@ -472,9 +491,13 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
         body: "data",
       });
       expect((await await parse<FileItem>(rename("1", "../report:v2.pdf"))).filename).toBe(
-        "report-v2.pdf",
+        "report:v2.pdf",
       );
-      expect((await parse<FileItem>(rename("1", "trip: 2026/7"))).filename).toBe("trip- 2026-7");
+      // Shown as it was named, and saved as any system can.
+      expect((await call(`/${ns}/1/d`)).headers.get("content-disposition")).toBe(
+        `attachment; filename="report-v2.pdf"; filename*=UTF-8''report-v2.pdf`,
+      );
+      expect((await parse<FileItem>(rename("1", "trip: 2026/7"))).filename).toBe("trip: 2026-7");
       expect((await rename("1", " ")).status).toBe(400);
       expect((await rename("9", "x")).status).toBe(404);
 
@@ -802,13 +825,15 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(file).toMatchObject({
         kind: "file",
         mime: "application/octet-stream",
-        filename: "notas-script-.html",
+        filename: "notas<script>.html",
       });
       expect((await call(`/${ns}/${file.id}`)).headers.get("content-type")).toBe(
         "application/octet-stream",
       );
       const download = await call(`/${ns}/${file.id}/d`);
-      expect(download.headers.get("content-disposition")).toMatch(/^attachment/);
+      expect(download.headers.get("content-disposition")).toMatch(
+        /^attachment; filename="notas-script-.html"/,
+      );
       expect(download.headers.get("content-security-policy")).toContain("sandbox");
       // A short text, kept in the database rather than as a file: sandboxed all the same.
       const markup = await parse<Item>(sendText(ns, "<script>alert(1)</script>"));
@@ -876,25 +901,54 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       );
     });
 
-    test("keeps file names safe on every system", async () => {
+    test("keeps the names files are given, and saves them safely on every system", async () => {
       const ns = fresh();
-      const named = async (filename: string) =>
-        (
-          await json<FileItem>(`/${ns}`, {
-            method: "POST",
-            headers: {
-              "content-type": "application/octet-stream",
-              filename: encodeURIComponent(filename),
-            },
-            // Different contents each time, or the same item would come back.
-            body: filename,
-          })
-        ).filename;
-      expect(await named("../../etc/passwd")).toBe("passwd");
-      expect(await named("CON.txt")).toBe("_CON.txt");
-      expect(await named("-rf.sh")).toBe("_-rf.sh");
-      expect(await named('a:b*c?"d<e>f|g.txt')).toBe("a-b-c-d-e-f-g.txt");
-      expect(await named("\u0000\u0007.hidden")).toBe("file.hidden");
+      const named = async (filename: string) => {
+        const file = await json<FileItem>(`/${ns}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/octet-stream",
+            filename: encodeURIComponent(filename),
+          },
+          // Different contents each time, or the same item would come back.
+          body: filename,
+        });
+        const saved = (await call(`/${ns}/${file.id}/d`)).headers.get("content-disposition") ?? "";
+        return [file.filename, decodeURIComponent(saved.split("UTF-8''")[1] ?? "")];
+      };
+      expect(await named("../../etc/passwd")).toEqual(["etc-passwd", "etc-passwd"]);
+      expect(await named("CON.txt")).toEqual(["CON.txt", "_CON.txt"]);
+      expect(await named("-rf.sh")).toEqual(["-rf.sh", "_-rf.sh"]);
+      expect(await named('a:b*c?"d<e>f|g.txt')).toEqual([
+        'a:b*c?"d<e>f|g.txt',
+        "a-b-c-d-e-f-g.txt",
+      ]);
+      expect(await named("\u0000\u0007.hidden")).toEqual([".hidden", "file.hidden"]);
+      expect(await named("foto (1) 😀.txt")).toEqual(["foto (1) 😀.txt", "foto (1) 😀.txt"]);
+      // It is found by its name, whatever it has.
+      expect(await (await call(`/${ns}/${encodeURIComponent("a:b*c?")}`)).text()).toContain("a:b");
+    });
+
+    test("reads a name once, and one told over the address's", async () => {
+      const ns = fresh();
+      const put = (name: string, headers: Record<string, string> = {}) =>
+        json<FileItem>(`/${ns}/${name}`, { method: "PUT", headers, body: `${name} ${headers}` });
+      // A file really named "50%25.txt".
+      expect((await put("50%2525.txt")).filename).toBe("50%25.txt");
+      expect((await put("100%25.txt")).filename).toBe("100%.txt");
+      expect((await put("a.txt", { filename: "b%20c.txt" })).filename).toBe("b c.txt");
+      expect((await put("d.txt", { filename: "100% caf%C3%A9.txt" })).filename).toBe(
+        "100% café.txt",
+      );
+    });
+
+    test("cuts the Markdown to the newest too", async () => {
+      const ns = fresh();
+      for (const text of ["first", "second"]) await sendText(ns, text);
+      const cut = await (await call(`/${ns}.md?limit=1`)).text();
+      expect(cut).toContain("second");
+      expect(cut).not.toContain("first");
+      expect((await call(`/${ns}.md?limit=0`)).status).toBe(400);
     });
 
     test("names downloads for every client, accents included", async () => {

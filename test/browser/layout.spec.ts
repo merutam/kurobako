@@ -12,7 +12,7 @@ const viewOf = async (request: APIRequestContext, ns: string) => {
       entries: items.map((item: { id: string }) => ({ id: item.id })),
     },
   });
-  return `${production}${(await created.json()).url}`;
+  return (await created.json()).url;
 };
 
 for (const width of [320, 360, 412]) {

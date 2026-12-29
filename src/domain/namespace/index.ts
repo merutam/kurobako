@@ -526,6 +526,9 @@ export class NamespaceCore {
     ) {
       throw new DomainError("view_changed", 409, "View changed.");
     }
+    if (!current.length) {
+      throw new DomainError("nothing_to_share", 404, "Nothing to share yet: this box is empty.");
+    }
     if (
       ref.space === "sealed" &&
       entries.some((entry) => !/^[A-Za-z0-9_-]{59}$/.test(entry.envelope ?? ""))
@@ -633,11 +636,14 @@ export class NamespaceCore {
           : "named" in input && input.named && "filename" in same
             ? input.filename
             : null;
+      // As new, also for who had it open: an edit made on what it was finds another version.
+      const { updatedAt: before = same.createdAt, ...kept } = same;
+      const again = Math.max(now, Date.parse(before) + 1);
       const moved: StoredItem = {
-        ...same,
+        ...kept,
         ...(rename ? (same.kind === "text" ? { name: rename } : { filename: rename }) : {}),
-        createdAt: new Date(now).toISOString(),
-        expiresAt: this.expiryFrom(now, expiresInSeconds),
+        createdAt: new Date(again).toISOString(),
+        expiresAt: this.expiryFrom(again, expiresInSeconds),
       };
       this.queue.push(moved);
       if (active) this.views.moveToFront(active.token, moved.id);

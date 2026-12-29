@@ -276,9 +276,9 @@ now = STILL_NOW;
 
 const links: Links = {
   items,
-  view: view.url,
+  view: new URL(view.url).pathname,
   secretItem,
-  secretView: `${secretView.url}#${await space.viewKey(viewId)}`,
+  secretView: `${new URL(secretView.url).pathname}#${await space.viewKey(viewId)}`,
 };
 // Answers once everything above is there: the tests wait for it (playwright.config.ts).
 const told = Bun.serve({

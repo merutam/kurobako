@@ -77,6 +77,14 @@ const ITEM_KEY_BYTES = 16;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+/** What the server refuses of a plain text, which it cannot see of an encrypted one. */
+const utf8Of = (bytes, refusal = "Text must be UTF-8. Send files as application/octet-stream.") => {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(refusal);
+  }
+};
 const isLimited = (item) => Boolean(item.burn || item.readsLeft !== undefined);
 
 const toBase64Url = (bytes) => {
@@ -323,6 +331,55 @@ export const secretNameProblem = (name, maxLength) => {
   if (maxLength && name.length > maxLength) return `Name too long. Max ${maxLength} characters.`;
   return null;
 };
+
+const NAME_MAX_CHARS = 200;
+/** What shows nothing, or shows a name backwards so that it passes for another. */
+const HIDDEN = /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/gu;
+
+/** As on the server (names.ts): whole but for slashes, and for "../" and the like at its start. */
+const givenName = (name) =>
+  name
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .replace(HIDDEN, "")
+    .trim()
+    .replace(/^(?:\.{0,2}[\\/])+/, "")
+    .replace(/[\\/]/g, "-")
+    .trim();
+
+const cutName = (name, chars) => {
+  const points = [...name];
+  return points.length > chars ? points.slice(0, chars).join("").trimEnd() : name;
+};
+
+const extensionOf = (name) => /\.[\p{L}\p{N}]{1,10}$/u.exec(name)?.[0] ?? "";
+
+export const chosenTextName = (name) => cutName(givenName(name), NAME_MAX_CHARS);
+
+const chosenFileName = (name) => {
+  const given = givenName(name) || "file";
+  const extension = extensionOf(given);
+  const base = given.slice(0, given.length - extension.length);
+  return cutName(base, NAME_MAX_CHARS - extension.length) + extension;
+};
+
+/** Always with the extension of what it is. "12.05" and "Dr. Silva" are typed with none. */
+const chosenMediaName = (name, extension, fallback = "image") => {
+  const base = givenName(name)
+    .replace(/\.(?=\d*[a-z])[a-z\d]{1,5}$/i, "")
+    .trimEnd();
+  return `${cutName(base, NAME_MAX_CHARS - extension.length - 1) || fallback}.${extension}`;
+};
+
+/** A "%" that encodes nothing is itself, as the server reads it: "100% sure.pdf". */
+const decodedName = (value) =>
+  value.replace(/(?:%[\da-f]{2})+/gi, (encoded) => {
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return encoded;
+    }
+  });
 
 /** The server uses the same convention for plain texts; it is not part of decryption. */
 const DEFAULT_NAME_CHARS = 80;
@@ -701,7 +758,6 @@ const renderHelp = (stream, intro = HELP_INTRO, helpSections = HELP_SECTIONS) =>
 const TEXT_MIME = "text/plain; charset=utf-8";
 /** As on the server. */
 export const TEXT_PREVIEW_CHARS = 280;
-const ITEM_PATTERN = /^(?:0|[1-9][0-9]{0,3}|[a-z]{6})$/;
 const BURN_VALUES = new Set(["1", "true", "yes"]);
 
 const runningAsScript = async () => {
@@ -894,7 +950,7 @@ const parseNamespacePath = (fullPath) => {
   }
   const path = rawPath.replace(/^\/|\/+$/g, "");
   const [rawFirst = "", second, ...extra] = path.split("/");
-  return { suffix: "", path, query, first: decodeURIComponent(rawFirst), second, extra };
+  return { suffix: "", path, query, first: decodedName(rawFirst), second, extra };
 };
 
 // ============================================================================
@@ -1109,7 +1165,7 @@ const deliver = async ({ options, isText, ownName, urlName, load, parts }) => {
 // ============================================================================
 
 /** Windows refuses these, whatever the extension. */
-const WINDOWS_RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const WINDOWS_RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 
 const MP4_BRANDS = [
   "isom",
@@ -1215,14 +1271,8 @@ export const fileMetadata = (bytes, name) => {
   const media = detectMedia(bytes, String(name || ""));
   // As on the server.
   const filename = media
-    ? `${safeName(
-        String(name || "file")
-          .split(/[\\/]/)
-          .pop()
-          .replace(/\.[^.]+$/, ""),
-        media.kind,
-      )}.${media.extension}`
-    : safeName(name, "file");
+    ? chosenMediaName(String(name || "file"), media.extension, media.kind)
+    : chosenFileName(String(name || "file"));
   return {
     kind: "file",
     title: filename,
@@ -1236,43 +1286,46 @@ export const fileMetadata = (bytes, name) => {
 // SECTION 13 - Safe filenames and text download names
 // ============================================================================
 
-export const safeName = (name, fallback) => {
-  const last = String(name || "")
-    .split(/[\\/]/)
-    .pop();
-  // The same rules as the server's.
-  const extension = /\.([\p{L}\p{N}]{1,10})$/u.exec(last)?.[1];
-  const base = (extension ? last.slice(0, -extension.length - 1) : last)
-    .normalize("NFKC")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this removes.
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .replace(/[^\p{L}\p{N}._ -]+/gu, "-")
-    .replace(/\s+/g, " ")
-    .replace(/^\.+|\.+$/g, "")
-    .trim()
-    .slice(0, 100);
-  const named = base || fallback;
-  const safe = WINDOWS_RESERVED.test(named) || named.startsWith("-") ? `_${named}` : named;
-  return extension ? `${safe}.${extension}` : safe;
+/** File systems take 255 bytes: room for an extension, and for the ID beside a repeated name. */
+const SAVED_MAX_BYTES = 200;
+
+const cutBytes = (name, bytes) => {
+  let left = bytes;
+  let end = 0;
+  for (const point of name) {
+    left -= encoder.encode(point).byteLength;
+    if (left < 0) break;
+    end += point.length;
+  }
+  return name.slice(0, end);
 };
 
-/**
- * What a file is called once renamed, as on the server: an image or a video keeps the extension of
- * what it is, and a slash is only a character that no file name can have.
- */
+/** What any system can save of a name, by the server's rules (names.ts). */
+export const safeName = (name, fallback) => {
+  const given = givenName(String(name || "")).replace(/[<>:"|?*]+/g, "-");
+  const extension = extensionOf(given);
+  const whole = given.slice(0, given.length - extension.length).replace(/^[. ]+/, "");
+  const base = cutBytes(whole, SAVED_MAX_BYTES).replace(/[. ]+$/, "") || fallback;
+  const safe = WINDOWS_RESERVED.test(base) || base.startsWith("-") ? `_${base}` : base;
+  return safe + extension;
+};
+
+/** Of a file here: what its path ends in. */
+const lastOf = (path) => path.split(/[\\/]/).pop();
+
+/** An image or a video keeps the extension of what it is, as on the server. */
 export const renamedFile = (name, { filename, mime }) => {
-  const last = name.replace(/^(?:\.{0,2}[\\/])+/, "").replace(/[\\/]/g, "-");
-  const extension = /\.([\p{L}\p{N}]{1,10})$/u.exec(filename)?.[1];
+  const extension = extensionOf(filename).slice(1);
   // One renamed before this rule may have lost its own.
-  if (!extension || !/^(?:image|video)\//.test(mime ?? "")) return safeName(last, "file");
-  return `${safeName(last.replace(/\.[^.]+$/, ""), "image")}.${extension}`;
+  if (!extension || !/^(?:image|video)\//.test(mime ?? "")) return chosenFileName(name);
+  return chosenMediaName(name, extension);
 };
 
 export const textDownloadName = (title, id = "shared") => {
   const fallback = `text-${id}.txt`;
   if (!title) return fallback;
   const safe = safeName(title, fallback);
-  return /\.[\p{L}\p{N}]{1,10}$/u.test(safe) ? safe : `${safe}.txt`;
+  return extensionOf(safe) ? safe : `${safe}.txt`;
 };
 
 // ============================================================================
@@ -1297,11 +1350,14 @@ const openList = async (space, site) => {
 /** By position: 1 is the first, 0 the last. */
 const entryAt = (entries, position) => entries[(Number(position) || entries.length) - 1];
 
+const nameOf = ({ opened }) => opened?.metadata.filename ?? opened?.metadata.title ?? null;
+/** One really called data.json is itself, not data's details. */
+const isCalled = (entry, name) => entry.item.id === name || nameOf(entry) === name;
+
 /** The server cannot look up encrypted names, so the list is decrypted here. */
 const lookUpIn = (entries, selector) => {
   if (/^\d+$/.test(selector)) return entryAt(entries, selector) ?? null;
   // An exact name first; else a prefix, ignoring case, newest first.
-  const nameOf = ({ opened }) => opened?.metadata.filename ?? opened?.metadata.title ?? null;
   const start = selector.toLowerCase();
   return (
     entries.find(({ item }) => item.id === selector) ??
@@ -1466,6 +1522,7 @@ const plainEntry = (item, index, source) => ({
       title: item.name ?? item.filename ?? "",
       filename: item.filename,
       mime: item.mime,
+      thumbhash: item.thumbhash,
       size: item.size,
     },
     open: async (bytes) => bytes,
@@ -1669,7 +1726,7 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
     else console.log(itemsTable(entries.map(tableJson)));
     return;
   }
-  if (suffix === ".md") return deliverMarkdown("Backup", entries, options);
+  if (suffix === ".md") return deliverMarkdown("Backup", listed(entries, query).entries, options);
   if (suffix) {
     // A backup does not record the server's inline limit; ?summary still asks for a preview.
     const { entries: some, summary } = listed(entries, query);
@@ -1679,8 +1736,7 @@ const localNamespaceRequest = async (entries, fullPath, options) => {
   // A backup cannot recreate the server-owned share URL.
   if (first.endsWith(".json") && second === undefined) {
     const same = lookUpIn(entries, first);
-    const exact = same && (same.item.id === first || same.opened?.metadata.filename === first);
-    if (!exact) {
+    if (!same || !isCalled(same, first)) {
       const entry = requireEntryIn(entries, first.slice(0, -".json".length));
       printJson({ ...(await entryJson(entry)), position: entry.number });
       return;
@@ -1901,6 +1957,8 @@ const localRequest = async (text, options) => {
 export const LIMITED_TEXT_NAME = "A limited-read text cannot have a public name.";
 
 /** What these say is sealed with the item: the server must not see them. */
+/** As on the server, which cannot check one it does not see. */
+const THUMBHASH_PATTERN = /^[A-Za-z0-9_-]{7,40}$/;
 const TOLD_HEADERS = ["text-name", "filename", "thumbhash"];
 const splitHeaders = (headers) => {
   const told = {};
@@ -1908,14 +1966,9 @@ const splitHeaders = (headers) => {
   for (const header of headers) {
     const [name, ...rest] = header.split(":");
     const value = rest.join(":").trim();
-    if (!TOLD_HEADERS.includes(name.trim().toLowerCase())) sent[name.trim()] = value;
-    else {
-      try {
-        told[name.trim().toLowerCase()] = decodeURIComponent(value);
-      } catch {
-        throw new Error(`${name.trim()} must be percent-encoded.`);
-      }
-    }
+    const key = name.trim().toLowerCase();
+    if (!TOLD_HEADERS.includes(key)) sent[name.trim()] = value;
+    else told[key] = key === "thumbhash" ? value : decodedName(value);
   }
   return { told, sent };
 };
@@ -1926,18 +1979,22 @@ const send = async (space, site, options, filename) => {
   let contents;
   let metadata;
   if (options.upload !== null) {
+    const { thumbhash } = told;
+    if (thumbhash !== undefined && !THUMBHASH_PATTERN.test(thumbhash)) {
+      throw new Error("Thumbhash must be a ThumbHash in base64url.");
+    }
     contents = await readInput(options.upload);
-    const named = filename || told.filename || (options.upload === "-" ? "" : options.upload);
-    metadata = fileMetadata(contents, named);
-    const thumbhash = told.thumbhash;
+    const own = options.upload === "-" ? "" : lastOf(options.upload);
+    metadata = fileMetadata(contents, told.filename || filename || own);
     if (thumbhash && metadata.mime?.startsWith("image/") && !options.limited) {
       metadata = { ...metadata, thumbhash };
     }
   } else {
     contents = await dataBytes(options);
-    const given = told["text-name"]?.replace(/\s+/g, " ").trim();
+    const text = utf8Of(contents);
+    const given = chosenTextName(told["text-name"] ?? "");
     if (given && options.limited) throw new Error(LIMITED_TEXT_NAME);
-    const title = options.limited ? "" : given || defaultTextName(decoder.decode(contents));
+    const title = options.limited ? "" : given || defaultTextName(text);
     metadata = { kind: "text", title, size: contents.byteLength };
   }
   const status = await (await call(`${base}.views`)).json();
@@ -1996,8 +2053,9 @@ const rename = async (space, site, selector, given, options) => {
   const isText = entry.opened.metadata.kind === "text";
   if (isText && name && isLimited(entry.item)) throw new Error(LIMITED_TEXT_NAME);
   const filename = isText ? null : renamedFile(name, entry.opened.metadata);
-  let changes = isText ? { title: name } : { title: filename, filename };
-  if (isText && !name) {
+  const title = chosenTextName(given);
+  let changes = isText ? { title } : { title: filename, filename };
+  if (isText && !title) {
     const text = isLimited(entry.item) ? "" : decoder.decode(await contentsOf(entry));
     changes = { title: defaultTextName(text) };
   } else if (!name) {
@@ -2033,10 +2091,11 @@ const edit = async (space, site, selector, options) => {
   if (isLimited(entry.item)) throw new Error("An item with limited reads cannot be edited.");
   if (entry.opened.metadata.kind !== "text") throw new Error("Only texts can be edited.");
   const contents = await dataBytes(options);
+  const text = utf8Of(contents);
   const previous = decoder.decode(await contentsOf(entry));
   const title =
     entry.opened.metadata.title === defaultTextName(previous)
-      ? defaultTextName(decoder.decode(contents))
+      ? defaultTextName(text)
       : entry.opened.metadata.title;
   const replacement = await entry.opened.withContents(contents, { title });
   const item = await (
@@ -2052,7 +2111,7 @@ const edit = async (space, site, selector, options) => {
   ).json();
   printJson({
     ...itemJson(item, replacement.metadata),
-    ...textJson(decoder.decode(contents), contents.byteLength, {
+    ...textJson(text, contents.byteLength, {
       inlineLimit: await inlineLimitOf(`${site}/.e/${space.id}`),
     }),
   });
@@ -2061,6 +2120,9 @@ const edit = async (space, site, selector, options) => {
 // ============================================================================
 // SECTION 19 - Encrypted namespace request routing
 // ============================================================================
+
+/** At the address the command has, which a server behind others may not know. */
+const viewUrlOf = (site, { url }) => new URL(new URL(url, site).pathname, site).href;
 
 /** As the plain API answers, so the same commands work on both. */
 const sealedRequest = async ({ site, name, path: fullPath }, options) => {
@@ -2093,7 +2155,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       views: await Promise.all(
         status.views.map(async (view) => ({
           ...view,
-          url: `${new URL(site).origin}${view.url}#${await space.viewKey(view.viewId)}`,
+          url: `${viewUrlOf(site, view)}#${await space.viewKey(view.viewId)}`,
         })),
       ),
     });
@@ -2124,7 +2186,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     ).json();
     return printJson({
       ...created,
-      url: `${new URL(site).origin}${created.url}#${await space.viewKey(viewId)}`,
+      url: `${viewUrlOf(site, created)}#${await space.viewKey(viewId)}`,
     });
   }
 
@@ -2161,9 +2223,15 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
       return edit(space, site, first, options);
     }
     if (options.data !== null && second === "n" && !extra.length) {
-      return rename(space, site, first, decoder.decode(await dataBytes(options)), options);
+      return rename(
+        space,
+        site,
+        first,
+        utf8Of(await dataBytes(options), "A name must be UTF-8."),
+        options,
+      );
     }
-    if (options.upload !== null && second === undefined && !ITEM_PATTERN.test(first)) {
+    if (options.upload !== null && second === undefined) {
       return send(space, site, options, first);
     }
     throw new Error("Send texts with -d to <link>, files with -T to <link>/.");
@@ -2182,7 +2250,8 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
     );
   }
   if (suffix === ".md") {
-    return deliverMarkdown("Encrypted box", await openList(space, site), options);
+    const { entries } = listed(await openList(space, site), query);
+    return deliverMarkdown("Encrypted box", entries, options);
   }
   if (suffix) {
     const response = await call(`${base}${suffix}`, undefined, { page: true });
@@ -2192,8 +2261,7 @@ const sealedRequest = async ({ site, name, path: fullPath }, options) => {
   }
   if (first.endsWith(".json") && second === undefined && method === "GET") {
     const same = await lookUp(space, site, first);
-    const exact = same && (same.item.id === first || same.opened?.metadata.filename === first);
-    if (!exact) {
+    if (!same || !isCalled(same, first)) {
       const entry = await findEntry(space, site, first.slice(0, -".json".length));
       return printJson(await describeEntry(entry, base));
     }
@@ -2292,7 +2360,9 @@ const viewRequest = async ({ base, suffix, keyText }, options) => {
     const { entries: some, summary } = listed(entries, query);
     return printJson(await entriesJson(some, { summary, inlineLimit: await inlineLimitOf(base) }));
   }
-  if (path === ".md") return deliverMarkdown("Shared view", entries, options, viewEntryLink);
+  if (path === ".md") {
+    return deliverMarkdown("Shared view", listed(entries, query).entries, options, viewEntryLink);
+  }
   if (path === "") {
     if (options.remoteName) return saveAll(entries, options);
     return console.log(itemsTable(entries.map(tableJson)));
@@ -2472,7 +2542,7 @@ const createPlainView = async (base) => {
     }),
   });
   const created = await response.json();
-  return printJson({ ...created, url: `${new URL(base).origin}${created.url}` });
+  return printJson({ ...created, url: viewUrlOf(base, created) });
 };
 
 const plainRequest = async ({ url }, options) => {
@@ -2529,7 +2599,7 @@ const plainRequest = async ({ url }, options) => {
   } else if (options.upload !== null) {
     body = await readInput(options.upload);
     if (options.upload !== "-" && (await isNamespace(target))) {
-      target = `${target.replace(/\/$/, "")}/${encodeURIComponent(safeName(options.upload, "file"))}`;
+      target = `${target.replace(/\/$/, "")}/${encodeURIComponent(lastOf(options.upload) || "file")}`;
     }
   }
   const response = await reach(target, {
@@ -2634,7 +2704,9 @@ const refuseLimited = (item) => {
 const plainPlayable = (item, contentUrl) => {
   refuseLimited(item);
   return {
-    filename: item.filename ?? textDownloadName(item.name ?? "", item.id),
+    filename: item.filename
+      ? safeName(item.filename, "file")
+      : textDownloadName(item.name ?? "", item.id),
     mime: item.mime ?? "application/octet-stream",
     size: item.size,
     fetchParts: (range) =>

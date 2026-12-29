@@ -256,7 +256,7 @@ describe("bun server", () => {
         ],
       }),
     });
-    const viewLink = `${base}${view.url}#${await viewSpace.viewKey(viewId)}`;
+    const viewLink = `${view.url}#${await viewSpace.viewKey(viewId)}`;
     expect(JSON.parse(await k(viewLink.replace("#", ".json#")))).toMatchObject([
       { kind: "text", name: "view text", text: "view text" },
     ]);
@@ -277,15 +277,15 @@ describe("bun server", () => {
     expect(JSON.parse(await k("--data-raw", "@lines.txt", `${lines}`)).text).toBe("@lines.txt");
 
     // Texts under their name, as the server names plain downloads.
-    expect(readdirSync(all).sort()).toEqual(["first text- edited.txt", "picture.png"]);
+    expect(readdirSync(all).sort()).toEqual(["first text, edited.txt", "picture.png"]);
     // Again: every item is exported, overwriting as curl's -O does.
-    writeFileSync(join(all, "first text- edited.txt"), "local edit");
+    writeFileSync(join(all, "first text, edited.txt"), "local edit");
     writeFileSync(join(all, "picture.png"), "local edit");
     const again = Bun.spawn(["bun", script, "-O", link], { cwd: all, stdout: "pipe" });
     const report = await new Response(again.stdout).text();
-    expect(report).toContain("→ first text- edited.txt");
+    expect(report).toContain("→ first text, edited.txt");
     expect(report).toContain("→ picture.png");
-    expect(readFileSync(join(all, "first text- edited.txt"), "utf8")).toBe("first text, edited");
+    expect(readFileSync(join(all, "first text, edited.txt"), "utf8")).toBe("first text, edited");
     expect(new Uint8Array(readFileSync(join(all, "picture.png")))).toEqual(png);
     expect(readdirSync(all)).toHaveLength(2);
 
@@ -369,6 +369,10 @@ describe("bun server", () => {
     });
     await k("-OJ", `${link}/1/d`);
     expect(new Uint8Array(readFileSync(join(workDir, "_CON.txt")))).toEqual(png);
+
+    // Shown as it is, but for its path.
+    expect(await k(link)).toContain("CON.txt");
+    expect(await k(`${link}.md?limit=1`)).toContain("1 item.");
 
     // -T to a bare namespace keeps the file's name, slash or not.
     expect(JSON.parse(await k("-T", "picture.png", `${base}/${ns}`))).toMatchObject({
@@ -558,7 +562,7 @@ describe("bun server", () => {
       body: JSON.stringify({ viewId: newViewId(), previousToken: null, entries }),
     });
     const script = join(import.meta.dir, "..", "..", "public", "k.mjs");
-    const child = Bun.spawn(["bun", script, `${base}${view.url}.md`], { stdout: "pipe" });
+    const child = Bun.spawn(["bun", script, `${view.url}.md`], { stdout: "pipe" });
     const written = await new Response(child.stdout).text();
     expect(written).toBe(await (await call(`${view.url}.md`)).text());
     expect(written).toContain("## 3. ");
@@ -586,7 +590,8 @@ describe("bun server", () => {
     await Bun.sleep(config.emptyNamespaceTtlMs + 300);
     expect(existsSync(file)).toBe(false);
     expect(await json<Item[]>(`/${ns}.json`)).toEqual([]);
-    expect((await call(`${view.url}.json`)).status).toBe(404);
+    // The server came back on another port.
+    expect((await call(`${new URL(view.url).pathname}.json`)).status).toBe(404);
   });
 
   test("restores timers after a restart without visiting each namespace", async () => {

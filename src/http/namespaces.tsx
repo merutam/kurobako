@@ -34,7 +34,7 @@ import { itemsMarkdown } from "./items-markdown";
 
 const MAX_PUSH_BODY_BYTES = 4_000;
 
-import { type createUploads, decodeFilename } from "./uploads";
+import type { createUploads } from "./uploads";
 
 export type Space = {
   kind: SpaceKind;
@@ -140,10 +140,12 @@ export const namespaceRoutes = (
       app.get(
         at("md"),
         inNamespace(async (c, ref) => {
+          const limit = requestedLimit(c);
+          if (limit instanceof Response) return limit;
           const { items } = await namespace(ref).listState(visit(c));
           if (!items.length) c.set("miss", true);
           const url = `${platform.origin(c)}${namespacePath(config.basePath, ref)}`;
-          const listed = items.map((item) => publicItem(item));
+          const listed = items.slice(0, limit).map((item) => publicItem(item));
           return markdown(
             c,
             itemsMarkdown(`/${ref.name}`, listed, (id) => `${url}/${id}`),
@@ -248,8 +250,7 @@ export const namespaceRoutes = (
     if (refused) return refused;
     const full = await storageFull(c, declaredSize(c));
     if (full) return full;
-    const filename = c.req.param("filename") ?? c.req.header("filename");
-    return uploadFile(c, ref, decodeFilename(filename));
+    return uploadFile(c, ref, c.req.param("filename"));
   };
   app.put("/:namespace{[^/.]+}", put);
   app.put("/:namespace{[^/.]+}/:filename", put);

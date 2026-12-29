@@ -10,7 +10,7 @@ import { renderPage } from "../web/server/components/layout";
 import { SharedItemPage } from "../web/server/shared-item";
 import type { createContents } from "./contents";
 import { type Api, type AppContext, type AppEnv, jsonError } from "./context";
-import { itemsMarkdown } from "./items-markdown";
+import { itemsMarkdown, SEALED_MARKDOWN } from "./items-markdown";
 
 const SHARE_GONE = "This shared item is gone.";
 
@@ -35,6 +35,7 @@ export const shareRoutes = (api: Api, { serveItem }: ReturnType<typeof createCon
     const stored = await peekShared(c, token);
     if (param.endsWith(".md")) {
       if (!stored) return jsonError(c, 404, SHARE_GONE);
+      if (stored.kind === "sealed") return jsonError(c, 404, SEALED_MARKDOWN);
       const url = `${platform.origin(c)}${config.basePath}${SHARED_PATH}/${token}`;
       return markdown(
         c,

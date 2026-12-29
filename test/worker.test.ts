@@ -44,7 +44,11 @@ const call = async (path: string, init?: RequestInit) => {
   init = { ...init, headers };
   const ctx = createExecutionContext();
   const response = await worker.fetch(
-    new Request(`${ORIGIN}${path}`, init) as Request<unknown, IncomingRequestCfProperties>,
+    // Also a whole link, as an answer gives it.
+    new Request(path.startsWith("http") ? path : `${ORIGIN}${path}`, init) as Request<
+      unknown,
+      IncomingRequestCfProperties
+    >,
     env,
     ctx,
   );

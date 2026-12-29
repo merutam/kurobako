@@ -19,7 +19,7 @@ import {
   type Upload,
   validatedText,
 } from "../domain/contents";
-import { SIGNATURE_BYTES, safeFileName } from "../domain/media";
+import { SIGNATURE_BYTES } from "../domain/media";
 import {
   LIMITED_TEXT_NAME,
   type NamespaceRef,
@@ -28,28 +28,33 @@ import {
   TEXT_PREVIEW_CHARS,
   THUMBHASH_PATTERN,
 } from "../domain/model";
+import { chosenTextName } from "../domain/names";
 import type { ItemRef, Saved } from "../domain/namespace";
 import { type Api, type AppContext, jsonError, readLimited, writeVerifier } from "./context";
 
-const BURN_HEADER_VALUES = new Set(["1", "true", "yes"]);
+const YES = new Set(["1", "true", "yes"]);
 const MAX_EXPIRES_IN_SECONDS = 30 * 24 * 60 * 60;
 export const longestExpiry = (itemTtlMs: number) =>
   itemTtlMs ? itemTtlMs / 1000 : MAX_EXPIRES_IN_SECONDS;
-const MAX_READS = 1_000_000;
+export const MAX_READS = 1_000_000;
 /** What the page and `curl -d` send. */
 const TEXT_TYPES = new Set(["text/plain", "application/x-www-form-urlencoded"]);
-export const decodeFilename = (value: string | undefined): string | null => {
-  if (!value) return null;
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-};
+/** A "%" that encodes nothing is itself, as in an address: "100% sure.pdf". */
+const decodedName = (value: string | undefined): string | null =>
+  value
+    ? value.replace(/(?:%[\da-f]{2})+/gi, (encoded) => {
+        try {
+          return decodeURIComponent(encoded);
+        } catch {
+          return encoded;
+        }
+      })
+    : null;
 
 /** Short to type: `-H burn:1`. */
-const burnRequested = (c: AppContext) =>
-  BURN_HEADER_VALUES.has((c.req.header("burn") ?? "").trim().toLowerCase());
+const saysYes = (c: AppContext, header: string) =>
+  YES.has((c.req.header(header) ?? "").trim().toLowerCase());
+const burnRequested = (c: AppContext) => saysYes(c, "burn");
 
 const requestedExpiry = (c: AppContext, itemTtlMs: number): number | null | Response => {
   const raw = c.req.header("expires-in");
@@ -92,9 +97,6 @@ const requestedLife = (c: AppContext, itemTtlMs: number) => {
 
 const sentAsText = (c: AppContext) =>
   TEXT_TYPES.has((c.req.header("content-type") || "").split(";", 1)[0]?.trim().toLowerCase() ?? "");
-
-/** A text's name is all of what was given, not what follows its last slash. */
-const textNameOf = (name: string) => safeFileName(name.replace(/[\\/]/g, "-"));
 
 const streamedBody = async (c: AppContext, limit: number): Promise<Upload | Response> => {
   const size = Number(c.req.header("content-length") ?? Number.NaN);
@@ -199,7 +201,12 @@ export const editedResponse = (c: AppContext, result: ReplaceResult) => {
   return c.json(publicItem(result.item));
 };
 
-type Asked = { burn: boolean; expiresInSeconds: number | null };
+type Asked = {
+  burn: boolean;
+  reads: number | null;
+  expiresInSeconds: number | null;
+  deduplicate: boolean;
+};
 
 export const createUploads = (api: Api) => {
   const { config, later, record, visit } = api;
@@ -221,7 +228,7 @@ export const createUploads = (api: Api) => {
       reads,
       verifier: await writeVerifier(c),
       view: token ? { token, ...(envelope ? { envelope } : {}) } : undefined,
-      deduplicate: c.req.header("no-dedup") !== "1",
+      deduplicate: !saysYes(c, "no-dedup"),
       // So the sending device is not notified of its own send (domain/push.ts).
       pushSkip: /^[A-Za-z0-9_-]{22}$/.test(skip) ? skip : null,
     };
@@ -267,7 +274,9 @@ export const createUploads = (api: Api) => {
         );
   };
 
-  const uploadFile = async (c: AppContext, ref: NamespaceRef, filename: string | null) => {
+  /** `addressed`: the name in the address of a `curl -T`. One told beside it was chosen. */
+  const uploadFile = async (c: AppContext, ref: NamespaceRef, addressed: string | null = null) => {
+    const filename = decodedName(c.req.header("filename")) ?? addressed;
     const life = requestedLife(c, config.itemTtlMs);
     if (life instanceof Response) return life;
     const thumbhash = c.req.header("thumbhash");
@@ -291,10 +300,10 @@ export const createUploads = (api: Api) => {
     const life = requestedLife(c, config.itemTtlMs);
     if (life instanceof Response) return life;
     if (!sentAsText(c)) {
-      return uploadFile(c, ref, decodeFilename(c.req.header("filename")));
+      return uploadFile(c, ref);
     }
-    const requestedName = decodeFilename(c.req.header("text-name"));
-    const name = requestedName === null ? null : textNameOf(requestedName);
+    const requestedName = decodedName(c.req.header("text-name"));
+    const name = chosenTextName(requestedName ?? "") || null;
     if (name && (burnRequested(c) || life.reads !== null)) {
       return jsonError(c, 400, LIMITED_TEXT_NAME);
     }
@@ -310,9 +319,13 @@ export const createUploads = (api: Api) => {
   };
 
   /** What a send asks for, when it does not come as headers (mcp.ts). */
-  const askedOptions = async (c: AppContext, { burn, expiresInSeconds }: Asked) => ({
-    ...(await sendOptions(c, expiresInSeconds, null)),
+  const askedOptions = async (
+    c: AppContext,
+    { burn, reads, expiresInSeconds, deduplicate }: Asked,
+  ) => ({
+    ...(await sendOptions(c, expiresInSeconds, reads)),
     burn,
+    deduplicate,
   });
 
   /** A text already read. */
@@ -324,7 +337,7 @@ export const createUploads = (api: Api) => {
   ): Promise<Saved> => {
     const body = textBodyOf(bytes, config.inlineTextBytes);
     const options = await askedOptions(c, asked);
-    const name = asked.name ? textNameOf(asked.name) : null;
+    const name = chosenTextName(asked.name ?? "") || null;
     const saved = await saveText(c, ref, body, name, options);
     record(c, "sentText");
     return saved;

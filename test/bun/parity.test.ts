@@ -43,7 +43,18 @@ const run = async (...command: string[]) => {
 };
 
 /** What differs by nature: when, where, under which ID, and how it is spaced. */
-const KEPT = ["kind", "name", "filename", "mime", "text", "preview", "size", "burn", "readsLeft"];
+const KEPT = [
+  "kind",
+  "name",
+  "filename",
+  "mime",
+  "thumbhash",
+  "text",
+  "preview",
+  "size",
+  "burn",
+  "readsLeft",
+];
 const shapeOf = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(shapeOf);
   if (!value || typeof value !== "object") return value;
@@ -105,7 +116,35 @@ const CASES: Case[] = [
   [(box) => ["-d", "trip: 2026/7", `${box}/1/n`]],
   [(box) => ["-d", "holiday.jpg", `${box}/1/n`]],
   [(box) => ["-d", "../a/report:v2.pdf", `${box}/other.bin/n`]],
+  // A name is kept as it is told, over the file's own: "%" that encodes nothing is itself.
+  [(box) => ["-T", "photo.bin", "-H", "No-Dedup: true", "-H", "Filename: 100%.b%3Fn", `${box}/`]],
+  [(box) => ["-T", "photo.png", "-H", "No-Dedup: 1", "-H", "Filename: Dr. Silva", `${box}/`]],
+  [(box) => ["-T", "photo.png", "-H", "No-Dedup: 1", `${box}/a%2525%3A%20b.png`]],
+  [(box) => ["-H", "Text-Name: 100% ok%21", "-d", "percent", box]],
+  [(box) => ["-T", "photo.png", "-H", "Thumbhash: ?", `${box}/`]],
+  [(box) => ["-T", "photo.png", "-H", "Thumbhash: %31QcSHQRnh493V4dIh4eXh1h4kJUI", `${box}/`]],
+  // Six letters may be an ID; none has this one, so it is a name.
+  [(box) => ["-T", "photo.bin", "-H", "No-Dedup: 1", `${box}/report`]],
+  [(box) => [`${box}/report.json`]],
+  [(box) => ["-d", "report two", `${box}/report/n`]],
+  [(box) => ["-r", "0-9", `${box}/report`]],
+  [(box) => ["-X", "DELETE", `${box}/report`]],
+  [(box) => [`${box}/report`]],
+  // A text's name is what was given, sent or given later, but for slashes and its length.
+  [(box) => ["-H", "Text-Name: Nota%3A%20a%2Fb%3F.md", "-d", "a note", box]],
+  [(box) => ["-d", "Nota: c/d?", `${box}/1/n`]],
+  [(box) => ["-H", `Text-Name: ${"n".repeat(250)}`, "-d", "a long name", box]],
+  [(box) => ["-d", "m".repeat(250), `${box}/1/n`]],
+  // Not UTF-8: no text, and no name.
+  [(box) => ["--data-binary", "@photo.png", box]],
+  [(box) => ["--data-binary", "@photo.png", `${box}/1/n`]],
+  [(box) => ["-H", 'If-Match: "2020"', "--data-binary", "@photo.png", `${box}/1/e`]],
+  // Named so, it is itself, and not data's details.
+  [(box) => ["-H", "Text-Name: data.json", "-d", '{"a":1}', box]],
+  [(box) => [`${box}/data.json`]],
+  [(box) => [`${box}/data.json.json`]],
   [(box) => [`${box}.json`]],
+  [(box) => [`${box}.md?limit=0`]],
   [(box) => [`${box}.log.json`]],
 ];
 
@@ -151,6 +190,21 @@ test("k.mjs makes a view of either kind of box, and gives the server's headers",
     );
   }
   expect(await run("bun", K, "-D", "-", `${origin}/.e#viewed.json`)).toContain("-D is for what");
+}, 30_000);
+
+test("k.mjs lists the views of either kind of box alike, and what they show", async () => {
+  const origin = server.server.url.origin;
+  const hash = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+  for (const box of [`${origin}/seen`, `${origin}/.e#seen`]) {
+    expect(await run("bun", K, "-X", "POST", `${box}.views`)).toContain("Nothing to share yet");
+    await run("bun", K, "-H", `Thumbhash: ${hash}`, "-T", "photo.png", `${box}/`);
+    const { url } = JSON.parse(await run("bun", K, "-X", "POST", `${box}.views`));
+    const { views } = JSON.parse(await run("bun", K, `${box}.views`));
+    expect(views).toMatchObject([{ url, active: true, items: 1 }]);
+    const [address, key] = url.split("#");
+    const items = await run("bun", K, `${address}.json${key ? `#${key}` : ""}`);
+    expect(JSON.parse(items)).toMatchObject([{ kind: "image", thumbhash: hash }]);
+  }
 }, 30_000);
 
 test("a name given to k.mjs for an encrypted item never reaches the server", async () => {

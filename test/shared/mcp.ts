@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import type { Item } from "../support";
 import type { Harness } from "./index";
 import { LIMIT_TEST_MS, type Tools } from "./tools";
 
@@ -165,6 +166,30 @@ export const mcpTests = (harness: Harness, tools: Tools) => {
         const refused = await tool("send_text", { box, text: "x", expiresInSeconds });
         expect(refused?.isError).toBe(true);
       }
+    });
+
+    test("counts reads and keeps copies as the site does, and takes nothing it does not know", async () => {
+      const box = fresh();
+      const send = (args: object) => tool("send_text", { box, text: "same", ...args });
+      expect((await send({ reads: 3 }))?.structuredContent?.item.readsLeft).toBe(3);
+      expect((await send({ reads: 1 }))?.structuredContent?.item.burn).toBe(true);
+      expect((await send({}))?.structuredContent?.existing).toBe(false);
+      expect((await send({}))?.structuredContent?.existing).toBe(true);
+      expect((await send({ noDedup: true }))?.structuredContent?.existing).toBe(false);
+      const kept = await json<Item[]>(`/${box}.json`);
+      // Told, or a text meant to open twice would stay for anyone.
+      for (const args of [
+        { reads: 0 },
+        { reads: "2" },
+        { reads: 2, burn: true },
+        { reads: 2, name: "a.md" },
+        { burn: "true" },
+        { noDedup: "1" },
+        { readLimit: 2 },
+      ]) {
+        expect((await send(args))?.isError, JSON.stringify(args)).toBe(true);
+      }
+      expect(await json<Item[]>(`/${box}.json`)).toEqual(kept);
     });
 
     test("reads a long text whole, and refuses a limited one", async () => {

@@ -35,7 +35,6 @@ export type ExternalTextItem = TextItemBase & {
 
 export type TextItem = InlineTextItem | ExternalTextItem;
 
-export const TEXT_NAME_MAX_CHARS = 200;
 /** Refused rather than left out, so nobody takes it for named (k.mjs: the same words). */
 export const LIMITED_TEXT_NAME = "A limited-read text cannot have a public name.";
 
@@ -125,8 +124,11 @@ export const namespacePath = (site: string, { space, name }: NamespaceRef) =>
 /** The two spaces never collide. */
 export const objectName = ({ space, name }: NamespaceRef) => `${space}:${name}`;
 
-/** Short enough to type, and letters only so an ID never looks like a position. */
-const ITEM_ID_LETTERS = "abcdefghijklmnopqrstuvwxyz";
+/**
+ * Short enough to type, and letters only so an ID never looks like a position. No vowels, so that it
+ * is no word, which a name could be; no "l", which looks like "I" and "1". Older IDs have them all.
+ */
+const ITEM_ID_LETTERS = "bcdfghjkmnpqrstvwxyz";
 export const ITEM_ID_LENGTH = 6;
 
 export const newItemId = (): string => {

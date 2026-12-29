@@ -254,7 +254,7 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
           entries: [{ id: first.id }],
         }),
       });
-      expect(created.url).toBe(`/.v/${created.token}`);
+      expect(created.url).toBe(`${harness.origin}/.v/${created.token}`);
       const second = await parse<Item>(sendText(ns, "two"));
       const page = await (await call(created.url)).text();
       const listing = await json<Item[]>(`${created.url}.json`);
@@ -271,6 +271,8 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         "two",
       ]);
       expect((await call(`${created.url}.json?limit=0`)).status).toBe(400);
+      expect(await (await call(`${created.url}.md?limit=1`)).text()).toContain("1 item.");
+      expect((await call(`${created.url}.md?limit=0`)).status).toBe(400);
       // The app draws them, from what came with the page.
       const embedded = /<script type="application\/json" id="queue-data">(.*?)<\/script>/s.exec(
         page,
@@ -408,6 +410,10 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         secondSealed.keyText,
       );
       expect((await call(`${path}.views`)).status).toBe(401);
+      // There is only ciphertext to show, as in the box, which has none either.
+      expect((await call(`${created.url}.md`)).status).toBe(404);
+      const [shared] = await json<{ id: string }[]>(`${created.url}.json`);
+      expect((await call(`/.i/${defined(shared, "shared item").id}.md`)).status).toBe(404);
     });
 
     test("two rotations from one active view cannot both win", async () => {
@@ -428,6 +434,19 @@ export const encryptedTests = (harness: Harness, tools: Tools) => {
         });
       const results = await Promise.all([rotate(), rotate()]);
       expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    });
+
+    test("nothing is shared of an empty box, which stays as if it never was", async () => {
+      const ns = fresh("emptyview");
+      const viewId = "AAAAAAAAAAAAAAAAAAAAAA";
+      const make = () =>
+        call(`/${ns}.views`, {
+          method: "POST",
+          body: JSON.stringify({ viewId, previousToken: null, entries: [] }),
+        });
+      expect((await make()).status).toBe(404);
+      expect(await json(`/${ns}.views`)).toEqual({ items: [], views: [] });
+      expect(await json(`/${ns}.log.json`)).toEqual([]);
     });
 
     test("rejects noncanonical view IDs", async () => {

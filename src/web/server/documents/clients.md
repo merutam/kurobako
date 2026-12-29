@@ -191,7 +191,7 @@ be able to reach the site, and to send a header if the server is private.
 | --- | --- |
 | `list_items` | lists a box |
 | `read_item` | reads a text, or shows an image of up to 3 MB. For other files, gives the address |
-| `send_text` | sends a text |
+| `send_text` | sends a text. Like `send_file`, it can expire or open a limited number of times |
 | `send_file` | sends a file of up to 1 MB |
 | `edit_item` | replaces a text or renames an item |
 | `delete_item` | deletes an item |

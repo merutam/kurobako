@@ -26,9 +26,9 @@ const openView = async (page: Page, text = "# Notes"): Promise<{ ns: string; vie
       },
     })
   ).json();
-  await page.goto(`${SITE}${created.url}`);
+  await page.goto(created.url);
   await expect(page.locator("main li")).toHaveCount(2);
-  return { ns, viewUrl: created.url };
+  return { ns, viewUrl: new URL(created.url).pathname };
 };
 
 const copyTo = async (page: Page, name: string, encrypted = false) => {

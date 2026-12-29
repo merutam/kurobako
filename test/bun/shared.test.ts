@@ -51,7 +51,8 @@ describe("shared", () => {
         const [a, b] = crypto.getRandomValues(new Uint8Array(2));
         headers.set("cf-connecting-ip", `198.18.${a}.${b}`);
       }
-      return fetch(`${sharedBase}${path}`, { ...init, headers });
+      // Also a whole link, as an answer gives it.
+      return fetch(path.startsWith("http") ? path : `${sharedBase}${path}`, { ...init, headers });
     },
     storedFiles: async (prefix) =>
       [...sharedBlobs.objects.keys()].filter((key) => key.startsWith(prefix)),

@@ -23,7 +23,7 @@ import {
 import { MCP_PATH, SHARED_PATH, VIEW_PATH } from "../domain/routing";
 import { deviceOf, locationOf } from "../domain/visits";
 import { type Api, type AppContext, type AppEnv, jsonError, jsonOf, readLimited } from "./context";
-import { type createUploads, longestExpiry } from "./uploads";
+import { type createUploads, longestExpiry, MAX_READS } from "./uploads";
 
 const MODERN = "2026-07-28";
 /** Newest first: what `initialize` offers a client that asks for another. */
@@ -84,10 +84,21 @@ const ID = { type: "string", description: "The item's `id`, from list_items." };
 
 const SEND_OPTIONS = {
   burn: { type: "boolean", description: "Delete it once it is opened for the first time." },
+  reads: {
+    type: "integer",
+    minimum: 1,
+    maximum: MAX_READS,
+    description: "Delete it once it is opened this many times. 1 is the same as `burn`.",
+  },
   expiresInSeconds: {
     type: "integer",
     minimum: 1,
     description: "When it expires. Left out: the server's own time.",
+  },
+  noDedup: {
+    type: "boolean",
+    description:
+      "Keep a second copy if the box has the same contents, which would only move to the top.",
   },
 };
 /** A full box drops its oldest item. */
@@ -149,7 +160,7 @@ const TOOLS = [
           type: "string",
           description:
             'A file name for it. Its extension says how to color it: "notes.md", "query.sql". ' +
-            "Not with `burn`: it would show.",
+            "Not with `burn` or `reads`: it would show.",
         },
         ...SEND_OPTIONS,
       },
@@ -337,7 +348,7 @@ export const mcpRoutes = (
   };
 
   const askedOf = (args: Json) => {
-    const { burn, expiresInSeconds: seconds = null } = args;
+    const { burn, reads = null, expiresInSeconds: seconds = null, noDedup } = args;
     const max = longestExpiry(config.itemTtlMs);
     if (
       seconds !== null &&
@@ -345,7 +356,21 @@ export const mcpRoutes = (
     ) {
       throw new ToolError(`expiresInSeconds must be a whole number, at most ${max}.`);
     }
-    return { burn: burn === true, expiresInSeconds: seconds as number | null };
+    if (
+      reads !== null &&
+      !(Number.isInteger(reads) && Number(reads) >= 1 && Number(reads) <= MAX_READS)
+    ) {
+      throw new ToolError(`reads must be a whole number, from 1 to ${MAX_READS}.`);
+    }
+    if (burn && reads !== null && reads !== 1) {
+      throw new ToolError("burn conflicts with reads greater than one.");
+    }
+    return {
+      burn: burn === true,
+      reads: reads as number | null,
+      expiresInSeconds: seconds as number | null,
+      deduplicate: noDedup !== true,
+    };
   };
 
   const textOf = ({ text }: Json) => {
@@ -393,7 +418,8 @@ export const mcpRoutes = (
       const ref = boxOf(args);
       const bytes = textOf(args);
       const asked = { ...askedOf(args), name: typeof args.name === "string" ? args.name : null };
-      if (asked.burn && asked.name?.trim()) throw new ToolError(LIMITED_TEXT_NAME);
+      if ((asked.burn || asked.reads !== null) && asked.name?.trim())
+        throw new ToolError(LIMITED_TEXT_NAME);
       return send(c, ref, bytes.byteLength, () => sendText(c, ref, bytes, asked));
     },
     async send_file(c, args) {
@@ -492,7 +518,6 @@ export const mcpRoutes = (
         () => namespace(ref).viewsStatus(ref, null, visit(c)),
         (status) => !status.items.length,
       );
-      if (!items.length) throw new ToolError("Nothing to share yet: this box is empty.");
       const view = await namespace(ref).createView(
         ref,
         // 16 random bytes, as a page makes its own.
@@ -542,8 +567,30 @@ export const mcpRoutes = (
     },
   };
 
-  const callTool = async (c: AppContext, name: string, args: Json) => {
+  /**
+   * What a tool does not take is refused: left out in silence, a text meant to open once would stay
+   * for anyone. null is as good as left out: some clients fill in every argument.
+   */
+  const checkArguments = (name: string, args: Json) => {
+    const taken = (TOOLS.find((tool) => tool.name === name)?.inputSchema.properties ??
+      {}) as Record<string, { type: string }>;
+    for (const [key, value] of Object.entries(args)) {
+      if (!Object.hasOwn(taken, key)) {
+        throw new ToolError(
+          `Unknown argument "${key}". It takes: ${Object.keys(taken).join(", ")}.`,
+        );
+      }
+      const type = taken[key]?.type;
+      if ((type === "boolean" || type === "string") && value !== null && typeof value !== type) {
+        throw new ToolError(`${key} must be a ${type}.`);
+      }
+    }
+  };
+
+  const callTool = async (c: AppContext, name: string, given: Json) => {
     try {
+      checkArguments(name, given);
+      const args = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== null));
       const answered = await (tools[name] as (typeof tools)[string])(c, args);
       const [result, more] =
         answered instanceof Shown ? [answered.result, [answered.block]] : [answered, []];

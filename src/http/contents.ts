@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { ByteRange } from "../domain/host";
-import { PDF_MIME, safeTextFileName } from "../domain/media";
+import { PDF_MIME } from "../domain/media";
 import {
   type InlineTextItem,
   lastRead,
@@ -11,6 +11,7 @@ import {
   readLimitedItem,
   type StoredItem,
 } from "../domain/model";
+import { savedFileName, savedTextName } from "../domain/names";
 import type { ItemRef } from "../domain/namespace";
 import { isInert } from "../web/client/shared/types.js";
 import type { Api, AppContext } from "./context";
@@ -97,9 +98,9 @@ const objectResponse = (
               `${unnamed(item.id)}.sealed`
             : item.kind === "text"
               ? item.name
-                ? safeTextFileName(item.name)
+                ? savedTextName(item.name)
                 : `text-${unnamed(item.id)}.txt`
-              : item.filename,
+              : savedFileName(item.filename),
         );
   // Read whole and once: a range would consume it partway.
   return new Response(body, {
@@ -232,7 +233,7 @@ export const createContents = (api: Api) => {
         ? {}
         : {
             "Content-Disposition": attachment(
-              text.name ? safeTextFileName(text.name) : `text-${unnamed(text.id)}.txt`,
+              text.name ? savedTextName(text.name) : `text-${unnamed(text.id)}.txt`,
             ),
           }),
     });

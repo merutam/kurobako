@@ -70,13 +70,13 @@ here comes after `base`.
 | Request | Answer |
 | --- | --- |
 | `GET <ns>.json` | the items, as an array. `Queue-Revision` numbers this state of the queue. `?summary` cuts long texts to a `preview`, `?limit=n` gives the n newest |
-| `GET /<name>.md` | the items as Markdown, a section each. Plain namespaces only |
+| `GET /<name>.md` | the items as Markdown, a section each. Takes `?limit=n`. Plain namespaces only |
 | `POST <ns>` | sends a text or a file: `201` with the item. See [Sending](#sending) |
-| `PUT /<name>/<filename>` | a shortcut for `curl -T`: the same as a `POST` of a file with that `Filename`. It adds an item, never replaces one. Plain namespaces only |
+| `PUT /<name>/<filename>` | a shortcut for `curl -T`: the same as a `POST` of a file with that `Filename`, unless the header is there too. It adds an item, never replaces one. Plain namespaces only |
 | `GET <ns>.live` | a WebSocket. See [Live updates](#live-updates) |
 | `GET <ns>.log.json` | the addresses that opened the namespace |
 | `GET <ns>.zip`, `<ns>.tar` | a backup. `?since=<date>` leaves out what has not changed since. `?max=<bytes>` limits its size: when `Kurobako-Next` comes back, pass it as `?after=` for the next part |
-| `POST` or `PUT <ns>.import` | restores a backup: `{"restored", "skipped", "rejected"}` |
+| `POST` or `PUT <ns>.import` | restores a backup: `{"restored", "skipped", "rejected", "namespaces"}`, the items of each kind and how many namespaces it had |
 | `GET <ns>.views`, `POST <ns>.views` | lists or makes shared views. See [Views](#views) |
 | `POST <ns>.push` | subscribes a Web Push subscription, sent as JSON, to new items. With `?off`, removes the one with that `endpoint`. `404` when `push` is `null` |
 
@@ -112,11 +112,11 @@ have 14 characters of base64url, in which case matters.
 | --- | --- |
 | `GET /.i/<token>` | an HTML page |
 | `GET /.i/<token>.json` | the item, with its token as `id` |
-| `GET /.i/<token>.md` | the same as Markdown |
+| `GET /.i/<token>.md` | the same as Markdown. Not for an encrypted item |
 | `GET /.i/<token>/c`, `/d` | its contents, or a download |
 | `GET /.v/<token>` | an HTML page |
 | `GET /.v/<token>.json` | the view's items, as in a namespace, with their tokens as IDs. Takes `?summary` and `?limit=n`. `View-Active` says whether new sends join it |
-| `GET /.v/<token>.md` | the same as Markdown |
+| `GET /.v/<token>.md` | the same as Markdown. Takes `?limit=n`. Not for encrypted items |
 | `GET /.v/<token>/<item>` | an item, by position or token, with `/c`, `/d`, `.json` and `/s` as in a namespace |
 
 ### Item objects
@@ -150,20 +150,27 @@ text. Any other type sends a file. An empty body gets `400`.
 
 | Header | Effect |
 | --- | --- |
-| `Text-Name` | a text's name, percent-encoded. Without it, its first words, up to 80 characters |
-| `Filename` | a file's name, percent-encoded |
+| `Text-Name` | a text's name, percent-encoded: up to 200 characters, with `-` for each slash. Without it, its first words, up to 80 characters |
+| `Filename` | a file's name, by the same rules. An image, a sound, a video or a PDF gets the extension of what it is |
 | `Thumbhash` | an image's [ThumbHash](https://evanw.github.io/thumbhash/), to show while it loads. The server does not compute one |
 | `Expires-In: <seconds>` | a shorter life. Up to 30 days when the server has no default |
 | `Reads: <n>` | deletes the item after n reads, from 1 to 1,000,000. The item shows `readsLeft` |
 | `Burn: 1` | the same as one read. The item shows `burn: true` |
 | `No-Dedup: 1` | keeps a second copy of contents already in the queue |
 
+`Burn` and `No-Dedup` also take `true` and `yes`. In a name, a `%` that encodes
+nothing is itself.
+
+Names come back as they were given. Only a download or a backup changes what some
+system cannot save, such as `:` and `?`, to `-`.
+
 Without `No-Dedup`, sending contents a plain namespace already has moves that
-item to the top: `200`, with `"existing": true`.
+item to the top: `200`, with `"existing": true`. It counts as new: `createdAt`
+changes and `updatedAt` goes, so an edit made on the older version gets `412`.
 
 Only `/c` and `/d` count as reads. Items with limited reads have no preview,
-name, thumbhash or ranges, and are left out of backups. A `Text-Name` with `Reads`
-or `Burn` gets `400`.
+thumbhash or ranges, and are left out of backups. A file keeps its `filename`; a
+text has no `name`, and a `Text-Name` with `Reads` or `Burn` gets `400`.
 
 ### Edits
 
@@ -210,7 +217,8 @@ still shows.
 ```
 
 `viewId` is 16 random bytes and `previousToken` the active view's token, or
-`null`. The entries must be the queue as it is now, or the answer is `409`. In an
+`null`. The entries must be the queue as it is now, or the answer is `409`. An
+empty namespace has nothing to share: `404`. In an
 encrypted namespace each entry also has an `envelope`: see
 [Encrypted links](#encrypted-links).
 

@@ -5,6 +5,7 @@ export type DomainErrorCode =
   | "write_denied"
   | "view_changed"
   | "too_many_views"
+  | "nothing_to_share"
   | "invalid_view"
   | "invalid_envelope"
   | "view_envelopes_required"
@@ -13,7 +14,7 @@ export type DomainErrorCode =
 export class DomainError extends Error {
   constructor(
     readonly code: DomainErrorCode,
-    readonly status: 400 | 403 | 409 | 507,
+    readonly status: 400 | 403 | 404 | 409 | 507,
     message: string,
   ) {
     super(message);

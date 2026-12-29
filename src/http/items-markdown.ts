@@ -6,6 +6,10 @@
 import { nameOf, readLimitedItem, type StoredItem } from "../domain/model";
 import { formatBytes } from "../web/client/shared/format.js";
 
+/** Of what is encrypted there is only ciphertext to show: whoever has the key makes it (k.mjs). */
+export const SEALED_MARKDOWN =
+  "Encrypted items have no Markdown here: node k.mjs makes it, with the key.";
+
 /** An item as the server lists it, its ID being what its address ends in. */
 type Listed = Pick<StoredItem, "createdAt" | "size"> & {
   id?: string;

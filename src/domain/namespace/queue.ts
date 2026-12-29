@@ -4,7 +4,6 @@
 // A namespace's items, newest first, and the rules for making and renaming them.
 
 import type { Sql } from "../host";
-import { pathless, safeFileName, safeMediaName } from "../media";
 import {
   defaultTextName,
   LIMITED_TEXT_NAME,
@@ -13,8 +12,8 @@ import {
   readLimitedItem,
   SEALED_METADATA_PATTERN,
   type StoredItem,
-  TEXT_NAME_MAX_CHARS,
 } from "../model";
+import { chosenFileName, chosenMediaName, chosenTextName } from "../names";
 
 /** File contents never pass through here: only their blob key. */
 export type SaveInput = (
@@ -293,7 +292,7 @@ export const renamedItem = (item: StoredItem, change: Rename): StoredItem | { er
     const fallback = readLimitedItem(item)
       ? ""
       : defaultTextName("text" in item ? item.text : (item.preview ?? ""));
-    const chosen = name ? name.slice(0, TEXT_NAME_MAX_CHARS) : fallback;
+    const chosen = chosenTextName(change.name) || fallback;
     return chosen ? { ...rest, name: chosen } : rest;
   }
   if (!name) return { error: "A file needs a name." };
@@ -302,7 +301,7 @@ export const renamedItem = (item: StoredItem, change: Rename): StoredItem | { er
     // So they still open with the right app.
     filename:
       item.kind === "image" || item.mime.startsWith("video/")
-        ? safeMediaName(pathless(name), item.filename.split(".").pop() ?? "bin")
-        : safeFileName(pathless(name)),
+        ? chosenMediaName(name, item.filename.split(".").pop() ?? "bin")
+        : chosenFileName(name),
   };
 };

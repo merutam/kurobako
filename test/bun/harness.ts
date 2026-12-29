@@ -78,7 +78,9 @@ const useDefaultServer = () => {
   });
 };
 
-const call = (path: string, init?: RequestInit) => fetch(`${base}${path}`, init);
+/** Also a whole link, as an answer gives it. */
+const call = (path: string, init?: RequestInit) =>
+  fetch(path.startsWith("http") ? path : `${base}${path}`, init);
 
 const json = async <T>(path: string, init?: RequestInit) =>
   (await call(path, init)).json() as Promise<T>;
