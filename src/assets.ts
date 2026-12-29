@@ -13,8 +13,11 @@ export const stylesOf = (entry: string) => `${entry}-styles`;
 /** Of the pages of words and forms (src/web/app/text.css), over those of "home". */
 export const TEXT_STYLES = stylesOf("text");
 
+/** `id` is what pages show; `title`, over it, is the whole of it (src/web/client/version.ts). */
+export type AppVersion = { id: string; title: string };
+
 export type Manifest = {
-  build: string;
+  version: AppVersion;
   /** What every page writes with, asked for ahead: found in the styles, it comes after the first paint. */
   fonts: readonly string[];
   /** `preload`: the chunks a page imports, fetched all at once. */
@@ -67,6 +70,6 @@ export const siteViewOf = (
   publicUrl,
   manifest: assets.manifest,
   version: assets.version,
-  appVersion: `${assets.version} (build ${assets.manifest.build})`,
+  appVersion: assets.manifest.version,
   publicConfig,
 });

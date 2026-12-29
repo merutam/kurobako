@@ -392,7 +392,8 @@ test("Encrypted is on at first, and then as it was the last time, on every page"
 test("home ends with the version, as the documents do", async ({ page }) => {
   await page.goto(`${SITE}/.protocol`);
   const version = await page.locator(".version").textContent();
-  expect(version).toMatch(/^Kurobako \S+/);
+  expect(version).toMatch(/^v\d+\.\d+\.\d+\S*$/);
+  await expect(page.locator(".version span")).toHaveAttribute("title", /^Version v\S+, /);
   await page.goto(`${SITE}/#about`);
   await expect(page.locator("main > :last-child")).toHaveText(version ?? "");
 });

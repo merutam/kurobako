@@ -265,7 +265,7 @@ const unversioned = (page: Page) =>
       const { currentNode: node } = texts;
       node.nodeValue = (node.nodeValue ?? "")
         .replaceAll(version, "0.0.0")
-        .replace(/\(build \w+\)/, "(build)");
+        .replace(/^v0\.0\.0\+$/, "v0.0.0");
     }
   }, manifest.version);
 

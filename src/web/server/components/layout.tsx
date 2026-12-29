@@ -2,16 +2,17 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { Child } from "hono/jsx";
-import { ASSETS_PATH, type Manifest } from "../../../assets";
+import { type AppVersion, ASSETS_PATH, type Manifest } from "../../../assets";
 
 export type SiteView = {
   basePath: string;
   /** Its origin, when it is known. */
   publicUrl: string | null;
   manifest: Manifest;
+  /** package.json's, which k.mjs has too. */
   version: string;
-  /** With the build, to tell two of the same version apart. */
-  appVersion: string;
+  /** What this build is, as its pages say it. */
+  appVersion: AppVersion;
   publicConfig: unknown;
 };
 
@@ -25,6 +26,13 @@ export const entryOf = (site: SiteView, entry: string) => {
   if (!found) throw new Error(`The bundle has no ${entry}.`);
   return found;
 };
+
+/** What a document and the home page end with. */
+export const Version = ({ site }: { site: SiteView }) => (
+  <p class="version">
+    <span title={`Version ${site.appVersion.title}`}>{site.appVersion.id}</span>
+  </p>
+);
 
 /** Every chunk a module imports is preloaded, so the browser fetches them at once. */
 export const Scripts = ({

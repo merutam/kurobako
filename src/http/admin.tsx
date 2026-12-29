@@ -59,7 +59,8 @@ export const adminRoutes = (api: Api, key: string) => {
 
   const overview = async (c: Context) => {
     return {
-      version: appVersion,
+      version: appVersion.id,
+      versionTitle: appVersion.title,
       ...platform.deployment(c),
       ...(await hub().overview()),
       maxStorageBytes: api.config.maxStorageBytes,

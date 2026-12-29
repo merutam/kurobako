@@ -15,6 +15,7 @@ import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type Manifest, stylesOf, TEXT_STYLES } from "../../assets";
+import { versionOf } from "./version";
 
 const CLIENT_DIR = import.meta.dir;
 
@@ -71,7 +72,7 @@ export const pageSizes = ({ manifest, files }: Bundle) => {
 export const bundle = async (): Promise<Bundle> => {
   const files = new Map<string, BuiltFile>();
   const fonts = new Set<string>();
-  const manifest: Manifest = { build: "", fonts: [], files: {} };
+  const manifest: Manifest = { version: { id: "", title: "" }, fonts: [], files: {} };
 
   /** With its fonts beside it in /.assets, named by contents: relative, so a base path changes nothing. */
   const addStyles = async (entry: string, source: string, fontsDir?: string) => {
@@ -181,6 +182,6 @@ export const bundle = async (): Promise<Bundle> => {
   }
 
   manifest.fonts = [...fonts];
-  manifest.build = contentHash([...files.keys()].sort().join("\n"));
+  manifest.version = versionOf(CLIENT_DIR, contentHash([...files.keys()].sort().join("\n")));
   return { manifest, files };
 };

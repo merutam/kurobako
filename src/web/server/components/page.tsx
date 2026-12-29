@@ -6,7 +6,7 @@ import type { Child } from "hono/jsx";
 import { stylesOf, TEXT_STYLES } from "../../../assets";
 import { mark } from "../../client/shared/mark.js";
 import { type FormatLinks, Formats } from "./formats";
-import { assetUrl, entryOf, Head, ScriptData, Scripts, type SiteView } from "./layout";
+import { assetUrl, entryOf, Head, ScriptData, Scripts, type SiteView, Version } from "./layout";
 
 /**
  * Every page but a box: HTML from the server, whole without a script, in the app's layout
@@ -149,7 +149,7 @@ export const DocumentPage = ({
             ))}
         </nav>
         {children}
-        <p class="version">Kurobako {site.appVersion}</p>
+        <Version site={site} />
       </div>
       {/* head/parts/on-this-page.js marks where one is. */}
       <nav class="toc" aria-label="On this page">

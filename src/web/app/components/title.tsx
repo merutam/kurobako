@@ -3,7 +3,6 @@
 
 import { FORMATS } from "../../client/shared/formats.js";
 import { useNarrow } from "../hooks/use-narrow";
-import { newTab } from "../lib/new-tab";
 import type { Listing } from "../sources/source";
 import { Icon } from "./icon";
 import { Mark } from "./mark";
@@ -63,7 +62,7 @@ export const Title = ({
               const href = links[format];
               return (
                 href && (
-                  <a key={format} href={href} title={title} {...newTab(href)}>
+                  <a key={format} href={href} title={title}>
                     .{format}
                   </a>
                 )

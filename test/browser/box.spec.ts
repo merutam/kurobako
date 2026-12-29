@@ -1011,6 +1011,17 @@ test("a recording plays, damage is told, and a PDF opens in the browser's reader
   );
 });
 
+test("the box's .json and .md open in its place", async ({ page }) => {
+  const box = fresh();
+  await put(box, "antes");
+  for (const format of ["json", "md"]) {
+    await page.goto(`${SITE}/${box}`);
+    await page.locator(".formats a", { hasText: `.${format}` }).click();
+    await expect(page).toHaveURL(`${SITE}/${box}.${format}`);
+  }
+  expect(page.context().pages()).toHaveLength(1);
+});
+
 test("installed, a page of the site takes the box's place, and Back brings it back live", async ({
   page,
   browserName,

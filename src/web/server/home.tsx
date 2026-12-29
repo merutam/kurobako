@@ -4,7 +4,7 @@
 import type { AppConfig } from "../../config";
 import { CLIENTS_PATH, HOME_TEXT_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../../domain/routing";
 import { formatBytes, formatDuration } from "../client/shared/format.js";
-import type { SiteView } from "./components/layout";
+import { type SiteView, Version } from "./components/layout";
 import { Page, Titled } from "./components/page";
 
 const ABOUT =
@@ -133,7 +133,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
             );
           })}
         </ul>
-        <p class="version">Kurobako {site.appVersion}</p>
+        <Version site={site} />
       </main>
     </Page>
   );

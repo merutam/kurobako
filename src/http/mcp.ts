@@ -284,7 +284,7 @@ export const mcpRoutes = (
   const { config, platform, hub, namespace, visit, limitKey, refuseSend, storageFull, appVersion } =
     api;
   const maxFileBytes = Math.min(config.maxFileBytes, MAX_FILE_BYTES);
-  const serverInfo = { name: "kurobako", title: "Kurobako", version: appVersion };
+  const serverInfo = { name: "kurobako", title: "Kurobako", version: appVersion.id };
   const capabilities = { tools: {} };
 
   /** The site's own refusals, as a tool's error. */
