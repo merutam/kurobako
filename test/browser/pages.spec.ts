@@ -242,7 +242,9 @@ test("every page leads to the same for a program", async ({ page }) => {
   await expect(page.locator(".formats a")).toHaveText([".json"]);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-390-limited.png` });
   await page.goto(`${SITE}/#about`);
-  await expect(page.locator(".formats a")).toHaveText([".json", ".md"]);
+  // Not ".json": it is what the server says of itself, not the page.
+  await expect(page.locator(".formats a")).toHaveText(["server.json", ".md"]);
+  await expect(page.locator(".formats a").first()).toHaveAttribute("href", "/.well-known/kurobako");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-390-home.png` });
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.locator(".formats a").first()).toBeVisible();

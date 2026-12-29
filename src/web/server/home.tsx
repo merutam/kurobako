@@ -2,7 +2,13 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import type { AppConfig } from "../../config";
-import { CLIENTS_PATH, HOME_TEXT_PATH, PROTOCOL_PATH, WELL_KNOWN_PATH } from "../../domain/routing";
+import {
+  CLIENTS_PATH,
+  HOME_TEXT_PATH,
+  PROTOCOL_PATH,
+  PROTOCOL_VERSION,
+  WELL_KNOWN_PATH,
+} from "../../domain/routing";
 import { formatBytes, formatDuration } from "../client/shared/format.js";
 import { type SiteView, Version } from "./components/layout";
 import { Page, Titled } from "./components/page";
@@ -25,7 +31,7 @@ const tilesOf = ({ basePath, version }: SiteView, config: AppConfig): Tile[] => 
     {
       kind: "pdf",
       title: `${config.maxItems} items`,
-      text: `Up to ${formatBytes(config.maxFileBytes)} each, ${lasting}.`,
+      text: `Files up to ${formatBytes(config.maxFileBytes)}, texts up to ${formatBytes(config.maxTextBytes)}, ${lasting}.`,
     },
     {
       kind: "link",
@@ -42,7 +48,7 @@ const tilesOf = ({ basePath, version }: SiteView, config: AppConfig): Tile[] => 
     {
       kind: "link",
       title: "Protocol",
-      text: "How to make a client of your own.",
+      text: `Version ${PROTOCOL_VERSION}. How to make a client of your own.`,
       href: `${basePath}${PROTOCOL_PATH}`,
     },
     {
@@ -94,7 +100,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
         <Titled
           title="Kurobako"
           formats={{
-            json: `${basePath}${WELL_KNOWN_PATH}`,
+            server: `${basePath}${WELL_KNOWN_PATH}`,
             md: `${basePath}${HOME_TEXT_PATH}`,
           }}
         />

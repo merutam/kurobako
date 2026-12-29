@@ -3,7 +3,8 @@
 
 import { FORMATS } from "../../client/shared/formats.js";
 
-export type FormatLinks = { json?: string; md?: string };
+/** `server` is no format of the page: what the server says of itself, on the home page. */
+export type FormatLinks = { server?: string; json?: string; md?: string };
 
 /**
  * Where the same page is for a program, beside its title: on every page that has one, so that who
@@ -11,6 +12,11 @@ export type FormatLinks = { json?: string; md?: string };
  */
 export const Formats = ({ links }: { links: FormatLinks }) => (
   <p class="formats">
+    {links.server ? (
+      <a href={links.server} title="This server's limits and versions, as JSON">
+        server.json
+      </a>
+    ) : null}
     {FORMATS.map(([format, title]) =>
       links[format] ? (
         <a href={links[format]} title={title}>
