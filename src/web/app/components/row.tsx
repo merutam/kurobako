@@ -43,9 +43,8 @@ export const Row = ({
     <Inside {...look} />
   </button>
 );
-/** `here`: in the place of this page, for the site's own. */
-export const LinkRow = ({ href, here, ...look }: Look & { href: string; here?: boolean }) => (
-  <a class={classOf(look)} href={href} {...(here ? {} : newTab(href))}>
+export const LinkRow = ({ href, ...look }: Look & { href: string }) => (
+  <a class={classOf(look)} href={href} {...newTab(href)}>
     <Inside {...look} />
   </a>
 );

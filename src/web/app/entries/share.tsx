@@ -6,6 +6,7 @@ import { render } from "preact";
 import "../fonts.css";
 import "../tokens.css";
 import "../layout.css";
+import "../controls.css";
 import "../pages.css";
 import { Share } from "../components/share";
 import { drawSide } from "../side";

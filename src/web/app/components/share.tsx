@@ -9,6 +9,7 @@ import { pathOf, sitePlaces } from "../lib/site-places";
 import { BoxForm } from "./box-form";
 import { Button } from "./button";
 import { KnownBoxes } from "./known-boxes";
+import { Problem } from "./problem";
 import css from "./share.module.css";
 
 type Shared = { title: string; text: string; url: string; files: File[] };
@@ -28,7 +29,7 @@ export const Share = () => {
     window.location.assign(address.href);
   };
   if (discarded) return <p role="status">Discarded.</p>;
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return <Problem>{error}</Problem>;
   if (shared === undefined) return null;
   if (!shared) {
     return (

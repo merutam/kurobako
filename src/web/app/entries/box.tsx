@@ -7,6 +7,7 @@ import { render } from "preact";
 import "../fonts.css";
 import "../tokens.css";
 import "../layout.css";
+import "../controls.css";
 import { SEALED_PATH, VIEW_PATH } from "../../../domain/routing";
 import { readConfig, SITE } from "../../client/lib/common.js";
 import { dropShare, readShare } from "../../client/lib/shares.js";

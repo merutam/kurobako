@@ -6,6 +6,7 @@ import type { Actions } from "../hooks/use-box";
 import { useLoaded } from "../hooks/use-loaded";
 import { LinkButton } from "./button";
 import { Panel } from "./panel";
+import { Problem } from "./problem";
 import css from "./visitors.module.css";
 
 /** The access log. */
@@ -27,7 +28,7 @@ export const Visitors = ({
       way="menu"
       foot={<LinkButton href={log}>Full log</LinkButton>}
     >
-      {error && <p role="alert">{error}</p>}
+      {error && <Problem>{error}</Problem>}
       {!value && !error && <p>Opening the log</p>}
       {value?.length === 0 && <p>Nobody yet.</p>}
       <ul class={css.list}>

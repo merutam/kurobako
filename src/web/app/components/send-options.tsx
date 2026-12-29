@@ -32,6 +32,7 @@ export const Format = ({
   <label>
     <span>Format</span>
     <select
+      class="select"
       value={value}
       disabled={disabled}
       onChange={(event) => onChange(event.currentTarget.value)}
@@ -74,6 +75,7 @@ export const SendOptions = ({
     <label>
       <span>Expires after</span>
       <select
+        class="select"
         value={String(value.expiresInSeconds ?? "")}
         onChange={(event) =>
           onChange({ ...value, expiresInSeconds: Number(event.currentTarget.value) || null })

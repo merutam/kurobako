@@ -15,7 +15,7 @@ const contentOf = (item: StoredItem, text: string | null, url: string) => {
       // Opening spends a read: a form, so neither link prefetching nor crawlers do.
       <noscript>
         <form id="open-limited-item" method="get" action={`${url}/d`}>
-          <button type="submit">
+          <button type="submit" class="button">
             {item.readsLeft ? `Open (${item.readsLeft} left)` : "Open once"}
           </button>
         </form>

@@ -43,12 +43,12 @@ export const AdminPage = ({
         <label for="server" hidden>
           Server
         </label>
-        <select id="server" hidden />
+        <select id="server" class="select" hidden />
         <span class="joined">
-          <button id="refresh" type="button">
+          <button id="refresh" class="button" type="button">
             Refresh
           </button>
-          <select id="refresh-interval" aria-label="Auto-refresh">
+          <select id="refresh-interval" class="select" aria-label="Auto-refresh">
             <option value="0">by hand</option>
             <option value="5" selected>
               every 5 s
@@ -56,7 +56,7 @@ export const AdminPage = ({
             <option value="30">every 30 s</option>
           </select>
         </span>
-        <button id="logout" type="submit" form="logout-form">
+        <button id="logout" class="button" type="submit" form="logout-form">
           Log out
         </button>
       </p>
@@ -82,10 +82,10 @@ export const AdminPage = ({
           than a request may be split in parts: see the clients page.
         </p>
         <p class="actions">
-          <button id="backup-zip" type="button">
+          <button id="backup-zip" class="button" type="button">
             Save zip
           </button>
-          <button id="backup-tar" type="button">
+          <button id="backup-tar" class="button" type="button">
             Save tar
           </button>
         </p>
@@ -102,7 +102,7 @@ export const AdminPage = ({
               A backup of the instance or of a box (zip or tar).
             </p>
             <p class="actions">
-              <button type="submit" class="primary">
+              <button type="submit" class="button primary">
                 Restore
               </button>
             </p>

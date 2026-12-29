@@ -5,6 +5,7 @@ import { useBox } from "../hooks/use-box";
 import { useCopied } from "../hooks/use-copied";
 import type { Source } from "../sources/source";
 import { ItemSheet } from "./item-sheet";
+import { Problem } from "./problem";
 
 const nothing = () => {};
 
@@ -13,7 +14,7 @@ export const SharedItem = ({ source, token }: { source: Source; token: string })
   const { listing, problem, actions, abilities } = useBox(source, token);
   const { copied, copy } = useCopied();
   const item = listing?.items[0];
-  if (problem) return <p role="alert">{problem.message}</p>;
+  if (problem) return <Problem>{problem.message}</Problem>;
   if (!item || !actions) return <p>Opening</p>;
   return (
     <ItemSheet

@@ -21,7 +21,7 @@ import {
 } from "../domain/model";
 import { MCP_PATH, SHARED_PATH, VIEW_PATH } from "../domain/routing";
 import { deviceOf, locationOf } from "../domain/visits";
-import { type Api, type AppContext, type AppEnv, jsonError, readLimited } from "./context";
+import { type Api, type AppContext, type AppEnv, jsonError, jsonOf, readLimited } from "./context";
 import { ENCRYPTED_TOOL, encryptedRequest } from "./mcp-encrypted";
 import { type createUploads, longestExpiry } from "./uploads";
 
@@ -622,10 +622,8 @@ export const mcpRoutes = (
 
     const bytes = await readLimited(c, bodyLimit(config.maxTextBytes));
     if (!bytes) return failure(undefined, 413, INVALID_REQUEST, "The request is too large.");
-    let message: unknown;
-    try {
-      message = JSON.parse(new TextDecoder().decode(bytes));
-    } catch {
+    const message = jsonOf(bytes);
+    if (message === undefined) {
       return failure(undefined, 400, PARSE_ERROR, "Send one JSON-RPC message.");
     }
     if (

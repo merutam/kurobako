@@ -220,6 +220,39 @@ test("every page leads to the same for a program", async ({ page }) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/f-1280-home.png` });
 });
 
+test("on a desktop, a page's title and its links are on the line of the side's name", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const box = `line-${Date.now().toString(36)}`;
+  await page.request.post(`${SITE}/${box}`, {
+    headers: { "Content-Type": "text/plain" },
+    data: "x",
+  });
+  const share = (await (await page.request.post(`${SITE}/${box}/1/s`)).text()).trim();
+  const middle = async (selector: string) => {
+    const place = await page.locator(selector).first().boundingBox();
+    return place ? place.y + place.height / 2 : Number.NaN;
+  };
+  for (const [path, ...parts] of [
+    ["/#about", ".formats a"],
+    [`/${box}`, "h1", ".formats a"],
+    [new URL(share).pathname, "h1", ".formats a"],
+    [`/${box}.log`, "h1", ".formats a"],
+    ["/.protocol", "h1", ".formats a"],
+    ["/.share", "h1"],
+    ["/.admin", "h1"],
+  ] as [string, ...string[]][]) {
+    await page.goto(`${SITE}${path}`);
+    await expect(page.locator(".side .mark"), path).toBeVisible();
+    for (const part of parts) {
+      await expect(page.locator(part).first(), path).toBeVisible();
+      const off = Math.abs((await middle(part)) - (await middle(".side .mark")));
+      expect(off, `${part} of ${path}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("on a phone, what one presses on a short page is by the thumb", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   const box = `low-${Date.now().toString(36)}`;

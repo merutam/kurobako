@@ -14,7 +14,7 @@ type Look = {
 };
 
 const classOf = ({ main, wide, danger, round }: Look) =>
-  [css.button, main && css.main, wide && css.wide, danger && css.danger, round && css.round]
+  ["button", main && "primary", wide && css.wide, danger && css.danger, round && css.round]
     .filter(Boolean)
     .join(" ");
 
@@ -54,7 +54,7 @@ export const FileButton = ({
   onFiles: (files: File[]) => void;
   children: ComponentChildren;
 }) => (
-  <label class={className ?? css.button} data-disabled={disabled ? "" : undefined}>
+  <label class={className ?? "button"} data-disabled={disabled ? "" : undefined}>
     {children}
     <input
       class={css.input}

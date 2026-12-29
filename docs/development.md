@@ -84,6 +84,10 @@ JSX. Bun and Cloudflare share everything but their adapters.
   paste, attach and write.
 - A shared link is a source like any other (`sources/shared.ts`), for reading
   only. A shared item's page has it as HTML first, to be read without a script.
+- What the server's pages and the app both draw has one stylesheet, with plain names:
+  a page's title and its links (`.titled`, `.formats`) in `app/layout.css`; buttons,
+  selects, ticks, errors and the ground of each kind of item in `app/controls.css`.
+  A component's module changes only what is different there.
 - `text.css`, only for the pages of words and forms, dresses plain tags inside
   `.text` alone, so that the side and the
   panels are the same on every page. Sizes come from the `--t-*` of `tokens.css`.

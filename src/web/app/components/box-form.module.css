@@ -35,20 +35,8 @@
   }
 }
 .encrypted {
-  display: flex;
   flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--hit);
   padding: 0 4px;
-
-  & input {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    accent-color: var(--acc);
-  }
 }
 /* Two lines, whatever it says. */
 .about {

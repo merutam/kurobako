@@ -71,7 +71,7 @@ export const BoxForm = ({
         {!wayOut && open}
       </div>
       <div class={css.line}>
-        <label class={css.encrypted}>
+        <label class={`check ${css.encrypted}`}>
           <input
             type="checkbox"
             checked={encrypted}

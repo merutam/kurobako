@@ -23,7 +23,7 @@ const tilesOf = ({ basePath, version }: SiteView, config: AppConfig): Tile[] => 
       text: "A new name makes a new box. Who knows it can open it.",
     },
     {
-      kind: "file",
+      kind: "pdf",
       title: `${config.maxItems} items`,
       text: `Up to ${formatBytes(config.maxFileBytes)} each, ${lasting}.`,
     },
@@ -107,7 +107,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
           </p>
         </noscript>
         <ul class="wall">
-          <li class="wide">
+          <li class="kind wide">
             <p>
               <strong>Online clipboard</strong>
               {ABOUT}
@@ -121,7 +121,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
               </>
             );
             return (
-              <li class={kind}>
+              <li class="kind" data-kind={kind}>
                 {href ? (
                   <a href={href} {...(/^https:/.test(href) ? OUTSIDE : {})}>
                     {inside}

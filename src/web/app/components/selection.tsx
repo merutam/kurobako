@@ -43,7 +43,7 @@ export const Selection = ({
   };
   return (
     <section class={css.selection} aria-label="Selection">
-      <p role={error ? "alert" : "status"} class={error ? css.error : undefined}>
+      <p role={error ? "alert" : "status"} class={error ? "error" : undefined}>
         {error ?? `${chosen.length} selected`}
       </p>
       <div>

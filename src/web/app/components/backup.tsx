@@ -6,6 +6,7 @@ import { useTask } from "../hooks/use-task";
 import type { Abilities, Listing } from "../sources/source";
 import css from "./box-settings.module.css";
 import { Panel } from "./panel";
+import { Problem } from "./problem";
 import { FileRow, LinkRow, Rows } from "./row";
 
 /** The box as files: out, and back in. */
@@ -44,7 +45,7 @@ export const Backup = ({
           Items as JSON
         </LinkRow>
       </Rows>
-      {(error ?? said) && <p role={error ? "alert" : "status"}>{error ?? said}</p>}
+      {error ? <Problem>{error}</Problem> : said && <p role="status">{said}</p>}
     </Panel>
   );
 };

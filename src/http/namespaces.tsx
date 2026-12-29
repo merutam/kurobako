@@ -20,7 +20,16 @@ import { SEALED_PATH } from "../domain/routing";
 import { BoxPage, type ListedItem } from "../web/server/box";
 import { renderPage } from "../web/server/components/layout";
 import { LogPage } from "../web/server/log";
-import { type Api, type AppContext, type AppEnv, jsonError, readLimited } from "./context";
+import {
+  type Api,
+  type AppContext,
+  type AppEnv,
+  declaredSize,
+  jsonError,
+  jsonOf,
+  readLimited,
+  requestedLimit,
+} from "./context";
 import { itemsMarkdown } from "./items-markdown";
 
 const MAX_PUSH_BODY_BYTES = 4_000;
@@ -86,9 +95,6 @@ export const namespaceRoutes = (
     config,
     siteView,
   } = api;
-  /** Checked before reading, so a full instance refuses without taking the body. */
-  const declaredSize = (c: AppContext) => Number(c.req.header("content-length")) || 0;
-
   for (const space of SPACES) {
     const { prefix, at } = space;
     const { resolve, inNamespace } = namespaceOf(space);
@@ -121,12 +127,9 @@ export const namespaceRoutes = (
         // A missing namespace answers the same, so this counts as a miss.
         if (!items.length) c.set("miss", true);
         const shape = c.req.query("summary") === undefined ? publicItem : summaryItem;
-        const limit = c.req.query("limit");
-        if (limit !== undefined && !/^[1-9]\d{0,5}$/.test(limit)) {
-          return jsonError(c, 400, "limit must be a positive whole number.");
-        }
-        const shown = limit === undefined ? items : items.slice(0, Number(limit));
-        return c.json(shown.map((item) => shape(item)));
+        const limit = requestedLimit(c);
+        if (limit instanceof Response) return limit;
+        return c.json(items.slice(0, limit).map((item) => shape(item)));
       }),
     );
 
@@ -164,12 +167,8 @@ export const namespaceRoutes = (
         if (!config.push) return jsonError(c, 404, "This server sends no notifications.");
         const bytes = await readLimited(c, MAX_PUSH_BODY_BYTES);
         if (!bytes) return jsonError(c, 413, `The limit is ${MAX_PUSH_BODY_BYTES} bytes.`);
-        let body: unknown;
-        try {
-          body = JSON.parse(new TextDecoder().decode(bytes));
-        } catch {
-          return jsonError(c, 400, "Send the subscription as JSON.");
-        }
+        const body = jsonOf(bytes);
+        if (body === undefined) return jsonError(c, 400, "Send the subscription as JSON.");
         if (c.req.query("off") !== undefined) {
           const endpoint = (body as { endpoint?: unknown })?.endpoint;
           if (typeof endpoint !== "string") return jsonError(c, 400, "Send its endpoint.");

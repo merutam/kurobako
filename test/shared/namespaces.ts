@@ -624,6 +624,27 @@ export const namespacesTests = (harness: Harness, tools: Tools) => {
       expect(await storedFiles(`sealed/${space.id}/`)).toHaveLength(1);
     });
 
+    test("lets one of several edits made at once to a version through", async () => {
+      const ns = fresh();
+      const item = await sendText(ns, "before").then((sent) => sent.json() as Promise<Item>);
+      const edits = await Promise.all(
+        Array.from({ length: 8 }, (_, index) =>
+          call(`/${ns}/${item.id}/e`, {
+            method: "POST",
+            headers: {
+              "content-type": "text/plain",
+              "if-match": JSON.stringify(item.createdAt),
+            },
+            body: `edit ${index}`,
+          }),
+        ),
+      );
+      const texts = await Promise.all(edits.map((edit) => edit.text()));
+      expect(edits.map(({ status }) => status).sort()).toEqual([200, ...Array(7).fill(412)]);
+      const kept = JSON.parse(defined(texts[edits.findIndex(({ ok }) => ok)], "the edit")) as Item;
+      expect((await json<Item[]>(`/${ns}.json`)).map(({ text }) => text)).toEqual([kept.text]);
+    });
+
     test("finds items by position, ID or name", async () => {
       const ns = fresh();
       const upload = (name: string, body: string) =>

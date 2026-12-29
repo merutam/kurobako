@@ -9,33 +9,6 @@
   align-items: center;
   overflow: hidden;
   border-radius: var(--r-md);
-  background: var(--kind-text);
-  color: var(--on-kind);
-}
-.text {
-  background: var(--kind-text);
-}
-.link {
-  background: var(--kind-link);
-}
-.image {
-  background: var(--kind-image);
-}
-.audio {
-  background: var(--kind-audio);
-}
-.video {
-  background: var(--kind-video);
-}
-.pdf {
-  background: var(--kind-pdf);
-}
-.file {
-  background: var(--kind-file);
-}
-.once {
-  background: var(--fill-more);
-  color: var(--ink);
 }
 /* All of the tile answers, under its age and its menu. */
 .act {
@@ -77,7 +50,7 @@
   line-height: 1.35;
   mask-image: linear-gradient(#000 calc(11em - 32px), transparent 11em);
 }
-.link .label {
+.tile[data-kind="link"] .label {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

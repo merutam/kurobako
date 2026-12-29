@@ -31,6 +31,20 @@
   grid-auto-rows: minmax(120px, auto);
   gap: var(--gap);
 }
+/* The name of a page, with Koma beside it on a phone, and where the page is for a program. On a
+   desktop all of it is on the line of the side's own name (components/brand.tsx), on every page. */
+.titled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: var(--hit-small);
+}
+h1 {
+  font-size: var(--t-name);
+  font-weight: 700;
+  line-height: 1.2;
+}
 /* The same page for a program: small, and still 40px to press. */
 .formats {
   display: flex;
@@ -97,7 +111,7 @@
     padding: 0 var(--gutter);
   }
   .top {
-    padding: 28px 0 12px;
+    padding: var(--above) 0 12px;
   }
   .main {
     padding: 0 0 48px;

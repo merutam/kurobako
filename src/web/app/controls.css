@@ -1,0 +1,110 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Kurobako contributors */
+
+/* What the server's pages and the app both draw, once for the two: hence plain names. A component's
+   own module, which comes after, changes only what is different there. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--hit);
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--fill-more);
+  }
+  &:active {
+    transform: scale(0.97);
+  }
+  &:disabled,
+  &[data-disabled] {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:has(:focus-visible) {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+  }
+  /* The one thing a screen is for. */
+  &.primary {
+    background: var(--acc);
+    color: var(--on);
+  }
+}
+/* Its arrow is inside. */
+.select {
+  height: var(--hit);
+  padding: 0 40px 0 18px;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background:
+    var(--fill)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 16px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  & option {
+    background: var(--bg);
+    color: var(--ink);
+  }
+}
+/* A box to tick, and what it says. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--hit);
+
+  & input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--acc);
+  }
+}
+.error {
+  color: var(--danger);
+}
+/* The ground of an item, by what it is (lib/item.ts). */
+.kind {
+  background: var(--kind-text);
+  color: var(--on-kind);
+
+  &[data-kind="link"] {
+    background: var(--kind-link);
+  }
+  &[data-kind="image"] {
+    background: var(--kind-image);
+  }
+  &[data-kind="audio"] {
+    background: var(--kind-audio);
+  }
+  &[data-kind="video"] {
+    background: var(--kind-video);
+  }
+  &[data-kind="pdf"] {
+    background: var(--kind-pdf);
+  }
+  &[data-kind="file"] {
+    background: var(--kind-file);
+  }
+  &[data-kind="once"] {
+    background: var(--fill-more);
+    color: var(--ink);
+  }
+}

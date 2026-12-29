@@ -55,11 +55,37 @@ export const readLimited = async (c: AppContext, limit: number): Promise<Uint8Ar
   return bytes;
 };
 
+/** undefined when it is not JSON, which never is by itself. */
+export const jsonOf = (bytes: Uint8Array): unknown => {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return undefined;
+  }
+};
+
+/** Checked before reading, so a full instance refuses without taking the body. */
+export const declaredSize = (c: AppContext) => Number(c.req.header("content-length")) || 0;
+
+/** The version an edit is of, from its strong If-Match; null without one. */
+export const editedVersion = (c: AppContext) =>
+  /^"([^"\\]+)"$/.exec(c.req.header("if-match")?.trim() ?? "")?.[1] ?? null;
+
 export const jsonError = (
   c: AppContext,
   status: 400 | 401 | 403 | 404 | 409 | 411 | 412 | 413 | 415 | 426 | 429 | 500 | 503 | 507,
   error: string,
 ) => c.json({ error }, status);
+
+/** How many items a list is asked for; undefined for all of them. */
+export const requestedLimit = (c: AppContext): number | undefined | Response => {
+  const limit = c.req.query("limit");
+  if (limit === undefined) return undefined;
+  if (!/^[1-9]\d{0,5}$/.test(limit)) {
+    return jsonError(c, 400, "limit must be a positive whole number.");
+  }
+  return Number(limit);
+};
 
 const TOO_MANY_SENDS = "Too many sends from this address. Try again in a minute.";
 

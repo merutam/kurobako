@@ -5,6 +5,7 @@
 import "../fonts.css";
 import "../tokens.css";
 import "../layout.css";
+import "../controls.css";
 import "../pages.css";
 import { drawSide } from "../side";
 

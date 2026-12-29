@@ -13,7 +13,7 @@
 }
 @media (min-width: 700px) {
   .text {
-    padding-top: 28px;
+    padding-top: var(--above);
   }
 }
 @media (min-width: 1100px) {
@@ -61,11 +61,6 @@
 }
 
 /* Words. */
-.text :where(h1) {
-  font-size: var(--t-name);
-  font-weight: 700;
-  line-height: 1.2;
-}
 .text :where(h2) {
   margin: 40px 0 12px;
   font-size: var(--t-xl);
@@ -185,50 +180,12 @@
 }
 
 /* Forms, and the admin's page. */
-.text :where(button, .button) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--hit);
-  padding: 0 20px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--fill);
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-}
-.text :where(button:hover, .button:hover) {
-  background: var(--fill-more);
-}
-.text :where(button:disabled) {
-  opacity: 0.45;
-  cursor: default;
-}
-.text .primary {
-  background: var(--acc);
-  color: var(--on);
-}
-.text :where(input:not([type="hidden"]), select) {
+.text :where(input:not([type="hidden"])) {
   height: var(--hit);
   padding: 0 18px;
   border: 0;
   border-radius: 999px;
   background: var(--fill);
-}
-/* Its arrow is inside, as in the app's own (components/send-options.module.css). */
-.text :where(select) {
-  padding-right: 40px;
-  appearance: none;
-  background:
-    var(--fill)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")
-    no-repeat right 14px center / 16px;
-  cursor: pointer;
-}
-.text :where(option) {
-  background: var(--bg);
-  color: var(--ink);
 }
 /* A button and how it goes by itself: one thing, in two parts. */
 .text .joined {
@@ -294,9 +251,6 @@
   margin: 8px 0;
   color: var(--mute);
   font-size: var(--t-sm);
-}
-.error {
-  color: var(--danger);
 }
 .floating {
   position: sticky;

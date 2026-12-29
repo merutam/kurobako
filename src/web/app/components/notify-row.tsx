@@ -4,6 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { useTask } from "../hooks/use-task";
 import type { Abilities } from "../sources/source";
+import { Problem } from "./problem";
 import { Row } from "./row";
 
 export const NotifyRow = ({ follow }: { follow: NonNullable<Abilities["follow"]> }) => {
@@ -27,7 +28,7 @@ export const NotifyRow = ({ follow }: { follow: NonNullable<Abilities["follow"]>
       >
         Notify this device
       </Row>
-      {error && <p role="alert">{error}</p>}
+      {error && <Problem>{error}</Problem>}
     </>
   );
 };

@@ -15,7 +15,9 @@ import {
   type AppContext,
   type AppEnv,
   jsonError,
+  jsonOf,
   readLimited,
+  requestedLimit,
   writeVerifier,
 } from "./context";
 import { itemsMarkdown } from "./items-markdown";
@@ -53,12 +55,8 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
         if (refused) return refused;
         const bytes = await readLimited(c, MAX_VIEW_BODY);
         if (!bytes) return jsonError(c, 413, "View index is too large.");
-        let body: unknown;
-        try {
-          body = JSON.parse(new TextDecoder().decode(bytes));
-        } catch {
-          return jsonError(c, 400, "Invalid view JSON.");
-        }
+        const body = jsonOf(bytes);
+        if (body === undefined) return jsonError(c, 400, "Invalid view JSON.");
         const request = parseViewRequest(body);
         if (!request) return jsonError(c, 400, "Invalid view entries.");
         const view = await namespace(ref).createView(
@@ -85,13 +83,11 @@ export const viewRoutes = (api: Api, { serveItem }: ReturnType<typeof createCont
   /** The same shape as a namespace's, so clients read both alike. */
   app.get(`${VIEW_PATH}/:token{[^/.]+\\.json}`, async (c) => {
     c.header("Cache-Control", "no-store");
-    const limit = c.req.query("limit");
-    if (limit !== undefined && !/^[1-9]\d{0,5}$/.test(limit)) {
-      return jsonError(c, 400, "limit must be a positive whole number.");
-    }
+    const limit = requestedLimit(c);
+    if (limit instanceof Response) return limit;
     const view = await views.describe(c.req.param("token").slice(0, -".json".length), visit(c), {
       summary: c.req.query("summary") !== undefined,
-      limit: limit === undefined ? undefined : Number(limit),
+      limit,
     });
     if (!view) return jsonError(c, 404, "Shared view not found.");
     c.header("X-View-Active", String(view.active));

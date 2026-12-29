@@ -91,11 +91,7 @@ const renderOverview = (overview) => {
   logsLink.replaceChildren(
     ...(overview.logsUrl
       ? [
-          h(
-            "a",
-            { class: "external-link", href: overview.logsUrl, target: "_blank", rel: "noopener" },
-            "Open logs",
-          ),
+          h("a", { href: overview.logsUrl, target: "_blank", rel: "noopener" }, "Open logs"),
           ` on ${new URL(overview.logsUrl).hostname}`,
         ]
       : [overview.logsHint ?? ""]),
@@ -156,13 +152,13 @@ const renderPager = (page) => {
   };
   const back = h(
     "button",
-    { type: "button", "aria-label": "Previous page", disabled: page.offset === 0 },
+    { type: "button", class: "button", "aria-label": "Previous page", disabled: page.offset === 0 },
     "«",
   );
   back.addEventListener("click", () => go(page.offset - page.limit));
   const forward = h(
     "button",
-    { type: "button", "aria-label": "Next page", disabled: last >= page.total },
+    { type: "button", class: "button", "aria-label": "Next page", disabled: last >= page.total },
     "»",
   );
   forward.addEventListener("click", () => go(page.offset + page.limit));

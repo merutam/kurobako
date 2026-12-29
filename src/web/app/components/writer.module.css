@@ -5,6 +5,11 @@
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
+
+  /* Between the text and its options. */
+  & > [role="alert"] {
+    margin: 0 0 12px;
+  }
 }
 .field {
   flex: 1;
@@ -26,7 +31,6 @@
     height: 96px;
     overflow: hidden;
     border-radius: var(--r-sm);
-    color: var(--on-kind);
   }
   & img {
     width: 100%;
@@ -72,10 +76,6 @@
   text-align: right;
 }
 .over {
-  color: var(--danger);
-}
-.error {
-  margin-bottom: 12px;
   color: var(--danger);
 }
 @media (min-width: 700px) {

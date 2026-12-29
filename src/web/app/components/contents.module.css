@@ -7,39 +7,12 @@
   overflow-y: auto;
   padding: 16px;
   border-radius: var(--r-md);
-  color: var(--on-kind);
 }
 .text {
-  background: none;
   font-size: var(--t-lg);
   line-height: 1.4;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-.contents.text {
-  background: var(--kind-text);
-}
-.contents.link {
-  background: var(--kind-link);
-}
-.contents.image {
-  background: var(--kind-image);
-}
-.contents.audio {
-  background: var(--kind-audio);
-}
-.contents.video {
-  background: var(--kind-video);
-}
-.contents.pdf {
-  background: var(--kind-pdf);
-}
-.contents.file {
-  background: var(--kind-file);
-}
-.contents.once {
-  background: var(--fill-more);
-  color: var(--ink);
 }
 /* A picture gives up height before its window scrolls (Panel's `fits`), and never scrolls itself. */
 .contents.whole {

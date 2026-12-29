@@ -6,10 +6,6 @@
   color: var(--mute);
   font-size: var(--t-sm);
 }
-.error {
-  margin-top: 8px;
-  color: var(--danger);
-}
 /* On a page of its own there is room for all of it. */
 .page {
   max-width: 760px;

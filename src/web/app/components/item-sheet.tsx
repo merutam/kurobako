@@ -14,6 +14,7 @@ import { Contents } from "./contents";
 import { ItemActions } from "./item-actions";
 import css from "./item-sheet.module.css";
 import { Panel } from "./panel";
+import { Problem } from "./problem";
 
 const plays = ({ mime = "" }: Item) => /^(video|audio)\//.test(mime);
 
@@ -151,11 +152,7 @@ export const ItemSheet = ({
           onRemoved={onClose}
         />
       )}
-      {(error ?? loaded.error) && (
-        <p class={css.error} role="alert">
-          {error ?? loaded.error}
-        </p>
-      )}
+      {(error ?? loaded.error) && <Problem>{error ?? loaded.error}</Problem>}
     </>
   );
   if (page) {

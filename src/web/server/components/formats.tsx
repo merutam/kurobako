@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-export type FormatLinks = { json?: string; md?: string };
+import { FORMATS } from "../../client/shared/formats.js";
 
-const NAMES = { json: "JSON", md: "Markdown" } as const;
+export type FormatLinks = { json?: string; md?: string };
 
 /**
  * Where the same page is for a program, beside its title: on every page that has one, so that who
@@ -11,9 +11,9 @@ const NAMES = { json: "JSON", md: "Markdown" } as const;
  */
 export const Formats = ({ links }: { links: FormatLinks }) => (
   <p class="formats">
-    {(["json", "md"] as const).map((format) =>
+    {FORMATS.map(([format, title]) =>
       links[format] ? (
-        <a href={links[format]} title={`This page as ${NAMES[format]}`}>
+        <a href={links[format]} title={title}>
           .{format}
         </a>
       ) : null,

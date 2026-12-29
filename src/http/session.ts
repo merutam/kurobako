@@ -7,7 +7,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Context } from "hono";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { clientKey } from "../domain/visits";
-import { type Api, type AppContext, jsonError, readLimited } from "./context";
+import { type Api, type AppContext, jsonError, jsonOf, readLimited } from "./context";
 
 /** Equal-length digests, so timing reveals nothing. */
 const sameSecret = (a: string, b: string) =>
@@ -41,12 +41,8 @@ const MAX_LOGIN_BYTES = 4_096;
 const parseLogin = (bytes: Uint8Array | null, form: boolean): { key?: unknown; next?: unknown } => {
   if (!bytes) return {};
   if (form) return Object.fromEntries(new URLSearchParams(new TextDecoder().decode(bytes)));
-  try {
-    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    return typeof body === "object" && body !== null ? (body as { key?: unknown }) : {};
-  } catch {
-    return {};
-  }
+  const body = jsonOf(bytes);
+  return typeof body === "object" && body !== null ? (body as { key?: unknown }) : {};
 };
 
 export type SessionCookie = {

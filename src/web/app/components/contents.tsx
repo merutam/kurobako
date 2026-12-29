@@ -27,7 +27,12 @@ export const Contents = ({
 }) => {
   const { text = label, image, video, audio, file, note } = value;
   return (
-    <div class={`${css.contents} ${css[kind]} ${image || video ? css.whole : ""}`}>
+    <div
+      class={["kind", css.contents, kind === "text" && css.text, (image || video) && css.whole]
+        .filter(Boolean)
+        .join(" ")}
+      data-kind={kind}
+    >
       {image ? (
         <img class={css.media} src={image} alt={label} />
       ) : audio && item ? (

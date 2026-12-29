@@ -104,6 +104,8 @@
 @media (min-width: 700px) {
   :root {
     --gutter: 32px;
+    /* Over a page's title: its middle is then that of the name in the side (layout.css). */
+    --above: 22px;
   }
 }
 

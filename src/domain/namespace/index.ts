@@ -133,6 +133,9 @@ export interface NamespaceHost {
   sendPush(target: PushTarget, message: PushMessage): Promise<PushResult>;
 }
 
+/** What an edit came to; null where there is nothing. */
+type Edited = { item: StoredItem } | { error: string; conflict?: true } | null;
+
 /** It exists from its first item and deletes all its storage once empty for a while. */
 export class NamespaceCore {
   /** A cleanup drops the tables. */
@@ -212,6 +215,12 @@ export class NamespaceCore {
   private async assertWrite(ref: NamespaceRef, verifier: string | null): Promise<void> {
     if ((await this.checkWrite(ref, verifier)) === "ok" || ref.space === "plain") return;
     throw new DomainError("write_denied", 403, "Write access denied.");
+  }
+
+  /** For a call that does not say which namespace this is. */
+  private async assertOwnWrite(verifier: string | null): Promise<void> {
+    const own = this.ref();
+    if (own) await this.assertWrite(own, verifier);
   }
 
   /** The admin restores the whole instance; anyone else needs write access. */
@@ -766,7 +775,6 @@ export class NamespaceCore {
     return { restored, skipped };
   }
 
-  /** A burn-after-reading text is deleted by this read. */
   /**
    * What a download needs in one call: an inline text, read (and claimed if
    * limited), or an object item, only looked at: its bytes are claimed with
@@ -785,17 +793,16 @@ export class NamespaceCore {
     if (!spend && readLimitedItem(item)) return { limited: item };
     if (hasObject(item)) return { object: item };
     if (item.kind !== "text") return null;
-    const text = this.claimText(item);
-    if (readLimitedItem(item)) await this.changed();
-    return { text };
+    if (this.spend(item)) await this.changed();
+    return { text: item };
   }
 
-  private claimText(item: InlineTextItem): InlineTextItem {
-    if (readLimitedItem(item)) {
-      if (!lastRead(item)) this.queue.update({ ...item, readsLeft: (item.readsLeft ?? 1) - 1 });
-      else this.queue.remove(item.id);
-    }
-    return item;
+  /** Takes one of its reads, and it with the last one. Whether it had them counted. */
+  private spend(item: StoredItem): boolean {
+    if (!readLimitedItem(item)) return false;
+    if (!lastRead(item)) this.queue.update({ ...item, readsLeft: (item.readsLeft ?? 1) - 1 });
+    else this.queue.remove(item.id);
+    return true;
   }
 
   /** Removed before any await, so no second reader can claim it; the caller deletes the file. */
@@ -808,11 +815,7 @@ export class NamespaceCore {
     await this.enter(visit);
     const item = this.queue.find(ref);
     if (!item || !hasObject(item) || (object !== undefined && item.object !== object)) return null;
-    if (readLimitedItem(item)) {
-      if (!lastRead(item)) this.queue.update({ ...item, readsLeft: (item.readsLeft ?? 1) - 1 });
-      else this.queue.remove(item.id);
-      await this.changed();
-    }
+    if (this.spend(item)) await this.changed();
     return item;
   }
 
@@ -843,22 +846,32 @@ export class NamespaceCore {
     return item ? { item, position: this.queue.position(item.id) } : null;
   }
 
+  /**
+   * The item an edit is of, if it is still the version the client saw. Not async: with an await
+   * between this and the update, two edits of one version could both go through.
+   */
+  private findVersion(ref: ItemRef, expected: string | null): Edited {
+    const item = this.queue.find(ref);
+    if (!item) return null;
+    if (expected !== null && expected !== (item.updatedAt ?? item.createdAt)) {
+      return { error: "It changed since you opened it: open it again.", conflict: true };
+    }
+    return { item };
+  }
+
   async rename(
     ref: ItemRef,
     change: Rename,
     expected: string | null,
     visit?: AccessEvent,
     verifier: string | null = null,
-  ): Promise<{ item: StoredItem } | { error: string; conflict?: true } | null> {
+  ): Promise<Edited> {
     if (!this.exists()) return null;
     await this.enter(visit);
-    const own = this.ref();
-    if (own) await this.assertWrite(own, verifier);
-    const item = this.queue.find(ref);
-    if (!item) return null;
-    if (expected !== null && expected !== (item.updatedAt ?? item.createdAt)) {
-      return { error: "It changed since you opened it: open it again.", conflict: true };
-    }
+    await this.assertOwnWrite(verifier);
+    const found = this.findVersion(ref, expected);
+    if (!found || "error" in found) return found;
+    const { item } = found;
     const renamed = renamedItem(item, change);
     if ("error" in renamed) return renamed;
     const updated = { ...renamed, updatedAt: this.nextUpdate(item) };
@@ -870,8 +883,7 @@ export class NamespaceCore {
   /** `expected` is the version the client saw, so concurrent edits never overwrite each other. */
   async replace(...args: Parameters<NamespaceCore["replaceUnbudgeted"]>) {
     if (!this.exists()) return null;
-    const own = this.ref();
-    if (own) await this.assertWrite(own, args[4] ?? null);
+    await this.assertOwnWrite(args[4] ?? null);
     return this.withStorageBudget(args[1].size, () => this.replaceUnbudgeted(...args));
   }
 
@@ -881,16 +893,13 @@ export class NamespaceCore {
     expected: string,
     visit?: AccessEvent,
     verifier: string | null = null,
-  ): Promise<{ item: StoredItem } | { error: string; conflict?: true } | null> {
+  ): Promise<Edited> {
     if (!this.exists()) return null;
     await this.enter(visit);
-    const own = this.ref();
-    if (own) await this.assertWrite(own, verifier);
-    const item = this.queue.find(ref);
-    if (!item) return null;
-    if (expected !== (item.updatedAt ?? item.createdAt)) {
-      return { error: "It changed since you opened it: open it again.", conflict: true };
-    }
+    await this.assertOwnWrite(verifier);
+    const found = this.findVersion(ref, expected);
+    if (!found || "error" in found) return found;
+    const { item } = found;
     const replaced = replacedItem(item, input, this.nextUpdate(item));
     if ("error" in replaced) return replaced;
     this.queue.update(replaced);

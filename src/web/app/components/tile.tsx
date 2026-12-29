@@ -66,7 +66,8 @@ export const Tile = ({
   };
   return (
     <li
-      class={`${css.tile} ${css[kind]} ${chosen ? css.chosen : ""}`}
+      class={`kind ${css.tile} ${chosen ? css.chosen : ""}`}
+      data-kind={kind}
       onPointerDownCapture={({ pointerType }) => {
         byTouch.current = pointerType !== "mouse";
       }}

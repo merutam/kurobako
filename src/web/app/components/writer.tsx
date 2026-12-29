@@ -10,9 +10,9 @@ import { Button, FileButton } from "./button";
 import { Icon } from "./icon";
 import { Keys } from "./keys";
 import { Panel } from "./panel";
+import { Problem } from "./problem";
 import { SendOptions } from "./send-options";
 import { loadEditor, TextField } from "./text-field";
-import tile from "./tile.module.css";
 import css from "./writer.module.css";
 
 export type Draft = {
@@ -39,7 +39,7 @@ const Attached = ({ file, onRemove }: { file: File; onRemove: () => void }) => {
   const shown = picture && !broken;
   return (
     // The color it will have in the box; not under a picture, where it would flash until it is drawn.
-    <li class={shown ? css.picture : tile[kindOf(file)]}>
+    <li class={shown ? css.picture : "kind"} data-kind={kindOf(file)}>
       {shown ? (
         // Some kinds, as a phone's HEIC, no browser may draw: then its name.
         <img src={picture} alt={file.name} onError={() => setBroken(true)} />
@@ -172,11 +172,7 @@ export const Writer = ({
             ))}
           </ul>
         )}
-        {error && (
-          <p class={css.error} role="alert">
-            {error}
-          </p>
-        )}
+        {error && <Problem>{error}</Problem>}
         {limits && (
           <SendOptions
             value={settings}

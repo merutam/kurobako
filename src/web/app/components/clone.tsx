@@ -8,6 +8,7 @@ import type { Abilities, Cloned } from "../sources/source";
 import { BoxPanel } from "./box-panel";
 import css from "./box-settings.module.css";
 import { Button } from "./button";
+import { Problem } from "./problem";
 
 const told = ({ copied, skipped }: Cloned) => `${copied} copied, ${skipped} skipped`;
 
@@ -47,7 +48,7 @@ export const Clone = ({
     >
       <p class={css.about}>Copies what is here now. What changes later does not follow.</p>
       {limited && (
-        <label class={css.check}>
+        <label class="check">
           <input
             type="checkbox"
             checked={spends}
@@ -58,9 +59,9 @@ export const Clone = ({
       )}
       {busy && <p role="status">Copying: {told(done)}</p>}
       {error && (
-        <p role="alert">
+        <Problem>
           Stopped: {told(done)}. {error}
-        </p>
+        </Problem>
       )}
       {into && (
         <>

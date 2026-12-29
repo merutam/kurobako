@@ -33,22 +33,8 @@ html {
   white-space: pre-wrap;
 }
 
-/* A page's title, with Koma beside it on a phone. */
-.titled {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
-}
 .text .titled {
   margin-bottom: 8px;
-}
-
-/* The name of a page whose .main the app draws. */
-.top h1 {
-  font-size: var(--t-name);
-  font-weight: 700;
-  line-height: 1.2;
 }
 
 /* Home: a box whose items say what Kurobako is. */
@@ -74,23 +60,12 @@ html {
   & li {
     overflow: hidden;
     border-radius: var(--r-md);
-    background: var(--kind-text);
-    color: var(--on-kind);
     font-size: var(--t-sm);
     line-height: 1.4;
 
     &.wide {
       grid-column: span 2;
       font-size: var(--t-md);
-    }
-    &.link {
-      background: var(--kind-link);
-    }
-    &.image {
-      background: var(--kind-image);
-    }
-    &.file {
-      background: var(--kind-pdf);
     }
     & > * {
       display: block;
@@ -112,15 +87,6 @@ html {
   }
 }
 @media (max-width: 699.98px) {
-  /* By the thumb, as on the wall. */
-  .shared {
-    display: flex;
-    flex-direction: column;
-
-    & > * {
-      margin-top: auto;
-    }
-  }
   /* A few words and what to press: the title stays at the top. */
   .low {
     display: flex;
@@ -148,6 +114,15 @@ html {
       }
     }
   }
+  /* By the thumb, as on the wall. */
+  .main.shared {
+    display: flex;
+    flex-direction: column;
+
+    & > * {
+      margin-top: auto;
+    }
+  }
   /* Nothing to do there yet. */
   .side[data-locked] {
     display: none;
@@ -165,9 +140,6 @@ html {
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-  .home .top {
-    padding: 14px 0 4px;
   }
   .wall {
     margin-top: 0;

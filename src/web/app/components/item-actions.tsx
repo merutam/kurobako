@@ -8,6 +8,7 @@ import { isFile, show } from "../lib/item";
 import type { Abilities, Item } from "../sources/source";
 import css from "./item-actions.module.css";
 import { LinkCard } from "./link-card";
+import { Problem } from "./problem";
 import { RenameForm } from "./rename-form";
 import { LinkRow, Row, Rows } from "./row";
 
@@ -106,11 +107,7 @@ export const ItemActions = ({
           </Row>
         )}
       </Rows>
-      {error && (
-        <p class={css.error} role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Problem>{error}</Problem>}
     </>
   );
 };

@@ -29,10 +29,10 @@ export const LimitedPage = ({
           <p>It opens {times}, and is then deleted.</p>
           {/* A form, so that no browser fetches it ahead. */}
           <form class="toolbar" method="get" action={`${url}/c`}>
-            <button class="primary" type="submit">
+            <button class="button primary" type="submit">
               Open
             </button>
-            <button type="submit" formaction={`${url}/d`}>
+            <button class="button" type="submit" formaction={`${url}/d`}>
               Download
             </button>
           </form>

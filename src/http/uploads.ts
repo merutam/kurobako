@@ -81,6 +81,20 @@ const requestedReads = (c: AppContext): number | null | Response => {
   return count;
 };
 
+/** How long a send lasts, and how many times it opens. */
+const requestedLife = (c: AppContext, itemTtlMs: number) => {
+  const expiresIn = requestedExpiry(c, itemTtlMs);
+  if (expiresIn instanceof Response) return expiresIn;
+  const reads = requestedReads(c);
+  return reads instanceof Response ? reads : { expiresIn, reads };
+};
+
+const sentAsText = (c: AppContext) =>
+  TEXT_TYPES.has((c.req.header("content-type") || "").split(";", 1)[0]?.trim().toLowerCase() ?? "");
+
+/** A text's name is all of what was given, not what follows its last slash. */
+const textNameOf = (name: string) => safeFileName(name.replace(/[\\/]/g, "-"));
+
 const streamedBody = async (c: AppContext, limit: number): Promise<Upload | Response> => {
   const size = Number(c.req.header("content-length") ?? Number.NaN);
   if (size === 0 || !c.req.raw.body) return jsonError(c, 400, "The content is empty.");
@@ -90,6 +104,18 @@ const streamedBody = async (c: AppContext, limit: number): Promise<Upload | Resp
   if (size > limit) return jsonError(c, 413, `The limit is ${limit} bytes.`);
   const { head, body } = await peek(c.req.raw.body, SIGNATURE_BYTES);
   return { body, size, head };
+};
+
+/** An encrypted item: the page already checked that its ciphertext (plus IV and tag) fits. */
+const sealedBody = async (c: AppContext, limit: number) => {
+  const metadata = c.req.header("x-sealed-metadata") ?? "";
+  if (!SEALED_METADATA_PATTERN.test(metadata)) {
+    return jsonError(c, 400, "Missing or invalid X-Sealed-Metadata header.");
+  }
+  const upload = await streamedBody(c, limit);
+  return upload instanceof Response
+    ? upload
+    : { upload, input: { kind: "sealed", metadata } as const };
 };
 
 const readBody = async (c: AppContext, limit: number) => {
@@ -165,6 +191,13 @@ const sentResponse = (c: AppContext, saved: Saved) =>
     ? c.json({ ...publicItem(saved.item), existing: true }, 200)
     : c.json(publicItem(saved.item), 201);
 
+/** What an edit or a new name came to. */
+export const editedResponse = (c: AppContext, result: ReplaceResult) => {
+  if (!result) return jsonError(c, 404, "Item not found.");
+  if ("error" in result) return jsonError(c, result.conflict ? 412 : 400, result.error);
+  return c.json(publicItem(result.item));
+};
+
 type Asked = { burn: boolean; expiresInSeconds: number | null };
 
 export const createUploads = (api: Api) => {
@@ -197,11 +230,45 @@ export const createUploads = (api: Api) => {
     verifier: await writeVerifier(c),
   });
 
+  /** Short, a text goes with its item; long, as an object beside it. */
+  const saveText = (
+    c: AppContext,
+    ref: NamespaceRef,
+    body: TextBody,
+    name: string | null,
+    options: SendOptions,
+  ): Promise<Saved> => {
+    if ("inline" in body) {
+      return items.save(ref, { ...body.inline, ...(name ? { name } : {}) }, options);
+    }
+    if (name) body.input.name = name;
+    return items.saveObject(ref, body.upload, body.input, options, defer(c), body.validate);
+  };
+  const putText = async (
+    c: AppContext,
+    ref: NamespaceRef,
+    item: ItemRef,
+    expected: string,
+    body: TextBody,
+  ): Promise<ReplaceResult> => {
+    const options = await editOptions(c);
+    return "inline" in body
+      ? items.replace(ref, item, expected, body.inline, options)
+      : items.replaceObject(
+          ref,
+          item,
+          expected,
+          body.upload,
+          body.input,
+          options,
+          defer(c),
+          body.validate,
+        );
+  };
+
   const uploadFile = async (c: AppContext, ref: NamespaceRef, filename: string | null) => {
-    const expiresIn = requestedExpiry(c, config.itemTtlMs);
-    if (expiresIn instanceof Response) return expiresIn;
-    const reads = requestedReads(c);
-    if (reads instanceof Response) return reads;
+    const life = requestedLife(c, config.itemTtlMs);
+    if (life instanceof Response) return life;
     const thumbhash = c.req.header("x-thumbhash");
     if (thumbhash !== undefined && !THUMBHASH_PATTERN.test(thumbhash)) {
       return jsonError(c, 400, "X-Thumbhash must be a ThumbHash in base64url.");
@@ -212,7 +279,7 @@ export const createUploads = (api: Api) => {
       ref,
       upload,
       { ...describePlainFile(upload, filename), thumbhash } as ObjectInput,
-      await sendOptions(c, expiresIn, reads),
+      await sendOptions(c, life.expiresIn, life.reads),
       defer(c),
     );
     record(c, "sentFile");
@@ -220,30 +287,22 @@ export const createUploads = (api: Api) => {
   };
 
   const uploadPlain = async (c: AppContext, ref: NamespaceRef) => {
-    const expiresIn = requestedExpiry(c, config.itemTtlMs);
-    if (expiresIn instanceof Response) return expiresIn;
-    const reads = requestedReads(c);
-    if (reads instanceof Response) return reads;
-    const contentType = (c.req.header("content-type") || "").split(";", 1)[0]?.trim().toLowerCase();
-    if (!TEXT_TYPES.has(contentType ?? "")) {
+    const life = requestedLife(c, config.itemTtlMs);
+    if (life instanceof Response) return life;
+    if (!sentAsText(c)) {
       return uploadFile(c, ref, decodeFilename(c.req.header("x-filename")));
     }
     const requestedName = decodeFilename(c.req.header("x-text-name"));
-    const name =
-      requestedName === null ? undefined : safeFileName(requestedName.replace(/[\\/]/g, "-"));
-    if (name && (burnRequested(c) || reads !== null)) {
+    const name = requestedName === null ? null : textNameOf(requestedName);
+    if (name && (burnRequested(c) || life.reads !== null)) {
       return jsonError(c, 400, "A limited-read text cannot have a public name.");
     }
 
     const body = await readTextBody(c, config);
     if (body instanceof Response) return body;
-    if (name && "input" in body) body.input.name = name;
     return refusingInvalidUtf8(c, async () => {
-      const options = await sendOptions(c, expiresIn, reads);
-      const saved: Saved =
-        "inline" in body
-          ? await items.save(ref, { ...body.inline, ...(name ? { name } : {}) }, options)
-          : await items.saveObject(ref, body.upload, body.input, options, defer(c), body.validate);
+      const options = await sendOptions(c, life.expiresIn, life.reads);
+      const saved = await saveText(c, ref, body, name, options);
       record(c, "sentText");
       return sentResponse(c, saved);
     });
@@ -264,12 +323,8 @@ export const createUploads = (api: Api) => {
   ): Promise<Saved> => {
     const body = textBodyOf(bytes, config.inlineTextBytes);
     const options = await askedOptions(c, asked);
-    const name =
-      asked.name && !asked.burn ? { name: safeFileName(asked.name.replace(/[\\/]/g, "-")) } : {};
-    const saved: Saved =
-      "inline" in body
-        ? await items.save(ref, { ...body.inline, ...name }, options)
-        : await items.saveObject(ref, body.upload, { ...body.input, ...name }, options, defer(c));
+    const name = asked.name && !asked.burn ? textNameOf(asked.name) : null;
+    const saved = await saveText(c, ref, body, name, options);
     record(c, "sentText");
     return saved;
   };
@@ -298,22 +353,15 @@ export const createUploads = (api: Api) => {
   };
 
   const uploadSealed = async (c: AppContext, ref: NamespaceRef) => {
-    const expiresIn = requestedExpiry(c, config.itemTtlMs);
-    if (expiresIn instanceof Response) return expiresIn;
-    const reads = requestedReads(c);
-    if (reads instanceof Response) return reads;
-    const metadata = c.req.header("x-sealed-metadata") ?? "";
-    if (!SEALED_METADATA_PATTERN.test(metadata)) {
-      return jsonError(c, 400, "Missing or invalid X-Sealed-Metadata header.");
-    }
-    // The browser already checked that the ciphertext (plus IV and tag) fits.
-    const upload = await streamedBody(c, config.maxFileBytes);
-    if (upload instanceof Response) return upload;
+    const life = requestedLife(c, config.itemTtlMs);
+    if (life instanceof Response) return life;
+    const body = await sealedBody(c, config.maxFileBytes);
+    if (body instanceof Response) return body;
     const saved = await items.saveObject(
       ref,
-      upload,
-      { kind: "sealed", metadata },
-      await sendOptions(c, expiresIn, reads),
+      body.upload,
+      body.input,
+      await sendOptions(c, life.expiresIn, life.reads),
       defer(c),
     );
     record(c, "sentEncrypted");
@@ -321,60 +369,40 @@ export const createUploads = (api: Api) => {
   };
 
   const editResponse = (c: AppContext, result: ReplaceResult) => {
-    if (!result) return jsonError(c, 404, "Item not found.");
-    if ("error" in result) return jsonError(c, result.conflict ? 412 : 400, result.error);
-    const kind = result.item.kind;
-    record(c, kind === "sealed" ? "sentEncrypted" : kind === "text" ? "sentText" : "sentFile");
-    return c.json(publicItem(result.item));
+    if (result && !("error" in result)) {
+      const { kind } = result.item;
+      record(c, kind === "sealed" ? "sentEncrypted" : kind === "text" ? "sentText" : "sentFile");
+    }
+    return editedResponse(c, result);
   };
 
   /** Same inline/blob and UTF-8 rules as a send, so an edit cannot sneak past them. */
   const editText = async (c: AppContext, ref: NamespaceRef, item: ItemRef, expected: string) => {
     if (ref.space === "sealed") {
-      const metadata = c.req.header("x-sealed-metadata") ?? "";
-      if (!SEALED_METADATA_PATTERN.test(metadata)) {
-        return jsonError(c, 400, "Missing or invalid X-Sealed-Metadata header.");
-      }
-      const upload = await streamedBody(c, config.maxFileBytes);
-      if (upload instanceof Response) return upload;
+      const body = await sealedBody(c, config.maxFileBytes);
+      if (body instanceof Response) return body;
       return editResponse(
         c,
         await items.replaceObject(
           ref,
           item,
           expected,
-          upload,
-          { kind: "sealed", metadata },
+          body.upload,
+          body.input,
           await editOptions(c),
           defer(c),
         ),
       );
     }
 
-    const contentType = (c.req.header("content-type") || "").split(";", 1)[0]?.trim().toLowerCase();
-    if (!TEXT_TYPES.has(contentType ?? "")) {
+    if (!sentAsText(c)) {
       return jsonError(c, 400, "Only texts can be edited, sent as text/plain.");
     }
     const body = await readTextBody(c, config);
     if (body instanceof Response) return body;
-    return refusingInvalidUtf8(c, async () => {
-      const options = await editOptions(c);
-      return editResponse(
-        c,
-        "inline" in body
-          ? await items.replace(ref, item, expected, body.inline, options)
-          : await items.replaceObject(
-              ref,
-              item,
-              expected,
-              body.upload,
-              body.input,
-              options,
-              defer(c),
-              body.validate,
-            ),
-      );
-    });
+    return refusingInvalidUtf8(c, async () =>
+      editResponse(c, await putText(c, ref, item, expected, body)),
+    );
   };
 
   /** A text already read, in the place of another. */
@@ -385,20 +413,7 @@ export const createUploads = (api: Api) => {
     bytes: Uint8Array,
     expected: string,
   ): Promise<ReplaceResult> => {
-    const body = textBodyOf(bytes, config.inlineTextBytes);
-    const options = await editOptions(c);
-    const result =
-      "inline" in body
-        ? await items.replace(ref, item, expected, body.inline, options)
-        : await items.replaceObject(
-            ref,
-            item,
-            expected,
-            body.upload,
-            body.input,
-            options,
-            defer(c),
-          );
+    const result = await putText(c, ref, item, expected, textBodyOf(bytes, config.inlineTextBytes));
     if (result && !("error" in result)) record(c, "sentText");
     return result;
   };

@@ -40,11 +40,6 @@
   margin: 0 auto;
   padding: 0 var(--gutter) 24px;
 
-  & h1 {
-    font-size: var(--t-name);
-    font-weight: 700;
-    line-height: 1.2;
-  }
   & > p {
     margin: 8px 0 20px;
     color: var(--mute);

@@ -5,6 +5,7 @@
 import { render } from "preact";
 import "../tokens.css";
 import "../layout.css";
+import "../controls.css";
 import { App, type Kept } from "../app";
 import { applyLook, currentLook, followDay } from "../lib/look";
 import { devicePlaces } from "../lib/places";

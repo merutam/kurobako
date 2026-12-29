@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
+import { FORMATS } from "../../client/shared/formats.js";
 import { useNarrow } from "../hooks/use-narrow";
 import { newTab } from "../lib/new-tab";
 import type { Listing } from "../sources/source";
@@ -28,6 +29,7 @@ export const Title = ({
   const narrow = useNarrow();
   const count = listing?.items.length ?? 0;
   const most = listing?.limits?.items;
+  const links = { json: listing?.links.json, md: listing?.links.markdown };
   const about = listing && [
     most && !listing.shared ? `${count} of ${most}` : `${count} ${count === 1 ? "item" : "items"}`,
     count ? "tap one to copy it" : null,
@@ -35,7 +37,7 @@ export const Title = ({
     listing.status,
   ];
   return (
-    <header class={css.title}>
+    <header class="titled">
       {/* A desktop has it in the side. */}
       {narrow && <Mark size={44} />}
       <div class={css.words}>
@@ -49,21 +51,24 @@ export const Title = ({
               0 of 20, tap one to copy it
             </p>
             <p class={`formats ${css.coming}`} aria-hidden="true">
-              <span>.json</span>
-              {!locked && <span>.md</span>}
+              {FORMATS.map(
+                ([format]) => !(locked && format === "md") && <span key={format}>.{format}</span>,
+              )}
             </p>
           </>
         )}
         {listing && (
           <p class="formats">
-            {[[".json", listing.links.json] as const, [".md", listing.links.markdown] as const].map(
-              ([label, href]) =>
+            {FORMATS.map(([format, title]) => {
+              const href = links[format];
+              return (
                 href && (
-                  <a key={label} href={href} {...newTab(href)}>
-                    {label}
+                  <a key={format} href={href} title={title} {...newTab(href)}>
+                    .{format}
                   </a>
-                ),
-            )}
+                )
+              );
+            })}
           </p>
         )}
       </div>

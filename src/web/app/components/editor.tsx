@@ -9,6 +9,7 @@ import type { Item } from "../sources/source";
 import { Button } from "./button";
 import { Keys } from "./keys";
 import { Panel } from "./panel";
+import { Problem } from "./problem";
 import { Format } from "./send-options";
 import options from "./send-options.module.css";
 import { TextField } from "./text-field";
@@ -93,11 +94,7 @@ export const Editor = ({
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) save();
           }}
         />
-        {error && (
-          <p class={css.error} role="alert">
-            {error}
-          </p>
-        )}
+        {error && <Problem>{error}</Problem>}
         <div class={options.options}>
           <Format value={format} onChange={setFormat} />
         </div>

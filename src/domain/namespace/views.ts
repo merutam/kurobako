@@ -47,14 +47,27 @@ export class Views {
     );
   }
 
-  active(): ViewRecord | null {
-    const token = this.activeToken();
-    if (!token) return null;
+  private find(token: string, activeToken: string | null): ViewRecord | null {
     const row = this.sql().exec<ViewRow>(
       "SELECT token, view_id, created_at FROM views WHERE token = ?",
       token,
     )[0];
-    return row ? record(row, token) : null;
+    return row ? record(row, activeToken) : null;
+  }
+
+  /** The place at the front of a view's items. */
+  private beforeFirst(token: string): number {
+    const [found] = this.sql().exec<{ first: number | null }>(
+      "SELECT MIN(ordinal) AS first FROM view_entries WHERE token = ?",
+      token,
+    );
+    return (found?.first ?? 0) - 1;
+  }
+
+  active(): ViewRecord | null {
+    const token = this.activeToken();
+    if (!token) return null;
+    return this.find(token, token);
   }
 
   all(): ViewRecord[] {
@@ -81,11 +94,7 @@ export class Views {
   }
 
   get(token: string): ViewRecord | null {
-    const row = this.sql().exec<ViewRow>(
-      "SELECT token, view_id, created_at FROM views WHERE token = ?",
-      token,
-    )[0];
-    return row ? record(row, this.activeToken()) : null;
+    return this.find(token, this.activeToken());
   }
 
   entries(token: string): ViewEntry[] {
@@ -99,16 +108,11 @@ export class Views {
 
   /** No await between the queue insert and this one, so a view never misses an item. */
   append(token: string, id: string, envelope?: string): void {
-    const ordinal =
-      this.sql().exec<{ first: number | null }>(
-        "SELECT MIN(ordinal) AS first FROM view_entries WHERE token = ?",
-        token,
-      )[0]?.first ?? 0;
     this.sql().exec(
       "INSERT INTO view_entries (token, item_id, ordinal, envelope) VALUES (?, ?, ?, ?)",
       token,
       id,
-      ordinal - 1,
+      this.beforeFirst(token),
       envelope ?? null,
     );
   }
@@ -126,14 +130,9 @@ export class Views {
 
   /** Frozen views never change. */
   moveToFront(token: string, id: string): void {
-    const ordinal =
-      this.sql().exec<{ first: number | null }>(
-        "SELECT MIN(ordinal) AS first FROM view_entries WHERE token = ?",
-        token,
-      )[0]?.first ?? 0;
     this.sql().exec(
       "UPDATE view_entries SET ordinal = ? WHERE token = ? AND item_id = ?",
-      ordinal - 1,
+      this.beforeFirst(token),
       token,
       id,
     );

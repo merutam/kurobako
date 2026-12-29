@@ -32,11 +32,7 @@ export const createStatus = (element) => {
       return;
     }
 
-    const dismiss = h(
-      "button",
-      { type: "button", class: "status-dismiss", "aria-label": "Dismiss" },
-      "×",
-    );
+    const dismiss = h("button", { type: "button", class: "button", "aria-label": "Dismiss" }, "×");
     dismiss.addEventListener("click", () => show(""));
     element.replaceChildren(h("span", {}, message), dismiss);
     startTimer();

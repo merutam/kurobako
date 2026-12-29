@@ -1,28 +1,19 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later
    Copyright (C) 2026 Kurobako contributors */
 
-.title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+/* What wraps on a phone does so beside the mark. */
 .words {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  min-width: 0;
-  align-items: baseline;
+  align-items: center;
   gap: 0 12px;
 
   & svg {
     flex: none;
-    align-self: center;
   }
   & h1 {
     overflow: hidden;
-    font-size: var(--t-name);
-    font-weight: 700;
-    line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -33,4 +24,10 @@
 }
 .coming {
   visibility: hidden;
+}
+@media (max-width: 699.98px) {
+  /* As tall as the mark, whether or not the rest fits beside it: the name does not move when it comes. */
+  .words h1 {
+    line-height: 44px;
+  }
 }

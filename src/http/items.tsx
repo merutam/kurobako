@@ -5,6 +5,7 @@
 // tried in that order. What is about the namespace itself is a
 // suffix of its address (namespaces.tsx), so any name is an item's.
 import { Hono } from "hono";
+import type { ReplaceResult } from "../application/items";
 import { nameOf, namespacePath, publicItem, type StoredItem } from "../domain/model";
 import type { ItemRef } from "../domain/namespace";
 import { SHARED_PATH } from "../domain/routing";
@@ -15,12 +16,14 @@ import {
   type Api,
   type AppContext,
   type AppEnv,
+  declaredSize,
+  editedVersion,
   jsonError,
   readLimited,
   writeVerifier,
 } from "./context";
 import { namespaceOf, SPACES } from "./namespaces";
-import type { createUploads } from "./uploads";
+import { type createUploads, editedResponse } from "./uploads";
 
 /** Names are cut much shorter; this only bounds what is read. */
 const MAX_NAME_BYTES = 1_000;
@@ -123,17 +126,15 @@ export const itemRoutes = (
     app.post(
       `${prefix}/${ITEM}/e`,
       inNamespace(async (c, ref) => {
-        const tag = c.req.header("if-match")?.trim() ?? "";
-        const matched = /^"([^"\\]+)"$/.exec(tag);
-        if (!matched?.[1]) {
+        const expected = editedVersion(c);
+        if (!expected) {
           return jsonError(c, 400, 'Editing needs If-Match: "<updatedAt-or-createdAt>".');
         }
         const refused = (await refuseSend(c)) ?? (await refuseWrite(c, ref));
         if (refused) return refused;
-        const declared = Number(c.req.header("content-length")) || 0;
-        const full = await storageFull(c, declared);
+        const full = await storageFull(c, declaredSize(c));
         if (full) return full;
-        return editText(c, ref, itemRef(c), matched[1]);
+        return editText(c, ref, itemRef(c), expected);
       }, "Item not found."),
     );
 
@@ -146,16 +147,14 @@ export const itemRoutes = (
         let change: { name: string } | { metadata: string };
         let expected: string | null = null;
         if (space.kind === "sealed") {
-          const tag = c.req.header("if-match")?.trim() ?? "";
-          const matched = /^"([^"\\]+)"$/.exec(tag);
-          if (!matched?.[1]) {
+          expected = editedVersion(c);
+          if (!expected) {
             return jsonError(
               c,
               400,
               'Renaming an encrypted item needs If-Match: "<updatedAt-or-createdAt>".',
             );
           }
-          expected = matched[1];
           change = { metadata: c.req.header("x-sealed-metadata") ?? "" };
         } else {
           const bytes = await readLimited(c, MAX_NAME_BYTES);
@@ -168,10 +167,8 @@ export const itemRoutes = (
           expected,
           visit(c),
           await writeVerifier(c),
-        )) as { item: StoredItem } | { error: string; conflict?: true } | null;
-        if (!result) return jsonError(c, 404, "Item not found.");
-        if ("error" in result) return jsonError(c, result.conflict ? 412 : 400, result.error);
-        return c.json(publicItem(result.item));
+        )) as ReplaceResult;
+        return editedResponse(c, result);
       }, "Item not found."),
     );
 

@@ -31,7 +31,7 @@ export const LoginForm = ({
     <p class={error ? "status error" : "status"} role="status" aria-live="polite">
       {error}
     </p>
-    <button type="submit" class="primary">
+    <button type="submit" class="button primary">
       Log in
     </button>
   </form>

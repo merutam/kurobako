@@ -44,17 +44,25 @@ export const createViews = ({
   namespace,
   config,
 }: Pick<Deps, "hub" | "namespace" | "config">) => {
-  const describe = async (
-    text: string,
-    visitor: AccessEvent,
-    { summary = false, limit }: { summary?: boolean; limit?: number } = {},
-  ) => {
+  /** A view by its link's token, and the box it is of. */
+  const open = async (text: string, visitor: AccessEvent) => {
     const token = readShareToken(text);
     if (!token) return null;
     const ref = await hub().resolveView(token);
     if (!ref) return null;
     const view = await namespace(ref).viewContents(token, visitor);
     if (!view) return null;
+    return { ref, view };
+  };
+
+  const describe = async (
+    text: string,
+    visitor: AccessEvent,
+    { summary = false, limit }: { summary?: boolean; limit?: number } = {},
+  ) => {
+    const found = await open(text, visitor);
+    if (!found) return null;
+    const { ref, view } = found;
     const selected = limit === undefined ? view.entries : view.entries.slice(0, limit);
     const tokens = await hub().createShares(
       ref,
@@ -78,29 +86,26 @@ export const createViews = ({
    * as a namespace finds its items. Only its own share link is made.
    */
   const entry = async (text: string, visitor: AccessEvent, selector: string) => {
-    const token = readShareToken(text);
-    if (!token) return null;
-    const ref = await hub().resolveView(token);
-    if (!ref) return null;
-    const view = await namespace(ref).viewContents(token, visitor);
-    if (!view) return null;
+    const found = await open(text, visitor);
+    if (!found) return null;
+    const { ref, view } = found;
     const entries = view.entries as { item: StoredItem; envelope?: string }[];
     const index = /^(?:0|[1-9]\d{0,5})$/.test(selector)
       ? (Number(selector) || entries.length) - 1
       : await indexOfShare(entries, ref, selector);
-    const found = entries[index];
-    if (!found) return null;
+    const chosen = entries[index];
+    if (!chosen) return null;
     const [shareToken] = await hub().createShares(ref, [
-      { id: found.item.id, expiresAt: found.item.expiresAt },
+      { id: chosen.item.id, expiresAt: chosen.item.expiresAt },
     ]);
     return {
       ref,
-      itemId: found.item.id,
+      itemId: chosen.item.id,
       shareToken: shareToken as string,
       position: index + 1,
       viewId: view.viewId,
-      item: sharedItem(found.item),
-      envelope: found.envelope,
+      item: sharedItem(chosen.item),
+      envelope: chosen.envelope,
     };
   };
 

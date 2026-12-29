@@ -8,6 +8,7 @@ import type { Listing, SharedView } from "../sources/source";
 import { Button } from "./button";
 import { LinkCard } from "./link-card";
 import { Panel } from "./panel";
+import { Problem } from "./problem";
 import { LinkRow, Row, Rows } from "./row";
 import { Segments } from "./segments";
 import css from "./share-box.module.css";
@@ -106,11 +107,7 @@ const ViewLinks = ({
           </Rows>
         </section>
       )}
-      {error && (
-        <p class={css.error} role="alert">
-          {error}
-        </p>
-      )}
+      {error && <Problem>{error}</Problem>}
     </>
   );
 };
