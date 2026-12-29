@@ -159,18 +159,22 @@ export const sealedMode = async (
     }
     return openedItems.get(item.metadata);
   };
+  /** Texts sent from here, by their header: the box tells of one before its send is answered. */
+  const sentTexts = new Map();
   const loadBytes = async (item) => {
     const opened = await openItem(item);
     if (!opened) throw new Error("This item could not be decrypted.");
     const response = await request(`${basePath}/${item.id}/c`, { cache: "no-cache" });
     return opened.open(await response.arrayBuffer());
   };
-  const send = async (bytes, metadata, settings) => {
+  const send = async (bytes, metadata, settings, text = null) => {
     const viewStatus = await (
       await request(`${basePath}.views`, { headers: writeHeaders() })
     ).json();
     const active = viewStatus.views.find((view) => view.active);
     const { header, body, keyText } = await space.sealItem(bytes, metadata);
+    // One that opens a number of times is asked for, so that this counts.
+    if (text !== null && !settings.burn && !settings.reads) sentTexts.set(header, text);
     return request(basePath, {
       method: "POST",
       headers: {
@@ -253,7 +257,8 @@ export const sealedMode = async (
       if (!opened) return { kind: "unreadable", title: "(could not decrypt)", size: item.size };
       return describeOpened(opened.metadata);
     },
-    loadText: async (item) => new TextDecoder().decode(await loadBytes(item)),
+    loadText: async (item) =>
+      sentTexts.get(item.metadata) ?? new TextDecoder().decode(await loadBytes(item)),
     loadBlob: async (item) => {
       const { metadata } = await openItem(item);
       return new Blob([await loadBytes(item)], {
@@ -276,7 +281,7 @@ export const sealedMode = async (
     sendText: (text, settings) => {
       const bytes = new TextEncoder().encode(text);
       const title = settings.burn || settings.reads ? "" : (settings.name ?? defaultTextName(text));
-      return send(bytes, { kind: "text", title, size: bytes.byteLength }, settings);
+      return send(bytes, { kind: "text", title, size: bytes.byteLength }, settings, text);
     },
     sendFile: async (file, settings) => {
       const bytes = new Uint8Array(await file.arrayBuffer());

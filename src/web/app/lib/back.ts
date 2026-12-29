@@ -12,6 +12,11 @@
 /** What closes each thing open, the topmost last. */
 const layers: (() => void)[] = [];
 let check = () => {};
+/** Our own step back, until the browser has made it. */
+let stepping = false;
+let onStepped = () => {};
+/** The page is becoming another (here.tsx): a step back now would undo that. */
+let turning = false;
 
 /** Says that something is open. What it gives back says that it is not any more. */
 export const opened = (close: () => void) => {
@@ -26,14 +31,27 @@ export const opened = (close: () => void) => {
 /** How many things the page's history says are open. */
 export const marked = () => (window.history.state as { over?: number } | null)?.over ?? 0;
 
+/** Done once no step back is on its way; none is taken until `resumesStepping`. */
+export const stopsStepping = async () => {
+  turning = true;
+  if (stepping) {
+    await new Promise<void>((resolve) => {
+      onStepped = resolve;
+    });
+  }
+};
+
+export const resumesStepping = () => {
+  turning = false;
+  check();
+};
+
 /** Each page of the site calls it once. */
 export const backCloses = () => {
   if (!matchMedia("(pointer: coarse)").matches) return;
-  /** Our own step back, until the browser has made it. */
-  let stepping = false;
   let timer = 0;
   const settle = () => {
-    if (stepping) return;
+    if (stepping || turning) return;
     const have = marked();
     for (let n = have + 1; n <= layers.length; n += 1) window.history.pushState({ over: n }, "");
     if (layers.length < have) {
@@ -49,6 +67,7 @@ export const backCloses = () => {
   window.addEventListener("popstate", () => {
     const own = stepping;
     stepping = false;
+    onStepped();
     // One that asks before it closes stays, and gets an entry again.
     if (!own) for (const close of layers.slice(marked()).reverse()) close();
     check();

@@ -63,6 +63,10 @@ JSX. Bun and Cloudflare share everything but their adapters.
 - An encrypted box's name is its key: the app never writes it to storage unasked
   (*Remember on this device*, `components/remember-row.tsx`), nor gives it to the connector, whose `encrypted_box` tool (`src/http/mcp-encrypted.ts`)
   carries only what the page's own requests to `/.e/<id>` would.
+- What is sent from the home page or a document goes from its box: once one is chosen,
+  the page becomes that box in place (`here.tsx`), with what is being sent still in
+  memory. Its code loads only then, and Back brings the page back. The HTML of these
+  pages stays the server's, for bots too.
 - The MCP app is the same app as a page inside an AI assistant, where it cannot
   fetch another site. `bun run build:mcp` writes it to `dist-mcp/`; it declares
   `ui` (`claims: "all"`) and the `mcp` capability: server `Kurobako`, every tool of

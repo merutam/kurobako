@@ -8,11 +8,13 @@
 //   bun run test:speed --update-snapshots   keeps the times of now
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type TestInfo, test } from "@playwright/test";
+import { farFrom } from "./far";
 import { swipe } from "./hands";
-import { STILL } from "./shared";
+import { allowClipboard, SITE, STILL } from "./shared";
 
 const KEPT = join(process.cwd(), ".checks/speed.json");
+const keptFar = (kind: string) => join(process.cwd(), `.checks/speed-far-${kind}.json`);
 const TIMES = 9;
 /** One frame more is not slower, nor is what varies from run to run. */
 const slowest = (kept: number) => kept * 1.35 + 17;
@@ -83,6 +85,34 @@ const WAYS: Record<string, (page: Page) => Promise<number>> = {
   },
 };
 
+/** The middle of each one's times, against those kept in `file`, or kept there now. */
+const compare = (all: Record<string, number[]>, file: string, info: TestInfo) => {
+  const now = Object.fromEntries(
+    Object.entries(all).map(([name, times]) => [name, Math.round(median(times))]),
+  );
+  let kept: Record<string, number> = {};
+  try {
+    kept = JSON.parse(readFileSync(file, "utf8"));
+  } catch {}
+  const lines = Object.entries(now).map(
+    ([name, time]) =>
+      `  ${name.padEnd(36)}${`${time} ms`.padStart(8)}${kept[name] === undefined ? "" : `   kept ${kept[name]} ms`}`,
+  );
+  console.log(`\nIn the middle of ${Object.values(all)[0]?.length} times:\n${lines.join("\n")}`);
+  if (info.config.updateSnapshots === "all" || info.config.updateSnapshots === "changed") {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(now, null, 2)}\n`);
+    return now;
+  }
+  expect(Object.keys(kept), "No times were kept: run it once with --update-snapshots").toEqual(
+    Object.keys(now),
+  );
+  for (const [name, time] of Object.entries(now)) {
+    expect.soft(time, name).toBeLessThanOrEqual(slowest(kept[name] ?? 0));
+  }
+  return now;
+};
+
 test("nothing got slower", async ({ page }, info) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => {
@@ -113,27 +143,76 @@ test("nothing got slower", async ({ page }, info) => {
       }
     }
   }
-  const now = Object.fromEntries(
-    Object.entries(all).map(([name, times]) => [name, Math.round(median(times))]),
-  );
-  let kept: Record<string, number> = {};
-  try {
-    kept = JSON.parse(readFileSync(KEPT, "utf8"));
-  } catch {}
-  const lines = Object.entries(now).map(
-    ([name, time]) =>
-      `  ${name.padEnd(28)}${`${time} ms`.padStart(8)}${kept[name] === undefined ? "" : `   kept ${kept[name]} ms`}`,
-  );
-  console.log(`\nIn the middle of ${TIMES} times:\n${lines.join("\n")}`);
-  if (info.config.updateSnapshots === "all" || info.config.updateSnapshots === "changed") {
-    mkdirSync(dirname(KEPT), { recursive: true });
-    writeFileSync(KEPT, `${JSON.stringify(now, null, 2)}\n`);
-    return;
-  }
-  expect(Object.keys(kept), "No times were kept: run it once with --update-snapshots").toEqual(
-    Object.keys(now),
-  );
-  for (const [name, time] of Object.entries(now)) {
-    expect.soft(time, name).toBeLessThanOrEqual(slowest(kept[name] ?? 0));
-  }
+  compare(all, KEPT, info);
 });
+
+/** As far as a server on the internet is from a phone. */
+const ROUND_TRIP = 100;
+const FAR_TIMES = 5;
+
+for (const kind of ["plain", "encrypted"]) {
+  test(`pasting from home to a box, ${kind} and far`, async ({ browser }, info) => {
+    test.setTimeout(90_000);
+    const { site, stop } = await farFrom(Number(new URL(SITE).port), ROUND_TRIP);
+    const all: Record<string, number[]> = {};
+    try {
+      // The first round only warms up.
+      for (let round = 0; round <= FAR_TIMES; round += 1) {
+        const context = await browser.newContext(info.project.use);
+        await allowClipboard(context, site);
+        const page = await context.newPage();
+        const chrome = await context.newCDPSession(page);
+        await chrome.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+        const name = `far-${Date.now().toString(36)}`;
+        const title = kind === "plain" ? `/${name}` : `/.e#${name}`;
+        const address = `${site}${title}`;
+        // Exact: beside a box's button is the one that forgets it.
+        const tap = (name: string) => page.getByRole("button", { name, exact: true });
+        const copy = (text: string) =>
+          page.evaluate((text) => navigator.clipboard.writeText(text), text);
+        /** From the tap until each of these is there. */
+        const time = async (name: string, until: Record<string, () => Promise<unknown>>) => {
+          const began = performance.now();
+          await tap(name).click();
+          for (const [what, there] of Object.entries(until)) {
+            await there();
+            if (!round) continue;
+            all[what] ??= [];
+            all[what].push(performance.now() - began);
+          }
+        };
+        const arrives = () => page.waitForURL(address, { waitUntil: "commit" });
+        const shows = (name: string) => () => expect(tap(name)).toBeVisible();
+
+        // Seen before, so that neither way is the one that fetches its scripts.
+        await page.goto(address);
+        await shows("Paste")();
+        await page.goto(`${site}/.licenses`);
+        await page.evaluate(
+          ([url, title]) =>
+            localStorage.setItem("kurobako-recent", JSON.stringify([{ url, title, kept: true }])),
+          [address, title],
+        );
+        await page.goto(`${site}/#about`);
+        await shows("Paste")();
+        await copy("da home");
+        await tap("Paste").click();
+        await time(title, {
+          "from home, the page changes": arrives,
+          "from home, the item is there": shows("Copy da home"),
+        });
+
+        await page.goto(`${site}/.licenses`);
+        await page.goto(`${site}/#about`);
+        await tap("Box").click();
+        await time(title, { "the box opens": shows("Copy da home") });
+        await copy("da box");
+        await time("Paste", { "pasted in it, the item is there": shows("Copy da box") });
+        await context.close();
+      }
+    } finally {
+      stop();
+    }
+    compare(all, keptFar(kind), info);
+  });
+}

@@ -12,36 +12,36 @@ import { Writer } from "./components/writer";
 import { useKeys } from "./hooks/use-keys";
 import { useNarrow } from "./hooks/use-narrow";
 import { useSending } from "./hooks/use-sending";
-import { useUnnamed } from "./hooks/use-unnamed";
+import { type Turn, useUnnamed } from "./hooks/use-unnamed";
 import { sitePlaces } from "./lib/site-places";
+
+export type { Turn };
 
 const go = (box: string) => sitePlaces.go?.(box);
 
 /**
  * The side of the pages that are not a box, and what it opens: they work as a box still without a
- * name, which is asked for when something is sent, and then opened.
+ * name, which is asked for when something is sent, and become that box.
  */
 export const Home = ({
   locked = false,
+  becomes,
 }: {
   /** Nothing can be sent before logging in. */
   locked?: boolean;
+  becomes: Turn;
 }) => {
   const narrow = useNarrow();
-  const { limits, asking, actions, sentTo } = useUnnamed(locked);
+  const { limits, asking, leave } = useUnnamed(locked, becomes);
   const [over, setOver] = useState<SitePanel | "writer" | null>(null);
-  const arrive = useCallback(async () => {
-    const box = await sentTo();
-    if (box) go(box);
-  }, [sentTo]);
   const { draft, setDraft, send, sending, dock } = useSending({
     box: "",
-    actions,
+    actions: null,
+    leave,
     limits,
-    ready: Boolean(actions),
+    ready: Boolean(leave),
     listens: !over && !asking,
     onWriter: useCallback(() => setOver("writer"), []),
-    onSent: arrive,
   });
   useKeys({ o: () => setOver("another") }, !over && !asking);
   const close = () => setOver(null);
@@ -66,7 +66,7 @@ export const Home = ({
         </BoxPanel>
       )}
       {over === "look" && <LookPicker onBack={() => setOver(narrow ? "another" : null)} />}
-      {over === "writer" && draft && actions && (
+      {over === "writer" && draft && (
         <Writer
           draft={draft}
           limits={limits}
@@ -74,10 +74,7 @@ export const Home = ({
           onSend={send}
           onChange={(next) => {
             setDraft(next);
-            if (next) return;
-            close();
-            // Given up; some of it may have been sent, to a box.
-            void arrive();
+            if (!next) close();
           }}
           onClose={close}
         />

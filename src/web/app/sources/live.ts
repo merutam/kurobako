@@ -49,6 +49,8 @@ export const watchLive =
     let hiding: ReturnType<typeof setTimeout> | undefined;
     let delay = RECONNECT_FIRST_MS;
     let gone = false;
+    /** The first of all, asked for beside the socket and not after it. */
+    let loading: Promise<void> | null = null;
     /** On the way to another page, or behind it. */
     let away = false;
     let staying: ReturnType<typeof setTimeout> | undefined;
@@ -112,8 +114,14 @@ export const watchLive =
           return;
         }
         if (message.type === "ready") {
-          if (queue?.revision === message.revision) settle(queue);
-          else void load();
+          const { revision } = message;
+          const check = () => {
+            if (socket !== mine) return;
+            if (queue?.revision === revision) settle(queue);
+            else void load();
+          };
+          if (loading) void loading.then(check);
+          else check();
         } else if (message.type === "change") {
           if (!current) pending.push(message);
           else {
@@ -167,6 +175,11 @@ export const watchLive =
 
     tell();
     connect();
+    if (!queue) {
+      loading = load().finally(() => {
+        loading = null;
+      });
+    }
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pageshow", comeBack);
     return () => {

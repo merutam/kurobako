@@ -34,6 +34,8 @@ const APPS = readdirSync(join(APP_DIR, "entries"))
   .filter((name) => name.endsWith(".tsx") && name !== "mcp.tsx")
   .map((name) => basename(name, ".tsx"));
 const appEntries = APPS.map((name) => join(APP_DIR, "entries", `${name}.tsx`));
+/** Pages that become a box, whose styles are the box page's own file (app/here.tsx). */
+const laterStyles = new Set(APPS.filter((name) => name !== "box"));
 const nameOf = (path: string) => basename(path).replace(/\.(js|tsx)$/, "");
 const outputName = (path: string) => path.replace(/^\.\//, "");
 const contentHash = (body: Uint8Array | string) =>
@@ -118,6 +120,8 @@ export const bundle = async (): Promise<Bundle> => {
       for (const output of result.outputs) {
         if (output.path.endsWith(".css")) {
           const name = nameOf(group[0] ?? "");
+          // Bun puts what loads later in the entry's own: made apart, below.
+          if (laterStyles.has(name)) continue;
           if (!APPS.includes(name))
             throw new Error(`Only the app's pages have styles, not ${name}.`);
           await addStyles(stylesOf(name), await output.text(), join(APP_DIR, "fonts"));
@@ -153,6 +157,18 @@ export const bundle = async (): Promise<Bundle> => {
     }
   }
 
+  for (const name of laterStyles) {
+    const { outputs } = await Bun.build({
+      entrypoints: [join(APP_DIR, "entries", `${name}.tsx`)],
+      root: CLIENT_DIR,
+      target: "browser",
+      minify: true,
+      external: ["node:*", "*.woff2", "*/here"],
+    });
+    const styles = outputs.find(({ path }) => path.endsWith(".css"));
+    if (!styles) throw new Error(`${name} has no styles.`);
+    await addStyles(stylesOf(name), await styles.text(), join(APP_DIR, "fonts"));
+  }
   const text = await Bun.build({ entrypoints: [join(APP_DIR, "text.css")], minify: true });
   await addStyles(TEXT_STYLES, (await text.outputs[0]?.text()) ?? "");
 

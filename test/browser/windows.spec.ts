@@ -4,6 +4,7 @@
 // How what opens over a box comes and goes: smoothly, by Back too, and a picture under two fingers.
 import { deflateSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
+import { asTouch } from "./hands";
 import { SITE } from "./shared";
 
 const PHONE = { width: 390, height: 780 };
@@ -47,13 +48,6 @@ const photo = (width: number, height: number, shade: number) => {
     chunk("IEND", Buffer.alloc(0)),
   ]);
 };
-
-/** A touch screen, for a page that asks; Firefox has no other way to be one here. */
-const asTouch = (page: Page) =>
-  page.addInitScript(() => {
-    const real = window.matchMedia.bind(window);
-    window.matchMedia = (query) => real(query === "(pointer: coarse)" ? "all" : query);
-  });
 
 /** Every frame of the next moment: how many windows are drawn, and how dark what is behind is. */
 const frames = (page: Page) =>

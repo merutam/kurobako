@@ -68,7 +68,12 @@ export const Page = ({
     </head>
     <body class={className}>
       <div class="shell">
-        <div class="side" id="side" data-locked={locked ? "" : undefined} />
+        <div
+          class="side"
+          id="side"
+          data-locked={locked ? "" : undefined}
+          data-box-styles={assetUrl(site, entryOf(site, stylesOf("box")).file)}
+        />
         {children}
       </div>
     </body>

@@ -3,7 +3,8 @@
 
 // The home page and the documents, in the app's layout.
 import { expect, type Page, test } from "@playwright/test";
-import { paste } from "./hands";
+import { asTouch, paste } from "./hands";
+import { allowClipboard } from "./shared";
 
 const SITE = "http://127.0.0.1:33110";
 const PHONE = { width: 390, height: 780 };
@@ -74,21 +75,126 @@ test.describe("without a service worker", () => {
     );
     await page.route(`${SITE}/${box}`, (route) => route.abort(), { times: 1 });
     const ask = page.getByRole("dialog", { name: "Send to which box?" });
-    for (const refused of [true, false]) {
-      await page.getByRole("dialog").getByRole("button", { name: "Send", exact: true }).click();
-      if (await ask.getByRole("checkbox").isChecked()) await ask.getByRole("checkbox").uncheck();
-      await ask.getByLabel("Box name").fill(box);
-      await ask.getByRole("button", { name: "Send" }).click();
-      if (refused) await expect(page.getByRole("alert")).toBeVisible();
-    }
+    await button(page, "Send").click();
+    await ask.getByRole("checkbox").uncheck();
+    await ask.getByLabel("Box name").fill(box);
+    await ask.getByRole("button", { name: "Send" }).click();
+    // The box opens all the same, with what is left to send.
     await expect(page).toHaveURL(`${SITE}/${box}`);
+    await expect(page.getByRole("alert")).toBeVisible();
+    await button(page, "Send").click();
     await expect(page.getByRole("button", { name: "Open um.txt" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Open dois.txt" })).toBeVisible();
   });
 });
 
+test("a page that was a box and came back becomes one again, and forward opens it", async ({
+  page,
+}) => {
+  await asTouch(page);
+  await page.setViewportSize(PHONE);
+  await page.goto(`${SITE}/#about`);
+  await ready(page);
+  await page.evaluate(() => Object.assign(window, { stays: true }) && true);
+  const stays = () => page.evaluate(() => "stays" in window);
+  const box = fresh();
+  const ask = page.getByRole("dialog", { name: "Send to which box?" });
+  /** Each has a history entry while it is open. */
+  const opensAndCloses = async () => {
+    await button(page, "Box").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => history.state?.over ?? 0)).toBe(0);
+  };
+  await paste(page, "um");
+  await ask.getByRole("checkbox", { name: "Encrypted" }).uncheck();
+  await ask.getByLabel("Box name").fill(box);
+  await ask.getByRole("button", { name: "Send" }).click();
+  await expect(button(page, "Copy um")).toBeVisible();
+  await opensAndCloses();
+  await page.goBack();
+  await expect(page).toHaveURL(`${SITE}/#about`);
+  await opensAndCloses();
+
+  await paste(page, "dois");
+  await ask.getByRole("button", { name: `/${box}`, exact: true }).click();
+  await expect(button(page, "Copy dois")).toBeVisible();
+  await opensAndCloses();
+  await expect(button(page, "Copy um")).toBeVisible();
+  expect(await stays()).toBe(true);
+
+  await page.goBack();
+  await expect(page).toHaveURL(`${SITE}/#about`);
+  await page.goForward();
+  await expect(page).toHaveURL(`${SITE}/${box}`);
+  await expect(button(page, "Copy dois")).toBeVisible();
+});
+
+for (const kind of ["plain", "encrypted"]) {
+  for (const from of ["/#about", "/.protocol"]) {
+    test(`a file of any size goes from ${from} to a box that opens first (${kind}), and Back comes back`, async ({
+      page,
+      browserName,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", ({ message }) => errors.push(message));
+      if (browserName !== "firefox") await asTouch(page);
+      await page.setViewportSize(PHONE);
+      const name = fresh();
+      const address = kind === "plain" ? `${SITE}/${name}` : `${SITE}/.e#${name}`;
+      await page.goto(`${SITE}${from}`);
+      await ready(page);
+      const title = await page.title();
+      const heading = await page.getByRole("heading", { level: 1 }).textContent();
+      const stays = () => page.evaluate(() => Object.assign(window, { stays: true }) && true);
+      await stays();
+      await page
+        .locator('#side input[type="file"]')
+        .first()
+        .setInputFiles({
+          name: "grande.bin",
+          mimeType: "application/octet-stream",
+          buffer: Buffer.alloc(12_000_000, 7),
+        });
+      await button(page, "Send").click();
+      await page.getByRole("checkbox", { name: "Encrypted" }).setChecked(kind !== "plain");
+      await page.getByLabel("Box name").fill(name);
+      await page
+        .getByRole("dialog", { name: "Send to which box?" })
+        .getByRole("button", { name: "Send" })
+        .click();
+      await expect(page).toHaveURL(address);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+      await expect(page).toHaveTitle(new RegExp(name));
+      await expect(button(page, "Open grande.bin")).toHaveCount(1);
+      expect(await page.evaluate(() => "stays" in window)).toBe(true);
+
+      await page.goBack();
+      await expect(page).toHaveURL(`${SITE}${from}`);
+      await expect(page).toHaveTitle(title);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading ?? "");
+      await ready(page);
+      await page.goForward();
+      await expect(page).toHaveURL(address);
+      await expect(button(page, "Open grande.bin")).toHaveCount(1);
+      await page.reload();
+      await expect(button(page, "Open grande.bin")).toHaveCount(1);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
 test("an encrypted box takes what home sends, and is not remembered unasked", async ({ page }) => {
   const sent: string[] = [];
+  const stored: string[] = [];
+  await page.exposeFunction("onStored", (value: string) => stored.push(value));
+  await page.addInitScript(() => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      (window as unknown as { onStored: (value: string) => void }).onStored(`${key} ${value}`);
+      real.call(this, key, value);
+    };
+  });
   page.on("request", (request) => sent.push(`${request.url()} ${request.postData() ?? ""}`));
   await page.goto(`${SITE}/`);
   await ready(page);
@@ -102,10 +208,53 @@ test("an encrypted box takes what home sends, and is not remembered unasked", as
     expect(request.replace(/#.*? /, " ")).not.toContain(secret);
     expect(request).not.toContain("um segredo");
   }
+  // Nor written on this device, which a browser may do with what waits there.
+  for (const entry of stored) {
+    expect(entry).not.toContain(secret);
+    expect(entry).not.toContain("um segredo");
+  }
   await page.goto(`${SITE}/`);
   await expect(page.getByRole("heading", { name: "Kurobako", level: 1 })).toBeVisible();
   await expect(page).toHaveURL(`${SITE}/`);
 });
+
+for (const kind of ["plain", "encrypted"]) {
+  test(`the Paste button sends once to the ${kind} box chosen, and opens it`, async ({
+    page,
+    context,
+  }) => {
+    await allowClipboard(context);
+    await page.setViewportSize(PHONE);
+    // There, what closes steps back (lib/back.ts), which must not undo the way to the box.
+    await asTouch(page);
+    const name = fresh();
+    const [title, address] =
+      kind === "plain" ? [`/${name}`, `${SITE}/${name}`] : [`/.e#${name}`, `${SITE}/.e#${name}`];
+    await page.goto(`${SITE}/.licenses`);
+    await page.evaluate(
+      ([url, title]) =>
+        localStorage.setItem("kurobako-recent", JSON.stringify([{ url, title, kept: true }])),
+      [address, title],
+    );
+    await page.goto(`${SITE}/#about`);
+    await ready(page);
+    await page.evaluate(() => navigator.clipboard.writeText("do botão"));
+    const sends: string[] = [];
+    const contents: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST") sends.push(request.url());
+      if (request.url().endsWith("/c")) contents.push(request.url());
+    });
+    await button(page, "Paste").click();
+    await button(page, title).click();
+    await expect(page).toHaveURL(address);
+    await expect(button(page, "Copy do botão")).toHaveCount(1);
+    expect(sends).toHaveLength(1);
+    // What was just sent from here is not fetched back.
+    await page.waitForTimeout(300);
+    expect(contents).toEqual([]);
+  });
+}
 
 test("an encrypted box is among one's boxes only once it is asked for", async ({ page }) => {
   const secret = `um segredo ${fresh()} é meu`;

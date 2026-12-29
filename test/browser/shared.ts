@@ -52,11 +52,11 @@ export const keepCookies = async (page: Page, browserName: string) => {
 };
 
 /** Firefox has no such permission to give: playwright.config.ts opens its clipboard. */
-export const allowClipboard = async (context: BrowserContext) => {
+export const allowClipboard = async (context: BrowserContext, origin = SITE) => {
   const name = context.browser()?.browserType().name();
   if (name === "firefox") return;
   const permissions = ["clipboard-read", ...(name === "chromium" ? ["clipboard-write"] : [])];
-  await context.grantPermissions(permissions, { origin: SITE });
+  await context.grantPermissions(permissions, { origin });
 };
 
 export const shot = async (page: Page, name: string) => {

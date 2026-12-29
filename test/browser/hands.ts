@@ -14,6 +14,13 @@ export const paste = (page: Page, text: string) =>
     (document.activeElement ?? document.body).dispatchEvent(event);
   }, text);
 
+/** A touch screen, for a page that asks; Firefox has no other way to be one here. */
+export const asTouch = (page: Page) =>
+  page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (query) => real(query === "(pointer: coarse)" ? "all" : query);
+  });
+
 type Point = { x: number; y: number };
 /** A finger from one point to another. Only Chrome can be sent real touches: Firefox gets their events. */
 export const swipe = async (page: Page, from: Point, to: Point) => {

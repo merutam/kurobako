@@ -45,7 +45,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       expect(home).toContain("<h1>Kurobako</h1>");
       expect(home).toContain('<meta name="description" content="An online clipboard.');
       expect(home).toContain("Online clipboard");
-      expect(home).toContain('<div class="side" id="side"></div>');
+      expect(home).toMatch(/<div class="side" id="side" data-box-styles="[^"]+"><\/div>/);
       expect(home).toMatch(
         /src="\/\.assets\/site-[0-9a-z]+\.js"[\s\S]*href="\/\.assets\/home-styles-[0-9a-f]+\.css"/,
       );

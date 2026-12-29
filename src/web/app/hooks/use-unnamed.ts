@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { readConfig, SITE } from "../../client/lib/common.js";
-import { fitting } from "../lib/files";
-import { type SendSettings, textName } from "../lib/send-settings";
+import type { Start } from "../app";
 import { limitsOf, type SiteConfig } from "../lib/site-config";
-import { siteSource } from "../sources/site";
-import type { Source } from "../sources/source";
+import type { Contents } from "./use-sending";
 
-type Chosen = { box: string; source: Source };
 type Asking = { pick: (box: string) => void; cancel: () => void };
+/** The page becomes the box chosen (here.tsx). */
+export type Turn = (chosen: { box: string; config: SiteConfig; start: Start }) => Promise<void>;
 
 /**
- * A box without a name yet: the first thing sent waits until one is chosen.
+ * A box without a name yet: what is sent waits until one is chosen, and goes from there.
  */
-export const useUnnamed = (locked: boolean) => {
+export const useUnnamed = (locked: boolean, becomes: Turn) => {
   const [config, setConfig] = useState<SiteConfig | null>(() =>
     document.getElementById("config") ? readConfig() : null,
   );
@@ -29,43 +28,27 @@ export const useUnnamed = (locked: boolean) => {
   const limits = useMemo(() => config && limitsOf(config), [config]);
   /** While a send waits for its box. */
   const [asking, setAsking] = useState<Asking | null>(null);
-  const chosen = useRef<Promise<Chosen> | null>(null);
 
-  const actions = useMemo(() => {
-    if (!config || !limits) return null;
-    const ask = () =>
-      new Promise<string>((resolve, reject) => {
+  const leave = useMemo(() => {
+    if (!config) return null;
+    return async (contents: Contents) => {
+      // While one chooses.
+      const ready = import("../here").catch(() => null);
+      const box = await new Promise<string>((resolve, reject) => {
         setAsking({
           pick: resolve,
           // Nothing went wrong: there is nothing to say.
           cancel: () => reject(new Error("")),
         });
       }).finally(() => setAsking(null));
-    const open = async (): Promise<Chosen> => {
-      const box = await ask();
-      return { box, source: await siteSource(box, config, null) };
-    };
-    /** Several files ask once; a send that failed asks again. */
-    const send = async (work: (to: Chosen) => Promise<unknown>) => {
-      chosen.current ??= open();
       try {
-        await work(await chosen.current);
-      } catch (error) {
-        chosen.current = null;
-        throw error;
+        await ready;
+        await becomes({ box, config, start: { ...contents, goes: true } });
+      } catch {
+        throw new Error("The box could not be opened. Check the connection.");
       }
     };
-    return {
-      sendText: (text: string, settings: SendSettings) =>
-        send(({ box, source }) => source.sendText(box, text, textName(settings), settings)),
-      sendFile: (file: File, settings: SendSettings) =>
-        send(async ({ box, source }) =>
-          source.sendFile(box, await fitting(file, limits.fileBytes, false), settings),
-        ),
-    };
-  }, [config, limits]);
+  }, [config, becomes]);
 
-  /** The box that took what was sent. */
-  const sentTo = async () => (await chosen.current)?.box;
-  return { limits, asking, actions, sentTo };
+  return { limits, asking, leave };
 };

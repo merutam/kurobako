@@ -32,6 +32,7 @@ import { useSending } from "./hooks/use-sending";
 import { useTick } from "./hooks/use-tick";
 import { show } from "./lib/item";
 import { boxTitle, isEncrypted, type Places } from "./lib/places";
+import type { SendSettings } from "./lib/send-settings";
 import type { Item, Source } from "./sources/source";
 
 /** What is over the wall: one thing at a time. */
@@ -47,6 +48,10 @@ type Over =
 export type Kept = { box: string | null; text: string };
 export type Start = Partial<Kept> & {
   files?: File[];
+  /** How `text` and `files` go; otherwise as things do from this device. */
+  settings?: SendSettings;
+  /** They were sent already, before this was their box: they go by themselves. */
+  goes?: boolean;
   /** The ID of an item to show, from a notification. */
   item?: string | null;
 };
@@ -111,7 +116,7 @@ export const App = ({
     started.current = true;
     const item = start?.item && listing.items.find(({ id }) => id === start.item);
     if (item) setOver({ item });
-    else if (start?.files && !listing.readOnly) setOver("writer");
+    else if (start?.files && !start.goes && !listing.readOnly) setOver("writer");
   }, [listing, start]);
 
   const copy = useCallback(
