@@ -278,7 +278,7 @@ for (const { name, at, devices = BOTH, looks = ["light"], whole, act } of SCREEN
   for (const device of devices) {
     for (const look of looks) {
       test(`${device} ${name} ${look}`, async ({ browser }) => {
-        const [mode, theme = "paper"] = look.split("-").reverse();
+        const [mode, theme = "washi"] = look.split("-").reverse();
         const context = await browser.newContext({
           ...DEVICES[device],
           colorScheme: mode as "light" | "dark",
@@ -290,7 +290,7 @@ for (const { name, at, devices = BOTH, looks = ["light"], whole, act } of SCREEN
         });
         await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: STILL });
         await context.addInitScript((theme) => {
-          if (theme !== "paper") localStorage.setItem("kurobako-look", JSON.stringify(theme));
+          if (theme !== "washi") localStorage.setItem("kurobako-look", JSON.stringify(theme));
           const known = ["casa", "trabalho", "receitas"];
           const recent = known.map((box) => ({ url: `${origin}/${box}`, title: `/${box}`, at: 0 }));
           if (location.pathname !== "/") {

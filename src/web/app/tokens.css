@@ -4,7 +4,7 @@
 /* The look of mado and yami (their ui/tokens.css and themes): paper and ink, round buttons without
    outlines, Zen Maru Gothic. What is Kurobako's own is the color of each kind of item. */
 :root,
-[data-swatch="paper"] {
+[data-swatch="washi"] {
   --bg: light-dark(#f2f0eb, #131312);
   --paper: light-dark(#fbfaf7, #1c1b19);
   --ink: light-dark(#151515, #ece9e2);

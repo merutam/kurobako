@@ -5,7 +5,7 @@
 import { recall, remember } from "./stored";
 
 export const LOOKS = [
-  ["paper", "Paper"],
+  ["washi", "Washi"],
   ["sakura", "Sakura"],
   ["momiji", "Momiji"],
 ] as const;
@@ -30,7 +30,7 @@ export const currentLook = (): Look => {
     mode = localStorage.getItem(MODE_KEY);
   } catch {}
   return {
-    theme: recall(KEY, isTheme, "paper"),
+    theme: recall(KEY, isTheme, "washi"),
     mode: MODES.find(([id]) => id === mode)?.[0] ?? "auto",
   };
 };
