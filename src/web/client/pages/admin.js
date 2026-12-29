@@ -262,3 +262,5 @@ schedule();
 // Embedded by the server, so no first request.
 const { overview, namespaces } = JSON.parse(element("#admin-data").textContent);
 show(overview, namespaces);
+// Typed before this ran, or kept by the browser across a reload.
+if (namespaceSearch.value.trim()) void load();

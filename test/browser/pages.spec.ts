@@ -65,6 +65,35 @@ test("the admin sees the boxes, and restores a backup dropped on its field", asy
   expect(errors).toEqual([]);
 });
 
+test("the admin's filter holds what was typed before the page's code came", async ({
+  page,
+  browserName,
+}) => {
+  await keepCookies(page, browserName);
+  const box = `early${Date.now()}`;
+  for (const name of [box, `${box}not`]) {
+    await page.request.post(`${SITE}/${name}`, { data: "words" });
+  }
+  let come = () => {};
+  const typed = new Promise<void>((resolve) => {
+    come = resolve;
+  });
+  await page.goto(`${SITE}/.admin`);
+  let held = 0;
+  await page.route(/\/admin[^/]*\.js/, async (route) => {
+    held += 1;
+    await typed;
+    await route.continue();
+  });
+  await page.getByLabel("Admin key").fill(ADMIN_KEY);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.getByLabel("Filter boxes").fill(`${box}not`);
+  expect(held).toBe(1);
+  come();
+  await expect(page.locator("#namespaces tr")).toHaveCount(1);
+  await expect(page.locator("#namespaces")).toContainText(`/${box}not`);
+});
+
 test("without HTTPS, the login says that it will not be kept", async ({ page }) => {
   const notice = page.getByText("your browser will not keep the login");
   for (const path of [`${PRIVATE}/casa`, `${SITE}/.admin`]) {
