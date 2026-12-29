@@ -1197,6 +1197,21 @@ test("holding an item chooses it, and all of them go at once", async ({ page }) 
   expect(await itemsOf(box)).toEqual([]);
 });
 
+test("one tap lets go of the item that was held", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const box = fresh();
+  for (const text of ["um", "dois"]) await put(box, text);
+  await page.goto(`${SITE}/${box}`);
+  // As a phone does: no click comes after a long touch.
+  const touch = { pointerId: 7, isPrimary: true, pointerType: "touch" };
+  await button(page, "Copy dois").dispatchEvent("pointerdown", touch);
+  await expect(page.getByText("1 selected")).toBeVisible();
+  await button(page, "Select dois").dispatchEvent("pointerup", touch);
+  await button(page, "Select dois").click();
+  await expect(page.getByText("0 selected")).toBeVisible();
+  await expect(button(page, "Select dois")).toHaveAttribute("aria-pressed", "false");
+});
+
 test("what is done with the chosen fits a desktop's column", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const box = fresh();

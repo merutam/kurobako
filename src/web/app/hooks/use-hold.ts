@@ -25,29 +25,28 @@ export const useHold = (onHold: (() => void) | null) => {
       holding.current = false;
       return was;
     },
-    on: onHold
-      ? {
-          onPointerDown: (event: PointerEvent) => {
-            cancel();
-            holding.current = false;
-            if (!event.isPrimary || event.button) return;
-            from.current = { clientX: event.clientX, clientY: event.clientY };
-            timer.current = window.setTimeout(() => {
-              from.current = null;
-              holding.current = true;
-              navigator.vibrate?.(10);
-              onHold();
-            }, HOLD_MS);
-          },
-          onPointerMove: ({ clientX, clientY }: PointerEvent) => {
-            const start = from.current;
-            if (!start) return;
-            if (Math.hypot(clientX - start.clientX, clientY - start.clientY) > STILL_PX) cancel();
-          },
-          onPointerUp: cancel,
-          onPointerLeave: cancel,
-          onPointerCancel: cancel,
-        }
-      : {},
+    on: {
+      onPointerDown: (event: PointerEvent) => {
+        cancel();
+        // Even with nothing to hold for: after a long touch no click comes, and the next one counts.
+        holding.current = false;
+        if (!onHold || !event.isPrimary || event.button) return;
+        from.current = { clientX: event.clientX, clientY: event.clientY };
+        timer.current = window.setTimeout(() => {
+          from.current = null;
+          holding.current = true;
+          navigator.vibrate?.(10);
+          onHold();
+        }, HOLD_MS);
+      },
+      onPointerMove: ({ clientX, clientY }: PointerEvent) => {
+        const start = from.current;
+        if (!start) return;
+        if (Math.hypot(clientX - start.clientX, clientY - start.clientY) > STILL_PX) cancel();
+      },
+      onPointerUp: cancel,
+      onPointerLeave: cancel,
+      onPointerCancel: cancel,
+    },
   };
 };
