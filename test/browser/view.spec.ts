@@ -35,7 +35,7 @@ const copyTo = async (page: Page, name: string, encrypted = false) => {
   await page.getByRole("button", { name: "Copy to a new box" }).click();
   const panel = page.getByRole("dialog", { name: "Copy to a new box" });
   await panel.getByLabel("Box name").fill(name);
-  if (encrypted) await panel.getByLabel("Encrypted").check();
+  await panel.getByLabel("Encrypted").setChecked(encrypted);
   await panel.getByRole("button", { name: "Copy", exact: true }).click();
   return panel;
 };

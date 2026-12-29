@@ -55,7 +55,7 @@ export const Share = () => {
         </ul>
       )}
       <KnownBoxes places={sitePlaces} onOpen={open} />
-      <BoxForm encrypted onOpen={open} />
+      <BoxForm onOpen={open} />
       <Button
         wide
         onClick={async () => {

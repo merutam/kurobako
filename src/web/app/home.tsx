@@ -61,7 +61,7 @@ export const Home = ({
         <SiteTools {...tools} />
       </Side>
       {over === "another" && (
-        <BoxPanel label="Open a box" encrypted onOpen={go} onClose={close}>
+        <BoxPanel label="Open a box" onOpen={go} onClose={close}>
           {narrow && <SiteTools {...tools} inMenu />}
         </BoxPanel>
       )}
@@ -83,7 +83,6 @@ export const Home = ({
         <BoxPanel
           label="Send to which box?"
           action="Send"
-          encrypted
           onOpen={asking.pick}
           onClose={asking.cancel}
         >

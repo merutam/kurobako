@@ -128,6 +128,8 @@ export const App = ({
     [actions, copyOf],
   );
 
+  /** Not inside an assistant, which can do nothing with an encrypted one. */
+  const encrypts = Boolean(places.go);
   const openBox = (name: string) => {
     if (places.go) return places.go(name);
     places.remember(name);
@@ -143,7 +145,7 @@ export const App = ({
         <p>
           {absent || "Its name in Kurobako's address: casa for /casa. A new name makes a new box."}
         </p>
-        <BoxForm encrypted={Boolean(places.go)} onOpen={openBox} />
+        <BoxForm encrypted={encrypts} only={encrypts} onOpen={openBox} />
       </main>
     );
   }
@@ -261,13 +263,19 @@ export const App = ({
         </div>
       </main>
       {over === "menu" && (
-        <BoxPanel label={name} onOpen={openBox} onClose={close}>
+        <BoxPanel label={name} encrypted={encrypts} onOpen={openBox} onClose={close}>
           <BoxTools {...tools} inMenu />
         </BoxPanel>
       )}
       {over === "look" && <LookPicker onBack={back} />}
       {over === "another" && (
-        <BoxPanel label="Open a box" way="menu" onOpen={openBox} onClose={back} />
+        <BoxPanel
+          label="Open a box"
+          encrypted={encrypts}
+          way="menu"
+          onOpen={openBox}
+          onClose={back}
+        />
       )}
       {over === "settings" && limits && <BoxSettings box={box} limits={limits} onBack={back} />}
       {over === "backup" && listing && (

@@ -337,6 +337,58 @@ test("a letter opens Write, the files or another box, and the buttons say which"
   }
 });
 
+test("Encrypted is on at first, and then as it was the last time, on every page", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  const encrypted = page.getByRole("checkbox", { name: "Encrypted" });
+  const asks = async () => {
+    await ready(page);
+    await page.keyboard.press("o");
+    await expect(encrypted).toBeVisible();
+  };
+  const opens = async (box: string) => {
+    await page.getByLabel("Box name").fill(box);
+    await page.keyboard.press("Enter");
+  };
+  const box = fresh();
+  for (const path of ["/#about", `/${box}`]) {
+    await page.goto(`${SITE}${path}`);
+    await asks();
+    await expect(encrypted).toBeChecked();
+  }
+  // Changed and given up: no box was opened so.
+  await encrypted.uncheck();
+  await button(page, "Close").click();
+  await asks();
+  await expect(encrypted).toBeChecked();
+
+  const plain = fresh();
+  await encrypted.uncheck();
+  await opens(plain);
+  await expect(page).toHaveURL(`${SITE}/${plain}`);
+  await asks();
+  await expect(encrypted).not.toBeChecked();
+  await page.goto(`${SITE}/#about`);
+  await asks();
+  await expect(encrypted).not.toBeChecked();
+
+  // The address of encrypted boxes, without a name.
+  await page.goto(`${SITE}/.e`);
+  await expect(encrypted).toBeChecked();
+  await page.goto(`${SITE}/${plain}`);
+  await asks();
+  await expect(encrypted).not.toBeChecked();
+
+  const secret = fresh();
+  await encrypted.check();
+  await opens(secret);
+  await expect(page).toHaveURL(`${SITE}/.e#${secret}`);
+  await asks();
+  await expect(encrypted).toBeChecked();
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(secret);
+});
+
 test("home ends with the version, as the documents do", async ({ page }) => {
   await page.goto(`${SITE}/.protocol`);
   const version = await page.locator(".version").textContent();

@@ -21,6 +21,7 @@ export const BoxPanel = ({
 }: {
   label: string;
   action?: string;
+  /** As BoxForm's. */
   encrypted?: boolean;
   way?: Way;
   onOpen: (box: string) => void;
