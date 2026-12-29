@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Kurobako contributors
 
-import { plainName, SEALED_NAME_MAX_LENGTH } from "../../../domain/model";
 // Boxes by name: "casa" for /casa, ".e#a secret" for an encrypted one, whose name is its key.
-import { normalizeSecretName, secretNameProblem } from "../../../sdk/k.mjs";
+import {
+  normalizeSecretName,
+  plainName,
+  SEALED_NAME_MAX_LENGTH,
+  secretNameProblem,
+} from "../../../domain/model";
 
 const ENCRYPTED = ".e#";
 export const isEncrypted = (box: string) => box.startsWith(ENCRYPTED);

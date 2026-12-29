@@ -17,6 +17,8 @@ import {
   fileMetadata,
   PROTOCOL as K_PROTOCOL,
   VERSION as K_VERSION,
+  normalizeSecretName as kNormalizeSecretName,
+  secretNameProblem as kSecretNameProblem,
   openSealedSpace,
   openSegments,
   openSharedItem,
@@ -28,7 +30,14 @@ import { SECURITY_HEADERS } from "../../src/app";
 import { FIXED_FILES, ICON_FILES, stylesOf, TEXT_STYLES } from "../../src/assets";
 import { loadConfig } from "../../src/config";
 import { detectMedia } from "../../src/domain/media";
-import { defaultTextName, type StoredItem, TEXT_PREVIEW_CHARS } from "../../src/domain/model";
+import {
+  defaultTextName,
+  normalizeSecretName,
+  SEALED_NAME_MAX_LENGTH,
+  type StoredItem,
+  secretNameProblem,
+  TEXT_PREVIEW_CHARS,
+} from "../../src/domain/model";
 import {
   chosenFileName,
   chosenMediaName,
@@ -71,6 +80,33 @@ describe("rules kept in two places", () => {
     expect(defaultTextName("What is this?")).toBe("What is this?");
     expect(defaultTextName("one\uFEFFtwo")).toBe("one two");
     expect(defaultTextName("one\u0085two")).toBe("one\u0085two");
+  });
+
+  test("secret names", () => {
+    // Another key for the same name would open another, empty box.
+    const names = [
+      "",
+      "   ",
+      " a secret ",
+      "cafe\u0301",
+      "\uFEFFname\u0085",
+      "a.b",
+      "a/b",
+      "ação 😀",
+    ];
+    for (const length of [0, 1]) names.push("x".repeat(SEALED_NAME_MAX_LENGTH + length));
+    for (const name of names) {
+      const normalized = normalizeSecretName(name);
+      expect(normalized).toBe(kNormalizeSecretName(name));
+      expect(secretNameProblem(normalized, SEALED_NAME_MAX_LENGTH)).toBe(
+        kSecretNameProblem(normalized, SEALED_NAME_MAX_LENGTH),
+      );
+    }
+    expect(normalizeSecretName(" cafe\u0301 ")).toBe("caf\u00e9");
+    expect(secretNameProblem("a secret", SEALED_NAME_MAX_LENGTH)).toBeNull();
+    for (const wrong of ["", "a.b", "a/b", "x".repeat(SEALED_NAME_MAX_LENGTH + 1)]) {
+      expect(secretNameProblem(wrong, SEALED_NAME_MAX_LENGTH), wrong).toBeString();
+    }
   });
 
   test("safe file names", () => {
@@ -188,6 +224,15 @@ describe("rules kept in two places", () => {
         expect(code, name).not.toContain('import("node:');
       }
     }
+    // The home page encrypts nothing: that code comes with the box (app/here.tsx).
+    const encrypts = (name: string) => {
+      const { file, preload } = defined(manifest.files[name], name);
+      return [file, ...preload].some((script) =>
+        new TextDecoder().decode(defined(files.get(script), script).body).includes("PBKDF2"),
+      );
+    };
+    expect(encrypts("box")).toBe(true);
+    expect(encrypts("home")).toBe(false);
     // public/ holds only what is served as it is.
     expect(readdirSync(join(import.meta.dir, "..", "..", "public")).sort()).toEqual(
       [...FIXED_FILES, ...ICON_FILES, "_headers"].sort(),

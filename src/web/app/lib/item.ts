@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kurobako contributors
 
 import { PDF_MIME } from "../../../domain/media";
-import { defaultTextName } from "../../../sdk/k.mjs";
+import { defaultTextName } from "../../../domain/model";
 import { limitedItem } from "../../client/shared/item.js";
 import type { Item } from "../sources/source";
 

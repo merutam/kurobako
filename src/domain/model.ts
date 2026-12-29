@@ -111,6 +111,20 @@ export const NAMESPACE_PATTERN = new RegExp(
 const SEALED_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 export const SEALED_NAME_MAX_LENGTH = 256;
 
+// k.mjs has the same two rules (test/bun/rules.test.ts compares them). The site's pages take them
+// from here: from k.mjs, its encryption would come along to pages that have no use for it.
+
+/** The same name must give the same key on every device and keyboard. */
+export const normalizeSecretName = (name: string): string => name.normalize("NFC").trim();
+
+export const secretNameProblem = (name: string, maxLength: number): string | null => {
+  if (!name) return "Enter a name.";
+  // What ends the secret name in a link.
+  if (/[./]/.test(name)) return 'A name cannot contain "/" or ".".';
+  if (name.length > maxLength) return `Name too long. Max ${maxLength} characters.`;
+  return null;
+};
+
 export const plainName = (raw: string): string | null => {
   const normalized = raw.trim().toLowerCase();
   return normalized === raw && NAMESPACE_PATTERN.test(normalized) ? normalized : null;
