@@ -24,4 +24,7 @@
       font-weight: 700;
     }
   }
+  & .source {
+    white-space: pre;
+  }
 }

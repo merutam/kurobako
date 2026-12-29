@@ -4,9 +4,9 @@
 import { Hono } from "hono";
 import { createStats, STATS_TTL_MS } from "../application/stats";
 import {
+  ABOUT_TEXT_PATH,
   CLIENTS_PATH,
   HEALTH_PATH,
-  HOME_TEXT_PATH,
   LICENSES_PATH,
   PROTOCOL_PATH,
   SEALED_PATH,
@@ -42,7 +42,7 @@ export const siteRoutes = (api: Api) => {
   for (const path of [PROTOCOL_PATH, CLIENTS_PATH, LICENSES_PATH] as const) {
     app.get(`${path}.md`, (c) => markdown(c, documentText(path, config.basePath)));
   }
-  app.get(HOME_TEXT_PATH, (c) => markdown(c, homeText(siteView, config)));
+  app.get(ABOUT_TEXT_PATH, (c) => markdown(c, homeText(siteView, config)));
   // The secret name lives in the fragment, which never reaches the server.
   app.get(SEALED_PATH, (c) => pageView(c, pages.encrypted));
 

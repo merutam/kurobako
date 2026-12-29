@@ -27,12 +27,12 @@ export const entryOf = (site: SiteView, entry: string) => {
   return found;
 };
 
-/** What a document and the home page end with. */
-export const Version = ({ site }: { site: SiteView }) => (
-  <p class="version">
-    <span title={`Version ${site.appVersion.title}`}>{site.appVersion.id}</span>
-  </p>
-);
+/** On every page's <html>: where the site is, and the version its side says (app/components/site-links.tsx). */
+export const siteData = ({ basePath, appVersion }: SiteView) => ({
+  "data-base": basePath,
+  "data-version": appVersion.id,
+  "data-version-title": appVersion.title,
+});
 
 /** Every chunk a module imports is preloaded, so the browser fetches them at once. */
 export const Scripts = ({

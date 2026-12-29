@@ -3,8 +3,15 @@
 
 import { FORMATS } from "../../client/shared/formats.js";
 
-/** `server` is no format of the page: what the server says of itself, on the home page. */
-export type FormatLinks = { server?: string; json?: string; md?: string };
+/** By their whole names on the home page, whose address takes no ending: "/#about". */
+const LINKS = [
+  // No format of the page: what the server says of itself.
+  ["server", "server.json", "This server's limits and versions, as JSON"],
+  ["about", "about.md", "This page as Markdown"],
+  ...FORMATS.map(([format, title]) => [format, `.${format}`, title] as const),
+] as const;
+
+export type FormatLinks = { [name in (typeof LINKS)[number][0]]?: string };
 
 /**
  * Where the same page is for a program, beside its title: on every page that has one, so that who
@@ -12,15 +19,10 @@ export type FormatLinks = { server?: string; json?: string; md?: string };
  */
 export const Formats = ({ links }: { links: FormatLinks }) => (
   <p class="formats">
-    {links.server ? (
-      <a href={links.server} title="This server's limits and versions, as JSON">
-        server.json
-      </a>
-    ) : null}
-    {FORMATS.map(([format, title]) =>
-      links[format] ? (
-        <a href={links[format]} title={title}>
-          .{format}
+    {LINKS.map(([name, label, title]) =>
+      links[name] ? (
+        <a href={links[name]} title={title}>
+          {label}
         </a>
       ) : null,
     )}

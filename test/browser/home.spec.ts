@@ -389,13 +389,13 @@ test("Encrypted is on at first, and then as it was the last time, on every page"
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(secret);
 });
 
-test("home ends with the version, as the documents do", async ({ page }) => {
-  await page.goto(`${SITE}/.protocol`);
-  const version = await page.locator(".version").textContent();
-  expect(version).toMatch(/^v\d+\.\d+\.\d+\S*$/);
-  await expect(page.locator(".version span")).toHaveAttribute("title", /^Version v\S+, /);
-  await page.goto(`${SITE}/#about`);
-  await expect(page.locator("main > :last-child")).toHaveText(version ?? "");
+test("every page's side says the version, in the link to the source", async ({ page }) => {
+  for (const path of ["/.protocol", "/#about", `/${fresh()}`, "/.e#a secret name"]) {
+    await page.goto(`${SITE}${path}`);
+    const source = page.locator(".side").getByRole("link", { name: "Source" });
+    await expect(source, path).toHaveText(/^Source v\d+\.\d+\.\d+\S*$/);
+    await expect(source, path).toHaveAttribute("title", /^Version v\S+, /);
+  }
 });
 
 test("home opens a box without sending, and has the app's themes", async ({ page }) => {
@@ -448,7 +448,7 @@ test("a box, home and the documents have the same side, in the same place", asyn
       }
       await expect(side.getByRole("link", { name: "Kurobako" })).toBeVisible();
       const links = side.getByRole("navigation", { name: "Site" }).getByRole("link");
-      await expect(links).toHaveText(["About", "Clients", "Protocol", "Licenses", "Source"]);
+      await expect(links).toHaveText(["About", "Clients", "Protocol", "Licenses", /^Source v\d/]);
       await expect(side.locator("a[aria-current]")).toHaveCount(
         path === "/#about" || documents.includes(path) ? 1 : 0,
       );

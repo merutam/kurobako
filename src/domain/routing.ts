@@ -17,7 +17,7 @@ export const WELL_KNOWN_PATH = "/.well-known/kurobako";
 export const PROTOCOL_PATH = "/.protocol";
 export const CLIENTS_PATH = "/.clients";
 export const LICENSES_PATH = "/.licenses";
-export const HOME_TEXT_PATH = "/.home.md";
+export const ABOUT_TEXT_PATH = "/.about.md";
 /** Encrypted namespaces, by their public ID; shared items; shared views. */
 export const SEALED_PATH = "/.e";
 export const SHARED_PATH = "/.i";

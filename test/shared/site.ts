@@ -106,10 +106,10 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         // Nothing of the source is left in the page.
         expect(page.replace(/<(pre|code)>[\s\S]*?<\/\1>/g, "")).not.toMatch(/\*\*|\]\(|^\||```/m);
       }
-      const home = await (await call("/.home.md")).text();
+      const home = await (await call("/.about.md")).text();
       expect(home).toContain("# Kurobako");
       expect(home).toContain("(/.clients.md)");
-      expect(await (await call("/")).text()).toContain('href="/.home.md"');
+      expect(await (await call("/")).text()).toContain('href="/.about.md"');
     });
 
     test("search engines list the home page and the documents, never what people keep", async () => {
@@ -133,7 +133,7 @@ export const siteTests = (harness: Harness, tools: Tools) => {
         share,
         `${share}/c`,
         "/.e",
-        "/.home.md",
+        "/.about.md",
         "/.nothing",
       ]) {
         expect(await robots(path), path).toBe("noindex");

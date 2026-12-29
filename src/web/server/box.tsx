@@ -3,7 +3,15 @@
 
 import { stylesOf } from "../../assets";
 import { CLIENTS_PATH } from "../../domain/routing";
-import { assetUrl, entryOf, Head, ScriptData, Scripts, type SiteView } from "./components/layout";
+import {
+  assetUrl,
+  entryOf,
+  Head,
+  ScriptData,
+  Scripts,
+  type SiteView,
+  siteData,
+} from "./components/layout";
 
 export type ListedItem = {
   kind: "text" | "image" | "file" | "sealed";
@@ -35,7 +43,7 @@ export const BoxPage = ({
   text?: string;
   queue: { items: ReadonlyArray<ListedItem & { id: string }>; revision: number } | null;
 }) => (
-  <html lang="en" data-base={site.basePath} data-app="">
+  <html lang="en" {...siteData(site)} data-app="">
     <head>
       <Head site={site} title={title} />
       {text ? <link rel="alternate" type="text/markdown" href={text} /> : null}

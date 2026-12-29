@@ -12,9 +12,10 @@ const PLACES = [
 ] as const;
 const SOURCE = "https://github.com/merutam/kurobako";
 
-/** The site's other pages. `home` is the first of them. */
+/** The site's other pages, and its source with the version this is. `home` is the first of them. */
 export const SiteLinks = ({ home }: { home: string }) => {
   const site = home.slice(0, home.indexOf("/#"));
+  const { version = "", versionTitle = "" } = document.documentElement.dataset;
   const here = window.location.pathname.slice(site.length);
   return (
     <nav class={css.links} aria-label="Site">
@@ -27,8 +28,14 @@ export const SiteLinks = ({ home }: { home: string }) => {
           {name}
         </a>
       ))}
-      <a href={SOURCE} target="_blank" rel="noopener">
-        Source
+      <a
+        class={css.source}
+        href={SOURCE}
+        target="_blank"
+        rel="noopener"
+        title={`Version ${versionTitle}`}
+      >
+        Source {version}
       </a>
     </nav>
   );

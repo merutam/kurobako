@@ -18,12 +18,6 @@ html {
 .intro {
   color: var(--mute);
 }
-/* What a document and the home page end with. */
-.version {
-  margin-top: 48px;
-  color: var(--mute);
-  font-size: var(--t-sm);
-}
 
 /* One shared item, before the app or without it. */
 .shared > :is(pre, img, video) {
@@ -41,10 +35,6 @@ html {
 .home .main {
   display: flex;
   flex-direction: column;
-
-  & .version {
-    margin-top: 20px;
-  }
 }
 .wall {
   /* Down by the thumb, when there is room to spare. */

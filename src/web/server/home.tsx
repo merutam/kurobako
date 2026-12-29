@@ -3,14 +3,14 @@
 
 import type { AppConfig } from "../../config";
 import {
+  ABOUT_TEXT_PATH,
   CLIENTS_PATH,
-  HOME_TEXT_PATH,
   PROTOCOL_PATH,
   PROTOCOL_VERSION,
   WELL_KNOWN_PATH,
 } from "../../domain/routing";
 import { formatBytes, formatDuration } from "../client/shared/format.js";
-import { type SiteView, Version } from "./components/layout";
+import type { SiteView } from "./components/layout";
 import { Page, Titled } from "./components/page";
 
 const ABOUT =
@@ -91,7 +91,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
       site={site}
       title="Kurobako · Online clipboard for text and files"
       description={`An online clipboard. ${ABOUT}`}
-      markdown={`${basePath}${HOME_TEXT_PATH}`}
+      markdown={`${basePath}${ABOUT_TEXT_PATH}`}
       canonical="/"
       className="home"
       config
@@ -101,7 +101,7 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
           title="Kurobako"
           formats={{
             server: `${basePath}${WELL_KNOWN_PATH}`,
-            md: `${basePath}${HOME_TEXT_PATH}`,
+            about: `${basePath}${ABOUT_TEXT_PATH}`,
           }}
         />
       </header>
@@ -139,7 +139,6 @@ export const HomePage = ({ site, config }: { site: SiteView; config: AppConfig }
             );
           })}
         </ul>
-        <Version site={site} />
       </main>
     </Page>
   );
