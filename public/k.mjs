@@ -632,7 +632,7 @@ const openItemWithKey = async (keyText, sealedMetadata, sealedSize) => {
 // ============================================================================
 
 /** The same as the server it comes from, so mismatches can be reported. */
-export const VERSION = "0.10.1-rc";
+export const VERSION = "0.10.2-rc";
 export const PROTOCOL = 10;
 // Only when run directly. It reads like curl, with .e#<name> in place of the namespace.
 
