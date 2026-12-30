@@ -1011,6 +1011,54 @@ test("a recording plays, damage is told, and a PDF opens in the browser's reader
   );
 });
 
+for (const installed of [false, true]) {
+  test(`${installed ? "installed" : "in a tab"}, a download leaves the box where it is`, async ({
+    page,
+    browserName,
+  }) => {
+    if (installed) {
+      await page.addInitScript(() => {
+        const { matchMedia } = window;
+        window.matchMedia = (query) =>
+          matchMedia.call(window, query.includes("standalone") ? "all" : query);
+      });
+    }
+    const box = fresh();
+    for (const [name, body] of [
+      ["foto.png", png],
+      ["dados.bin", Buffer.from([0, 1, 2, 255])],
+    ] as const) {
+      await fetch(`${SITE}/${box}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", Filename: name },
+        body,
+      });
+    }
+    // Playwright does not tell of Firefox's.
+    const [socket] = await Promise.all([
+      browserName === "firefox" ? null : page.waitForEvent("websocket"),
+      page.goto(`${SITE}/${box}`),
+    ]);
+    let opened = 0;
+    page.context().on("page", () => {
+      opened += 1;
+    });
+    for (const name of ["foto.png", "dados.bin"]) {
+      await button(page, `Open ${name}`).click();
+      const [download] = await Promise.all([
+        page.waitForEvent("download", { timeout: 5_000 }),
+        page.getByRole("link", { name: "Download" }).click(),
+      ]);
+      expect(download.suggestedFilename()).toBe(name);
+      await button(page, "Close").click();
+    }
+    expect(opened).toBe(0);
+    // Not even on its way out, which would end the connection.
+    if (socket) expect(socket.isClosed()).toBe(false);
+    await expect(page).toHaveURL(`${SITE}/${box}`);
+  });
+}
+
 test("the box's .json and .md open in its place", async ({ page }) => {
   const box = fresh();
   await put(box, "antes");

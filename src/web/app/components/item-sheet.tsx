@@ -111,7 +111,7 @@ export const ItemSheet = ({
     return (
       download && (
         <>
-          <LinkButton main={!reader} wide={wide} href={download.href}>
+          <LinkButton main={!reader} wide={wide} href={download.href} download>
             Download
           </LinkButton>
           {reader && (

@@ -93,6 +93,9 @@ closes the live connection before the page goes.
 Links to the site open in place (`lib/new-tab.ts`). In a new window, a phone's Back
 would close the app.
 
+A download's link has `download`, so that it neither opens a window nor takes the
+app's place.
+
 ### Photos and videos
 
 A photo loads when it comes near the screen, over a blur made by the browser that

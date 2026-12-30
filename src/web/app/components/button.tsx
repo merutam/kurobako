@@ -32,9 +32,18 @@ export const Button = ({
   </button>
 );
 
-/** Opens outside the page (lib/new-tab.ts). */
-export const LinkButton = ({ href, children, ...look }: Look & { href: string }) => (
-  <a class={classOf({ ...look, children })} href={href} {...newTab(href)}>
+/** Opens outside the page (lib/new-tab.ts), or with `download` saves what is there and stays. */
+export const LinkButton = ({
+  href,
+  download,
+  children,
+  ...look
+}: Look & { href: string; download?: boolean }) => (
+  <a
+    class={classOf({ ...look, children })}
+    href={href}
+    {...(download ? { download: true } : newTab(href))}
+  >
     {children}
   </a>
 );

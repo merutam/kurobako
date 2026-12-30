@@ -23,7 +23,9 @@ export const goTo = async (address: string) => {
 const clicked = (event: MouseEvent) => {
   if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const link = event.target instanceof Element && event.target.closest("a[href]");
-  if (!(link instanceof HTMLAnchorElement) || link.target === "_blank" || link.download) return;
+  if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
+  // By the attribute: without a name of its own, its value is empty.
+  if (link.hasAttribute("download")) return;
   event.preventDefault();
   void goTo(link.href);
 };

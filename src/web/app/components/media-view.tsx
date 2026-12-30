@@ -11,7 +11,6 @@ import { createSkipper } from "../lib/damaged";
 import { downloadOf } from "../lib/download";
 import type { Gestures } from "../lib/gestures";
 import { show } from "../lib/item";
-import { newTab } from "../lib/new-tab";
 import type { Abilities, Contents, Item } from "../sources/source";
 import { Dots } from "./dots";
 import { Icon } from "./icon";
@@ -164,12 +163,7 @@ export const MediaView = ({
             {all.length > 1 && <Dots item={item} all={all} onGo={onGo} />}
           </div>
           {download?.href ? (
-            <a
-              href={download.href}
-              {...newTab(download.href)}
-              aria-label="Download"
-              title="Download"
-            >
+            <a href={download.href} download aria-label="Download" title="Download">
               <Icon name="down" />
             </a>
           ) : (
