@@ -70,7 +70,7 @@ export const siteRoutes = (api: Api) => {
         scope: `${base}/`,
         display: "standalone",
         // The icons' own ground, so none shows as a square while the app opens.
-        background_color: "#14121a",
+        background_color: "#131312",
         theme_color: "#131312",
         icons: [
           icon("icon-192.png", 192),
