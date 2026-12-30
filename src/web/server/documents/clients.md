@@ -4,9 +4,16 @@
 -->
 # Clients
 
-Kurobako works in the browser, with `curl`, with its command line `k.mjs`, with
-`ksync` for the desktop clipboard, and with AI assistants over MCP. To write a
-client, see [Protocol](/.protocol).
+Kurobako works in the browser, with `curl`, with its command line
+[`k.mjs`](#k-mjs), with `ksync` for the desktop clipboard, and with AI assistants
+over MCP. To write a client, see [Protocol](/.protocol).
+
+For encrypted namespaces in a terminal, get `k.mjs` from this server:
+
+```
+curl -O https://<site>/k.mjs
+node k.mjs -d 'hello' "https://<site>/.e#<secret name>"
+```
 
 ## Namespaces
 
@@ -107,8 +114,9 @@ A shared view lists a box for reading, and shows what is sent later.
 
 ## k.mjs
 
-[`k.mjs`](/k.mjs) is a command line that also opens encrypted namespaces. It
-needs Node 20 or Bun.
+[`k.mjs`](/k.mjs) is a command line that also opens encrypted namespaces. It is
+one file without dependencies, and needs Node 20 or Bun. Every server has the
+copy that matches its version, at `/k.mjs`.
 
 ```
 curl -O $BOX/k.mjs

@@ -109,6 +109,19 @@ export const siteTests = (harness: Harness, tools: Tools) => {
       const home = await (await call("/.about.md")).text();
       expect(home).toContain("# Kurobako");
       expect(home).toContain("(/.clients.md)");
+      // Each client named on the home page leads to its section.
+      const front = await (await call("/")).text();
+      const clients = await (await call("/.clients")).text();
+      for (const section of ["curl", "k-mjs", "ksync", "mcp"]) {
+        expect(front).toContain(`href="/.clients#${section}"`);
+        expect(home).toContain(`(/.clients.md#${section})`);
+        expect(clients).toContain(`id="${section}"`);
+      }
+      // The command line is found from each of them.
+      expect(home).toContain("curl -O https://<site>/k.mjs");
+      for (const path of ["/.protocol", "/.clients"]) {
+        expect(await (await call(path)).text(), path).toContain('href="/k.mjs"');
+      }
       expect(await (await call("/")).text()).toContain('href="/.about.md"');
     });
 

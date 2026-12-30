@@ -25,6 +25,14 @@ curl https://k.mugens.org/myns/1                # read the newest item
 curl https://k.mugens.org/myns.md               # read the whole box, as Markdown
 ```
 
+For encrypted boxes, get the client from the site itself (Node 20 or Bun):
+
+```sh
+curl -O https://k.mugens.org/k.mjs
+node k.mjs -d 'hello' 'https://k.mugens.org/.e#my secret name'
+node k.mjs 'https://k.mugens.org/.e#my secret name/1'
+```
+
 See [`/.clients`](https://k.mugens.org/.clients) for every client and
 [`/.protocol`](https://k.mugens.org/.protocol) for the API. Add `.md` to either
 address for its Markdown.

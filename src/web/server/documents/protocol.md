@@ -247,6 +247,9 @@ backup, and deletes nothing. An encrypted namespace only takes items of its own.
 The client does all of it. The server stores sealed items and checks the write
 key.
 
+This server's [`k.mjs`](/k.mjs) implements everything below, in one file without
+dependencies. It is a [command line](/.clients#k-mjs) and a module to import.
+
 The secret name gives the namespace ID, the write key and the namespace key. Each
 item has a random key that seals its metadata and contents, and is wrapped with
 the namespace key. The ciphers are AES-128-GCM, and AES-KW for wrapping. Keys

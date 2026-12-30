@@ -74,6 +74,18 @@ html {
         outline-offset: -4px;
       }
     }
+    /* Links among a tile's words, each to its own place. */
+    & p a {
+      color: inherit;
+
+      &:not(:has(strong)) {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      &:focus-visible {
+        outline-offset: 1px;
+      }
+    }
   }
 }
 @media (max-width: 699.98px) {
