@@ -12,8 +12,8 @@ name on the phone and on the computer, and both see the same box.
 - **Encrypted when you want.** In `/.e#name`, the name is the key: your browser
   encrypts everything, and the server never sees the name nor the contents.
 - **It cleans itself up.** A box keeps its 20 newest items, each for a day.
-- **More than a browser.** It works with `curl`, a command line for encrypted
-  boxes, desktop clipboard sync and AI assistants, over MCP.
+- **More than a browser.** It works with `curl`, with a curl-like command line called `k.mjs` for encrypted
+  boxes, also supports desktop clipboard sync via the `ksync` service, and, lastly, with AI assistants over MCP.
 - **Yours to run.** On your own machine or on Cloudflare Workers.
 
 ## From the terminal
