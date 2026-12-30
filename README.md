@@ -48,32 +48,26 @@ podman compose up -d --build   # or docker compose
 Either way it listens on `http://127.0.0.1:3000`. To open it to other devices,
 put it behind HTTPS.
 
-[docs/self-hosting.md](docs/self-hosting.md) has the rest: NixOS, Cloudflare
-Workers, every setting, private instances, backups and several servers.
+| To | See |
+| --- | --- |
+| set up HTTPS, another file store, a private instance or notifications | [docs/self-hosting.md](docs/self-hosting.md) |
+| run it on NixOS | [docs/nix.md](docs/nix.md) |
+| run it on Cloudflare Workers | [docs/cloudflare.md](docs/cloudflare.md) |
+| change a setting | [docs/settings.md](docs/settings.md) |
+| save and restore everything | [docs/backups.md](docs/backups.md) |
+| use more than one machine | [docs/cluster.md](docs/cluster.md) |
 
 ## Development
 
-`nix develop` gives a shell with Bun, Node.js and Garage.
-
 ```sh
+nix develop          # a shell with Bun, Node.js and Garage
 bun install
-bun run dev          # wrangler dev; Worker settings from wrangler.jsonc/.dev.vars
-bun run start        # the Bun server
-bun run test
-bun run typecheck    # generates src/worker-configuration.d.ts first (bun run types)
-bun run lint
+bun run dev          # the Worker, at http://localhost:8787
+bun run check        # every check
 ```
 
-How the code is laid out, what it guarantees, the design rules and the test
-suites are in [docs/development.md](docs/development.md). Ideas for later are
-in [docs/ideas.md](docs/ideas.md).
-
-The Worker dev command ignores the self-hosted `.env`; put local Worker
-secrets and overrides in `.dev.vars`. With the default Worker configuration,
-the frontend opens at `http://localhost:8787/`, encrypted namespaces at `/.e`,
-and the admin page at `/.admin` when `ADMIN_KEY` is set in `.dev.vars`.
-`BASE_PATH` in `.dev.vars` intentionally moves these pages under that prefix; a
-deployment takes it from `vars` in `wrangler.jsonc`.
+Start with [docs/development.md](docs/development.md). [docs/](docs/README.md)
+lists the rest.
 
 ## License
 

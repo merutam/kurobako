@@ -1,33 +1,65 @@
 # Ideas
 
-Planned for later, not started. Both change the protocol, so they also need
-`src/sdk/k.mjs`, `/.protocol` and the other clients to follow, and a look at
-whether `PROTOCOL_VERSION` (`src/domain/routing.ts`) goes up.
+Planned, not started.
 
-## Store a text's name only when someone chose it
+## A text's name only when someone chose it
 
-Today a text sent without a name gets one made from its first words
-(`defaultTextName`): from the server in a plain namespace, from the client in
-an encrypted one. It repeats the text, so the list already hides it and shows
-only chosen names.
+A text sent without a name gets its first words as one, from the server or, in an
+encrypted box, from the client (`defaultTextName`). That repeats the text, so the
+app already hides it.
 
-- `name` would be there only when set with `Text-Name` or by renaming.
-  Renaming to nothing would remove it. Files keep their required name.
-- Breaks: opening a plain text by its automatic name (`/<ns>/<name>`).
-- Also to adapt: `k.mjs`, which fills in the title before encrypting; backups;
-  `ksync`, still to be checked; and items already stored with an automatic
-  name.
+- **Change:** a text has a `name` only if sent with `Text-Name` or renamed.
+  Renaming it to nothing removes the name. Files keep theirs.
+- **Breaks:** opening a plain text by its automatic name.
+- **Also changes:** the protocol, `k.mjs`, backups and the items already stored.
+  `ksync` is still to be checked.
 
-## Send a thumbnail with each image
+## A thumbnail with each image
 
-A box has only the original files to show, which is a lot to download on a
-phone. Photos are fetched as they come near the screen, over the blur they were
-sent with (`thumbhash`), but each one whole.
+Today an image is sent with a blur of some 25 bytes (`thumbhash`), shown until it
+loads. The image itself is downloaded whole, once it comes near the screen. One
+over 10 MB is not, and its card has only the blur and the name.
 
-- The browser would make the thumbnail when sending and send it along, sealed
-  like the image in an encrypted namespace, where the server cannot make one.
-- Images from `curl` and older clients would have none: the box falls back to
-  the whole file.
-- To decide: where it is stored, how it counts toward the limits, and that it
-  is deleted with its image and never shown for a limited read.
-- Worth it only if boxes prove slow on a phone.
+- **Change:** the browser makes a thumbnail and sends it with the image, sealed in
+  an encrypted box.
+- **Without one:** images from `curl` and older clients load as they do today.
+- **To decide:** where it is stored and how it counts toward the limits. It has to
+  be deleted with its image, and never be shown for limited reads.
+- **Worth it** only if boxes are slow on a phone. It also changes the protocol.
+
+## A public list of views
+
+A page where anyone finds the views that people chose to publish, such as
+a collection of links or photos. Today a view only opens for who has its link.
+
+| Address                       | What it would be                                                       |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `/.views`                     | the page: each view's title, how many items it has and when it changed |
+| `/.views.json?after=<cursor>` | the same as JSON, a page at a time                                     |
+| `POST <ns>.publish`           | puts a view in the list, with a title. With `?off`, takes it out       |
+
+- **Only by choice:** making a view does not publish it. _Share this box_ would have
+  a _Publish_ row for each view.
+- **What shows:** the view, for reading only. Never the box's name, unless the title
+  says it.
+- **What comes next:** the active view gets each new item, so those would be public
+  too. The app has to say so, and offer to publish a frozen view instead.
+- **Taking it out:** the link still works for who saved it.
+- **Order:** the last to change first. The cursor is the date and the token of the
+  last one shown, so that pages do not repeat when views change.
+- **Empty views** leave the list, as their items expire.
+- **The admin** can take any view out. A setting turns the list on, off by default,
+  and another limits how many views it has.
+
+To decide:
+
+- **Encrypted boxes:** the link has the view's key, so publishing it gives the key to
+  the server, which could then read the view's items. Either the app warns about
+  it, or only plain boxes can publish.
+- **Plain boxes have no owner:** whoever knows the name can publish the box, or take
+  it out.
+- **Abuse:** a public list attracts spam and illegal files. Someone has to look at
+  what is published, before or after.
+- **Several servers:** each hub knows only its own views, so the router has to join
+  the lists, as it does with `/.stats.json`.
+- **Search engines:** whether they may list the page.

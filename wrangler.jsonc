@@ -25,7 +25,7 @@
   },
 
   // Public limits. ADMIN_KEY is a secret: `wrangler secret put ADMIN_KEY`
-  // (and .dev.vars for local development); leaving it unset disables /a.
+  // (and .dev.vars for local development); leaving it unset disables /.admin.
   "vars": {
     // Of the addresses in "routes", the one search engines are to show.
     "PUBLIC_URL": "https://k.mugens.org",

@@ -26,7 +26,7 @@ S3_SECRET_ACCESS_KEY=$(hex 32)
 # S3_REGION=auto
 # S3_BUCKET=kurobako
 
-# At least 32 characters; leave empty to disable /a.
+# At least 32 characters; leave empty to disable /.admin.
 ADMIN_KEY=$(hex 24)
 # A private instance, just for you: uncomment, and only who has it gets in.
 # ACCESS_KEY=$(hex 16)
